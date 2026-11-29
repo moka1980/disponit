@@ -7,7 +7,8 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          hentInnstillinger, settInnstillinger, hentPliktkatalog,
          settPliktmal, settPliktfrist, slettPliktfrist,
          settPliktveiledning, hentOppstartssteg, settOppstartssteg,
-         sendTestvarsel }
+         sendTestvarsel, hentRegelendringer, settRegelendring,
+         slettRegelendring }
   from "../api.js";
 import { tekstTilNoder } from "./juridisk.js";
 import { meldLive } from "../komponenter.js";
@@ -650,6 +651,174 @@ export function oppstartseksjon(ctx) {
   return boks;
 }
 
+// REGELENDRINGER (254). Det kundene får under «Frister → Nytt for dere»
+// og som varsel: hva som er nytt, hva de bør gjøre, når det gjelder fra,
+// kilden — og HVEM det gjelder. Et UTKAST vises ikke for noen og varsler
+// ingen; «Publiser» sender det til firmaene det gjelder.
+export function regelseksjon(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "re-tittel" });
+  boks.hidden = true;
+  const melding = el("p", { class: "melding", role: "status" });
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    melding.textContent = t(e instanceof ApiFeil && e.status === 400
+      ? "ui.regelendring.feil.form" : "ui.plattform.feilet");
+    meldLive(melding.textContent);
+  };
+  const liste = (v) => v.split(/[\s,]+/).map((x) => x.trim()).filter(Boolean);
+  const skjema = (s, ved) => {
+    const id = (f) => `re-${s ? s.endring_id.slice(0, 8) : "ny"}-${f}`;
+    const felt = (f, type = "text", verdi = "") => el("input", { id: id(f),
+      type, class: "felt-inp", autocomplete: "off", value: verdi });
+    const inn = {
+      tittel: felt("tittel", "text", s ? s.tittel : ""),
+      gjelder_fra: felt("gjelder_fra", "date", s ? s.gjelder_fra : ""),
+      kilde_navn: felt("kilde_navn", "text", s ? s.kilde_navn : ""),
+      kilde_url: felt("kilde_url", "url", s ? s.kilde_url : ""),
+      naeringskoder: felt("naeringskoder", "text",
+        s ? s.naeringskoder.join(", ") : ""),
+      orgformer: felt("orgformer", "text", s ? s.orgformer.join(", ") : ""),
+    };
+    const tekst = el("textarea", { id: id("tekst"), class: "felt-inp", rows: "4" });
+    tekst.value = s ? s.tekst : "";
+    const hva = el("textarea", { id: id("hva_gjore"), class: "felt-inp", rows: "3" });
+    hva.value = s ? (s.hva_gjore || "") : "";
+    const kryss = (f, pa) => {
+      const b = el("input", { type: "checkbox", id: id(f) });
+      b.checked = pa;
+      return b;
+    };
+    const mva = kryss("mva", s ? s.krever_mva : false);
+    const ansatte = kryss("ansatte", s ? s.krever_ansatte : false);
+    const rad = (f, node, hjelp) => el("div", { class: "felt" },
+      el("label", { for: id(f), text: t(`ui.regelendring.felt.${f}`) }), node,
+      ...(hjelp ? [el("p", { class: "hjelpetekst", text: t(hjelp) })] : []));
+    const lagre = el("button", { type: "submit", class: "knapp primar",
+      text: t("ui.regelendring.lagre") });
+    const avbryt = el("button", { type: "button", class: "knapp",
+      text: t("ui.plattform.avbryt") });
+    avbryt.addEventListener("click", () => ved(null));
+    const form = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
+      rad("tittel", inn.tittel), rad("gjelder_fra", inn.gjelder_fra),
+      rad("tekst", tekst, "ui.regelendring.hjelp.tekst"),
+      rad("hva_gjore", hva, "ui.regelendring.hjelp.hva_gjore"),
+      rad("kilde_navn", inn.kilde_navn), rad("kilde_url", inn.kilde_url),
+      rad("naeringskoder", inn.naeringskoder, "ui.pliktkatalog.hjelp.naeringskoder"),
+      rad("orgformer", inn.orgformer, "ui.pliktkatalog.hjelp.orgformer"),
+      el("label", { class: "avkryssing", for: id("ansatte") }, ansatte,
+        el("span", { text: t("ui.pliktkatalog.krever_ansatte") })),
+      el("label", { class: "avkryssing", for: id("mva") }, mva,
+        el("span", { text: t("ui.pliktkatalog.krever_mva") })),
+      el("div", { class: "knapperad" }, lagre, avbryt));
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const galt = !inn.tittel.value.trim() ? inn.tittel
+        : (!inn.gjelder_fra.value ? inn.gjelder_fra
+          : (!tekst.value.trim() ? tekst
+            : (!inn.kilde_navn.value.trim() ? inn.kilde_navn
+              : (!/^https:\/\/\S+$/.test(inn.kilde_url.value.trim())
+                ? inn.kilde_url : null))));
+      if (galt) {
+        melding.textContent = t("ui.regelendring.feil.form");
+        meldLive(melding.textContent);
+        galt.focus(); return;
+      }
+      lagre.disabled = true;
+      settRegelendring({
+        ...(s ? { endring_id: s.endring_id } : {}),
+        tittel: inn.tittel.value.trim(), tekst: tekst.value.trim(),
+        hva_gjore: hva.value.trim(), gjelder_fra: inn.gjelder_fra.value,
+        kilde_navn: inn.kilde_navn.value.trim(),
+        kilde_url: inn.kilde_url.value.trim(),
+        naeringskoder: liste(inn.naeringskoder.value),
+        orgformer: liste(inn.orgformer.value).map((x) => x.toUpperCase()),
+        krever_mva: mva.checked, krever_ansatte: ansatte.checked,
+        // Lagring endrer ikke OM den er publisert — det gjør knappen.
+        publisert: s ? Boolean(s.publisert) : false,
+      })
+        .then((d) => ved(d, t("ui.regelendring.lagret")))
+        .catch((e) => { lagre.disabled = false; feil(e); });
+    });
+    return form;
+  };
+  let siste = null;
+  const tegn = (d, kvittering) => {
+    if (d) siste = d;
+    const kort = siste.endringer.map((s) => {
+      const knapp = (nokkel, klasse = "knapp liten") => el("button", {
+        type: "button", class: klasse, text: t(nokkel),
+        "aria-label": `${t(nokkel)}: ${s.tittel}` });
+      const endre = knapp("ui.pliktkatalog.endre");
+      const publiser = knapp(s.publisert ? "ui.regelendring.trekk"
+        : "ui.regelendring.publiser",
+      s.publisert ? "knapp liten" : "knapp liten primar");
+      const slett = knapp("ui.regelendring.slett");
+      const hvem = [
+        s.naeringskoder.length
+          ? `${t("ui.lovfrister.bransje")} ${s.naeringskoder.join(", ")}`
+          : t("ui.regelendring.alle_bransjer"),
+        s.orgformer.length ? s.orgformer.join(", ") : null,
+        s.krever_ansatte ? t("ui.pliktkatalog.krever_ansatte") : null,
+        s.krever_mva ? t("ui.pliktkatalog.krever_mva") : null,
+      ].filter(Boolean);
+      const k = el("article", { class: "pk-mal" },
+        el("div", { class: "pk-hode" }, el("h3", { text: s.tittel }),
+          el("span", { class: `merke ${s.publisert ? "tillat" : "ukjent"}`,
+            text: t(s.publisert ? "ui.regelendring.publisert"
+              : "ui.regelendring.utkast") })),
+        el("p", { text: s.tekst }),
+        el("p", { class: "muted pk-hjemmel" },
+          `${t("ui.regelvakt.gjaldt_fra").replace("{dato}",
+            s.gjelder_fra.split("-").reverse().join("."))} · `,
+          el("a", { href: s.kilde_url, target: "_blank", rel: "noopener",
+            text: s.kilde_navn })),
+        el("ul", { class: "brikkerad" },
+          ...hvem.map((x) => el("li", { class: "brikke brikke-tekst", text: x }))),
+        el("div", { class: "knapperad" }, publiser, endre,
+          ...(s.publisert ? [] : [slett])));
+      endre.addEventListener("click", () => {
+        sett(k, skjema(s, (x, kv) => (x ? tegn(x, kv) : tegn())));
+      });
+      publiser.addEventListener("click", () => {
+        publiser.disabled = true;
+        settRegelendring({ ...s, publisert: !s.publisert })
+          .then((x) => tegn(x, t(s.publisert ? "ui.regelendring.trukket"
+            : "ui.regelendring.sendt")))
+          .catch((e) => { publiser.disabled = false; feil(e); });
+      });
+      slett.addEventListener("click", () => {
+        slett.disabled = true;
+        slettRegelendring(s.endring_id)
+          .then((x) => tegn(x, t("ui.regelendring.slettet")))
+          .catch((e) => { slett.disabled = false; feil(e); });
+      });
+      return k;
+    });
+    const ny = el("button", { type: "button", class: "knapp",
+      text: t("ui.regelendring.ny") });
+    const nyBoks = el("div");
+    ny.addEventListener("click", () => {
+      sett(nyBoks, skjema(null, (x, kv) => (x ? tegn(x, kv) : sett(nyBoks))));
+    });
+    sett(boks,
+      el("h2", { id: "re-tittel", text: t("ui.regelendring.tittel") }),
+      el("p", { text: t("ui.regelendring.tekst") }),
+      melding,
+      el("div", { class: "knapperad" }, ny), nyBoks,
+      el("div", { class: "pk-maler" }, ...kort));
+    melding.textContent = kvittering || "";
+    if (kvittering) meldLive(kvittering);
+    boks.hidden = false;
+  };
+  erPlattformeier()
+    .then((d) => {
+      if (!(d && d.eier === true)) return null;
+      return hentRegelendringer().then((x) => tegn(x));
+    })
+    .catch(feil);
+  return boks;
+}
+
 // INNSTILLINGER (236). Eier 27/11: «gjøre de siste innstillingene som
 // fortsatt ligger i koden mulig å endre i plattformadmin». Prøveperiodens
 // lengde og hvilke bransjemaler en ny kunde kan velge sto i
@@ -1176,6 +1345,7 @@ export function visAdmin(hoved, ctx = {}) {
       innstillingsseksjon(ctx),
       pliktkatalogseksjon(ctx),
       oppstartseksjon(ctx),
+      regelseksjon(ctx),
       leverandorseksjon(ctx),
       juridiskseksjon(ctx),
       drift));

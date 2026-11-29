@@ -893,6 +893,64 @@ function kalenderkort(d, sti, ctx, etter) {
   return el("section", { class: "kort", "aria-labelledby": "lf-kal-t" }, ...deler);
 }
 
+// «NYTT FOR DERE» (254): regelendringene som gjelder NETTOPP dette
+// firmaet — valgt av plattformen etter bransje, ansatte, MVA og
+// organisasjonsform. Hver endring sier hva som er nytt, hva hun bør
+// gjøre, og hvor det står. Ett trykk gjør den til en frist med varsler.
+export function regelkort(d, ctx, melding) {
+  const endringer = d.regelendringer || [];
+  const styr = kan(ctx, "bestilling:opprett");
+  const idag = new Date().toISOString().slice(0, 10);
+  const kort = (e) => {
+    const deler = [
+      el("h3", { text: e.tittel }),
+      el("p", { class: "muted", text: t(e.gjelder_fra > idag
+        ? "ui.regelvakt.gjelder_fra" : "ui.regelvakt.gjaldt_fra")
+        .replace("{dato}", dato(e.gjelder_fra)) }),
+      el("p", { text: e.tekst })];
+    if (e.hva_gjore) {
+      deler.push(el("p", {},
+        el("strong", { text: `${t("ui.regelvakt.hva_gjore")} ` }), e.hva_gjore));
+    }
+    const knapper = [el("a", { class: "knapp liten", href: e.kilde_url,
+      target: "_blank", rel: "noopener",
+      text: t("ui.regelvakt.les_hos").replace("{kilde}", e.kilde_navn) })];
+    if (styr) {
+      const b = el("button", { type: "button", class: "knapp liten",
+        text: t("ui.regelvakt.lag_frist"),
+        "aria-label": `${t("ui.regelvakt.lag_frist")}: ${e.tittel}` });
+      b.addEventListener("click", () => {
+        b.disabled = true;
+        // Fristen er datoen regelen gjelder fra — eller om en uke når
+        // den alt gjelder: da er det en påminnelse om å rydde opp.
+        const om = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+        const frist = e.gjelder_fra > idag ? e.gjelder_fra : om;
+        leggTilEgenFrist({ tittel: e.tittel.slice(0, 200), frist,
+          gjentakelse: "engang" })
+          .then(() => {
+            melding.textContent = t("ui.regelvakt.frist_lagt_til")
+              .replace("{dato}", dato(frist));
+            meldLive(melding.textContent);
+          })
+          .catch((x) => {
+            b.disabled = false;
+            if (x instanceof UautorisertFeil) ctx.paaUautorisert?.();
+          });
+      });
+      knapper.push(b);
+    }
+    deler.push(el("div", { class: "knapperad" }, ...knapper));
+    return el("li", { class: "rv-kort" }, ...deler);
+  };
+  return el("section", { class: "kort", "aria-labelledby": "lf-nytt-t" },
+    el("h2", { id: "lf-nytt-t",
+      text: t("ui.regelvakt.tittel").replace("{n}", String(endringer.length)) }),
+    el("p", { class: "muted", text: t(endringer.length
+      ? "ui.regelvakt.tekst" : "ui.regelvakt.tom") }),
+    ...(endringer.length
+      ? [el("ul", { class: "rv-liste" }, ...endringer.map(kort))] : []));
+}
+
 export function visLovfrister(hoved, ctx = {}) {
   const melding = el("p", { class: "melding", role: "status" });
   const kropp = el("div", { class: "lf" });
@@ -1065,22 +1123,26 @@ export function visLovfrister(hoved, ctx = {}) {
       styr ? nyeBoks : null,
       styr ? bransjeBoks : null,
       styr ? bransjeUtenOrgnr : null,
-      el("section", { class: "kort", "aria-labelledby": "lf-frister-t" },
-        el("div", { class: "lf-hode" },
+      // FANER (eier 29/11: «husk alltid bruke tabmeny i dashboard»).
+      // Hver seksjon med sin egen `h2` som direkte barn blir en fane
+      // (`seksjonsfaner.js`); det som står over, gjelder hele siden.
+      el("div", { class: "kpi-kort-liste en-kolonne" },
+        el("section", { class: "kort", "aria-labelledby": "lf-frister-t" },
           el("h2", { id: "lf-frister-t", text: t("ui.lovfrister.frister_tittel") }),
           el("div", { class: "knapperad" },
             ...(frister.length ? [rapportKnapp] : []),
-            ...(styr ? [egenKnapp] : []))),
-        egenBoks,
-        varsellinje(d, ctx, etter),
-        styr && frister.length ? ukesbrevvalg(d, ctx, etter) : null,
-        naer.length ? liste(naer)
-          : el("p", { text: t(frister.length ? "ui.lovfrister.ingen_naer"
-            : "ui.lovfrister.ingen_ennaa") }),
-        senereDel),
-      styr ? kalenderkort(d, sti, ctx, etter) : null,
-      styr ? ansvarskort(d, ctx, etter) : null,
-      profilDel);
+            ...(styr ? [egenKnapp] : [])),
+          egenBoks,
+          varsellinje(d, ctx, etter),
+          styr && frister.length ? ukesbrevvalg(d, ctx, etter) : null,
+          naer.length ? liste(naer)
+            : el("p", { text: t(frister.length ? "ui.lovfrister.ingen_naer"
+              : "ui.lovfrister.ingen_ennaa") }),
+          senereDel),
+        regelkort(d, ctx, melding),
+        styr ? kalenderkort(d, sti, ctx, etter) : null,
+        styr ? ansvarskort(d, ctx, etter) : null,
+        profilDel));
     melding.textContent = kvittering || "";
     if (kvittering) meldLive(kvittering);
   };

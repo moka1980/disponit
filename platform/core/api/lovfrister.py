@@ -393,6 +393,11 @@ def varsler_til(conn, tenant: str, register: list[dict],
                                  if not m["aktiv"])}
 
 
+def _regelendringer(conn, tenant: str) -> list[dict]:
+    from . import regelvakt
+    return regelvakt.for_firma(conn, tenant)
+
+
 def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
     profil = profil_for(conn, tenant)
     maler = katalog(conn)
@@ -492,6 +497,8 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
             "varsler": varsler_til(conn, tenant, register, bid),
             "medlemmer": medlemmer, "meg": bid,
             "mine_varsler": mine_varsler(conn, tenant, bid),
+            # 254: regelendringene som gjelder NETTOPP dette firmaet.
+            "regelendringer": _regelendringer(conn, tenant),
             "ukesbrev": bool(conn.execute(
                 "SELECT firma_fristvalg_les(%s)", (tenant,)).fetchone()[0]),
             "ansvar": {r[0]: r[1] for r in conn.execute(

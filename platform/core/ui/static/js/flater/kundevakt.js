@@ -242,8 +242,8 @@ export function visKundevakt(hoved, ctx = {}) {
           const frist = [om.getFullYear(), String(om.getMonth() + 1).padStart(2, "0"),
             String(om.getDate()).padStart(2, "0")].join("-");
           leggTilEgenFrist({ tittel: t("ui.kundevakt.krav.tittel")
-            .replace("{navn}", h.navn || ""), frist,
-            notat: t("ui.kundevakt.krav.notat") })
+            .replace("{navn}", h.navn || "").slice(0, 200), frist,
+            gjentakelse: "engang" })
             .then(() => {
               melding.textContent = t("ui.kundevakt.krav.lagt_til")
                 .replace("{dato}", dato(frist));
