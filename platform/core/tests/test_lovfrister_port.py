@@ -61,6 +61,14 @@ def ren_katalog():
         m.close()
 
 
+def _idag():
+    """Dagen i OSLO — den produktet regner med. `date.today()` er
+    UTC-dagen på CI og på serveren, og mellom midnatt i Oslo og midnatt
+    UTC er de to forskjellige dager: da feilet rapporten og oppstarten."""
+    from zoneinfo import ZoneInfo
+    return datetime.datetime.now(ZoneInfo("Europe/Oslo")).date()
+
+
 def _kunde():
     """En admin i et eget, nytt firma, med en ekte browserøkt."""
     from api import sesjon as sesjonmodul
@@ -984,7 +992,7 @@ def test_ansvar_gis_bare_til_et_medlem_og_en_kjent_plikt(klient, ren_katalog):
 def test_aarsrapporten_sier_hva_som_skjedde_med_hver_frist(klient,
                                                             monkeypatch):
     from api import lovfrister
-    idag = datetime.date.today()
+    idag = _idag()
     tenant, c, h = _kunde()
     _annet, c2, h2 = _kunde()
 
@@ -1167,7 +1175,7 @@ def test_oppstart_id_er_basens(migrator_lf):
 @pg
 def test_firma_under_oppstart_faar_stegene_i_rekkefolge(klient, ren_katalog,
                                                         rene_oppstartssteg):
-    idag = datetime.date.today()
+    idag = _idag()
     _tenant, c, h = _kunde()
     kropp = {"orgform": "AS", "mva": False, "ansatte": False,
              "naeringskode": "43"}
@@ -1407,7 +1415,7 @@ def test_forfalt_frist_varsler_eieren_og_den_ansvarlige(klient):
     from drift import evidensreaper
 
     from .test_outbox_bestilling import _reaperkobling
-    idag = datetime.date.today()
+    idag = _idag()
     tenant, c, h = _kunde()
 
     def egen(tittel, dager):
@@ -1617,7 +1625,7 @@ def _medlem_i(tenant, sub, rolle, aktiv=True):
 
 @pg
 def test_regnskapsforeren_ser_alle_klientene_samlet(klient):
-    idag = datetime.date.today()
+    idag = _idag()
 
     def firma_med(frister):
         tenant, c, h = _kunde()
