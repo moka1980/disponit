@@ -445,6 +445,10 @@ export const settFristansvar = (kropp, idem = nyIdempotensnokkel()) =>
 export const hentFristrapport = (aar) => hentJson(
   aar ? `/v1/lovfrister/rapport?aar=${encodeURIComponent(aar)}`
     : "/v1/lovfrister/rapport");
+// 245: kvitteringen på en frist, bak `frist:lever`.
+export const leverFrist = (pliktId, kvittering, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/lovfrister/levert", "POST",
+         { plikt_id: pliktId, kvittering_ref: kvittering }, idem);
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);

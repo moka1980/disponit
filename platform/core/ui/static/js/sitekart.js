@@ -88,8 +88,9 @@ const BASISRUTER = [
   // 237: LOVPÅLAGTE FRISTER — kjernen kunden betaler for (eier 27/11:
   // «Frist- og pliktvakt»). I toppnavigasjonen, rett etter oversikten:
   // det er produktet, ikke en modul blant 57. Samme scope som M-21s
-  // lesing (`GET /v1/lovfrister` = `decisions:read`).
-  { nokkel: "lovfrister", scope: "decisions:read" },
+  // lesing. 245: eget scope (`GET /v1/lovfrister` = `frist:read`), så
+  // regnskapsføreren når siden uten `decisions:read`.
+  { nokkel: "lovfrister", scope: "frist:read" },
   // M-16: nøkkeltall regnet fra faktiske beslutninger — ren leseflate
   // over samme scope som oversikten (tallene ER beslutningsdataene).
   //

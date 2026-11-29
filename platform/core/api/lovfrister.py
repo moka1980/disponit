@@ -239,7 +239,7 @@ def aarsrapport(conn, tenant: str, aar: int | None,
 
 
 def rapport_endepunkt(tjeneste, request):
-    """GET /v1/lovfrister/rapport?aar=ÅÅÅÅ (decisions:read)."""
+    """GET /v1/lovfrister/rapport?aar=ÅÅÅÅ (frist:read)."""
     from .lesing import _les, kanonisk_json
 
     def _fn(conn, auth, rid):
@@ -248,7 +248,7 @@ def rapport_endepunkt(tjeneste, request):
         svar = aarsrapport(conn, auth.tenant, aar, i_dag())
         svar["request_id"] = rid
         return kanonisk_json(svar, 200, {"x-request-id": rid})
-    return _les(tjeneste, request, "decisions:read", _fn)
+    return _les(tjeneste, request, "frist:read", _fn)
 
 
 def varsler_til(conn, tenant: str, register: list[dict],
@@ -416,7 +416,7 @@ def slaa_opp(orgnr: str) -> dict:
 # ---------------------------------------------------------------------------
 
 def les_endepunkt(tjeneste, request):
-    """GET /v1/lovfrister (decisions:read)."""
+    """GET /v1/lovfrister (frist:read)."""
     from .lesing import _les, kanonisk_json
 
     def _fn(conn, auth, rid):
@@ -424,7 +424,7 @@ def les_endepunkt(tjeneste, request):
         svar = svar_for(conn, auth.tenant, bid or None)
         svar["request_id"] = rid
         return kanonisk_json(svar, 200, {"x-request-id": rid})
-    return _les(tjeneste, request, "decisions:read", _fn)
+    return _les(tjeneste, request, "frist:read", _fn)
 
 
 def oppslag_endepunkt(tjeneste, request):
@@ -602,6 +602,49 @@ def overta_endepunkt(tjeneste, request):
                          detalj="bare et medlem kan ta over fristene")
         return _ok_lagret(conn, {"flyttet": int(flyttet),
                                  **svar_for(conn, tenant, bid)}, rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def levert_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/levert (frist:lever, idem) —
+    {plikt_id, kvittering_ref}.
+
+    Samme dør som `POST /v1/plikt/{id}/lukk` (`m21_lukk_plikt`), bak et
+    SNEVRERE scope (245): regnskapsføreren kan kvittere en frist uten
+    `bestilling:opprett`. Kvitteringen håndheves av basen, som der."""
+    import psycopg
+
+    from . import plikt as pliktmodul
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _krev_idem,
+                                   _kropp, _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "frist:lever")
+        _krev_idem(request, rid)
+        k = _kropp(request)
+        try:
+            pid = uuidlib.UUID(str(k.get("plikt_id")))
+        except ValueError:
+            return _feil("request_feilformet", rid, 400, detalj="plikt_id")
+        kvittering = pliktmodul._tekst(k, "kvittering_ref", rid,
+                                       pliktmodul.MAKS_KVITTERING)
+        try:
+            with conn.transaction():
+                neste = conn.execute(
+                    "SELECT m21_lukk_plikt(%s,%s,%s,%s)",
+                    (tenant, pid, kvittering, bid)).fetchone()[0]
+        except psycopg.Error as e:
+            avbrudd = pliktmodul._doerfeil(e, rid)
+            if avbrudd is None:
+                raise
+            raise avbrudd from e
+        return _ok_lagret(conn, {
+            "plikt_id": str(pid),
+            "neste_frist": neste.isoformat() if neste else None,
+            **svar_for(conn, tenant, bid)}, rid)
     return _med_conn(tjeneste, rid, kjor)
 
 

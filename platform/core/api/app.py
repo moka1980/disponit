@@ -3663,6 +3663,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def lovfrister_rapport(request: Request) -> Response:
         return lovfristmodul.rapport_endepunkt(tjeneste, request)
 
+    def lovfrister_levert(request: Request) -> Response:
+        return lovfristmodul.levert_endepunkt(tjeneste, request)
+
     def lovfrister_kalender_lag(request: Request) -> Response:
         return lovfristmodul.kalender_lag_endepunkt(tjeneste, request)
 
@@ -4835,6 +4838,7 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/lovfrister/oppslag", lovfrister_oppslag,
               methods=["POST"]),
         Route("/v1/lovfrister/rapport", lovfrister_rapport, methods=["GET"]),
+        Route("/v1/lovfrister/levert", lovfrister_levert, methods=["POST"]),
         Route("/v1/lovfrister/egen", lovfrister_egen, methods=["POST"]),
         Route("/v1/lovfrister/overta", lovfrister_overta, methods=["POST"]),
         Route("/v1/lovfrister/ansvar", lovfrister_ansvar, methods=["POST"]),
@@ -4942,7 +4946,11 @@ LESESCOPES = frozenset({"decisions:read", "exceptions:read", "policy:read",
                         # settet — ikke mot `ROLLE_TIL_SCOPES`. Testene
                         # mine gikk alle med Bearer-token og traff aldri
                         # veien eieren faktisk bruker.
-                        "part:read"})
+                        "part:read",
+                        # 245: Frister-siden og årsrapporten — rent
+                        # lesende. Eget scope så regnskapsføreren kan
+                        # lese fristene uten `decisions:read`.
+                        "frist:read"})
 
 #: Roller som er ALLOWLISTET til kun lesing. `bruker`-rollen når aldri et
 #: muterende endepunkt — selv om noen skulle utstede et bruker-token med
@@ -4967,6 +4975,9 @@ BROWSER_MUTASJONSSCOPES = frozenset({
                                      # 201: oppsigelsen skjer i flaten, med
                                      # CSRF gjennom `_browserkontekst`.
                                      "firma:avslutt",
+                                     # 245: kvitteringen på en frist.
+                                     # CSRF gjennom `_browserkontekst`.
+                                     "frist:lever",
                                      "exceptions:approve", "exceptions:reject",
                                      "exceptions:escalate",
                                      # PR-013: policyadministrasjon. `write`
@@ -6538,13 +6549,14 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/plattform/pliktkatalog/veiledning"): "policy:read",
     # 237: kundens lovpålagte frister. Registreringen er en bestilling i
     # M-21s forstand (samme scope som `POST /v1/plikt`).
-    ("GET",  "/v1/lovfrister"):              "decisions:read",
+    ("GET",  "/v1/lovfrister"):              "frist:read",
     ("POST", "/v1/lovfrister"):              "bestilling:opprett",
     ("POST", "/v1/lovfrister/oppslag"):      "bestilling:opprett",
     # 239: egne frister og kalenderlenken. Selve kalenderfila hentes av et
     # kalenderprogram UTEN økt — lenken (256 biter, bare hashen lagret) er
     # nøkkelen.
-    ("GET",  "/v1/lovfrister/rapport"):      "decisions:read",
+    ("GET",  "/v1/lovfrister/rapport"):      "frist:read",
+    ("POST", "/v1/lovfrister/levert"):       "frist:lever",
     ("POST", "/v1/lovfrister/egen"):         "bestilling:opprett",
     ("POST", "/v1/lovfrister/overta"):       "bestilling:opprett",
     ("POST", "/v1/lovfrister/ansvar"):       "bestilling:opprett",

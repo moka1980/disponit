@@ -59,7 +59,12 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
   assert.deepEqual(byggRuter({ scopes: [] }).map((r) => r.nokkel),
     ["kundeadmin"]);
   const alle = byggRuter({ scopes: ["decisions:read", "exceptions:read",
-    "policy:read"] }).map((r) => r.nokkel);
+    "policy:read", "frist:read"] }).map((r) => r.nokkel);
+  // 245: REGNSKAPSFØREREN har bare fristscopene — hun når Frister, sin
+  // egen side og «Bli med» (som alle roller), og ingen andre flater.
+  assert.deepEqual(byggRuter({ scopes: ["firma:blimed", "frist:read",
+    "frist:lever"] }).map((r) => r.nokkel).sort(),
+    ["blimed", "kundeadmin", "lovfrister"]);
   // 038/039: WCAG-kontroll er ÉN rute, og den står bak flatens SVAKESTE del
   // (Codex P2). `leser` her har `decisions:read` og skal fortsatt nå
   // rapportene sine — `GET /v1/rapport/{id}` krever bare det. Med

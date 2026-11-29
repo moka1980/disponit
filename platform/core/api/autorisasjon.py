@@ -100,6 +100,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # saksbehandler som ikke ser kundene sine kan ikke gjøre jobben.
     # Å ENDRE den er `part:administrer`, og de to gis hver for seg.
     "leser": frozenset({"firma:blimed",
+                        "frist:read",
                         "part:read",
                         "decisions:read", "exceptions:read", "policy:read",
                         "epost:read", "kontinuitet:read",
@@ -113,6 +114,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # SIKKERHETSSAK i M-37s kø, og den som skal behandle den må kunne
     # lese hva som faktisk sto der.
     "sikkerhet": frozenset({"firma:blimed",
+                            "frist:read",
                             "part:read",
                             "decisions:read", "exceptions:read",
                             "policy:read", "security:read",
@@ -135,6 +137,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # hendelser, tidslinjeposter og lukking (dørene håndhever resten:
     # append-only, etteranalyse-kravet, SP-2).
     "admin": frozenset({"firma:blimed",
+                        "frist:read", "frist:lever",
                         "decisions:read", "exceptions:read", "policy:read",
                         "security:read", "bestilling:opprett",
                         "plan:opprett", "plan:aktiver", "plan:gjenoppta",
@@ -188,6 +191,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # browserrollen. Scopene er per-handling (approve/reject/escalate) så et
     # reject-scope aldri kan godkjenne (v3-test).
     "godkjenner": frozenset({"firma:blimed",
+                             "frist:read",
                              "decisions:read", "exceptions:read",
                              "exceptions:approve", "exceptions:reject",
                              "exceptions:escalate"}),
@@ -219,6 +223,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # skrivetilgang — men en tenant KAN gi to ulike personer hver sin rolle
     # (kun-skrive vs. kun-aktivere) ved å definere snevrere roller senere.
     "policyforvalter": frozenset({"firma:blimed",
+                                  "frist:read",
                                   "decisions:read", "policy:read",
                                   "policy:write", "policy:activate"}),
     # PR-015 §3: cross-tenant domeneautoritet er sin EGEN rolle, og den bærer
@@ -228,6 +233,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # cross-tenant domeneautoritet». Rollen leser saken (`exceptions:read`) og
     # attesterer utfallet; motoren gjør overgangen.
     "domeneadjudikator": frozenset({"firma:blimed",
+                                    "frist:read",
                                     "decisions:read", "exceptions:read",
                                     "domains:adjudicate"}),
     # 192: REGISTRANTEN — den eneste rollen som ikke tilhører et firma.
@@ -253,6 +259,24 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # på plattformen.
     "registrant": frozenset({"firma:blimed",
                              "firma:opprett"}),
+    # 245: REGNSKAPSFØREREN — den som faktisk leverer firmaets frister.
+    #
+    # Eier 29/11: «gjør punktene etter hverandre». «Hvem gjør hva» (244)
+    # ga fristene til den som gjør dem, men den eneste rollen som kunne
+    # KVITTERE en frist, var `admin`: kunden måtte gi regnskapsføreren
+    # hele firmaet for at hun skulle kunne si «levert».
+    #
+    # TO FRISTSCOPES, OG INGENTING ANNET. `frist:read` er Frister-siden og
+    # årsrapporten; `frist:lever` er kvitteringen. Rollen har BEVISST ikke
+    # `decisions:read` — det scopet åpner beslutninger, kundeservicekø og
+    # tjue andre leseflater som ikke er hennes. Hun kan heller ikke legge
+    # inn egne frister, fordele ansvar eller endre firmaets opplysninger
+    # (`bestilling:opprett`): hun leverer, firmaet styrer.
+    #
+    # `frist:read` har alle roller som fra før leste fristene gjennom
+    # `decisions:read`; `frist:lever` har `admin` i tillegg til denne.
+    "regnskapsforer": frozenset({"firma:blimed",
+                                 "frist:read", "frist:lever"}),
 }
 
 
