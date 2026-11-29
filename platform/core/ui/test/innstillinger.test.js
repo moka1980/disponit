@@ -101,7 +101,8 @@ test("Innstillinger: grensene sies ved feltet, riktige verdier lagres",
     s.querySelector("form").requestSubmit();
     assert.ok(await vent(() => POSTER.length === 1));
     assert.deepEqual(POSTER[0], { sti: "/v1/plattform/innstillinger",
-      kropp: { prove_dogn: 14, bransjer: ["tjenestebedrift", "netthandel"] } });
+      kropp: { prove_dogn: 14, bransjer: ["tjenestebedrift", "netthandel"],
+               registrering_aapen: false } });
     assert.ok(await vent(() => s.querySelector(".melding").textContent
       === t("ui.innstillinger.lagret")));
     assert.equal(s.querySelector("#innst-dogn").value, "14");
@@ -163,4 +164,26 @@ test("Plattform: uten plattformfullmakt er det ingen fanerad", async () => {
       "profil + drift er to seksjoner — under terskelen for faner");
     assert.ok(m.textContent.includes(t("ui.profil.tittel")));
   } finally { stopp(); EIER = true; }
+});
+
+// 246: registreringen åpnes i plattformadmin, ikke i koden.
+// MUTASJON SOM DREPER DENNE: send skjemaet uten bryteren.
+test("Innstillinger: eieren åpner registreringen med ett kryss", async () => {
+  EIER = true;
+  INNST = { prove_dogn: 30, bransjer: ["tjenestebedrift"], endret: null,
+    registrering_aapen: false };
+  POSTER.length = 0;
+  const m = nyHoved();
+  const s = innstillingsseksjon(ctx);
+  m.append(s);
+  assert.ok(await vent(() => !s.hidden && s.querySelector("#innst-aapen")));
+  const kryss = s.querySelector("#innst-aapen");
+  assert.equal(kryss.checked, false, "stengt er standarden");
+  kryss.checked = true;
+  s.querySelector("form").requestSubmit();
+  assert.ok(await vent(() => POSTER.length === 1));
+  assert.equal(POSTER[0].kropp.registrering_aapen, true);
+  assert.ok(await vent(() => s.querySelector("#innst-aapen").checked));
+  const brudd = await alvorligeBrudd(m);
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
 });

@@ -151,3 +151,44 @@ def test_formen_holdes_i_ruten_og_i_basen(klient, ren_innstilling):
             m.rollback()
     finally:
         m.close()
+
+
+# ---------------------------------------------------------------------------
+# 246: registreringen åpnes og stenges i plattformadmin
+#
+# MUTASJONER SOM DREPER DENNE: la migrasjonen åpne som standard, dropp
+# `plattform_krev_eier` fra bryterdøra, la et kall uten feltet stenge.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_registreringen_er_stengt_til_eieren_aapner(klient, ren_innstilling):
+    assert klient.get("/v1/registrering/valg").json()[
+        "registrering_aapen"] is False
+    c, h = _okt("innst-aapner", True)
+    kropp = {"prove_dogn": 30, "bransjer": ALLE}
+    r = klient.post("/v1/plattform/innstillinger", cookies=c, headers=h,
+                    json={**kropp, "registrering_aapen": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["innstillinger"]["registrering_aapen"] is True
+    assert klient.get("/v1/registrering/valg").json()[
+        "registrering_aapen"] is True
+    # Et kall UTEN feltet (en eldre klient) rører ikke bryteren.
+    assert klient.post("/v1/plattform/innstillinger", cookies=c, headers=h,
+                       json=kropp).status_code == 200
+    assert klient.get("/v1/registrering/valg").json()[
+        "registrering_aapen"] is True
+    assert klient.post("/v1/plattform/innstillinger", cookies=c, headers=h,
+                       json={**kropp, "registrering_aapen": "ja"}
+                       ).status_code == 400
+    # Uten plattformfullmakt: 403, og bryteren står.
+    c2, h2 = _okt("innst-uten-aapner", False)
+    assert klient.post("/v1/plattform/innstillinger", cookies=c2, headers=h2,
+                       json={**kropp, "registrering_aapen": False}
+                       ).status_code == 403
+    assert klient.get("/v1/registrering/valg").json()[
+        "registrering_aapen"] is True
+    assert klient.post("/v1/plattform/innstillinger", cookies=c, headers=h,
+                       json={**kropp, "registrering_aapen": False}
+                       ).status_code == 200
+    assert klient.get("/v1/registrering/valg").json()[
+        "registrering_aapen"] is False

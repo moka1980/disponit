@@ -1923,7 +1923,10 @@ INSERT INTO _design VALUES
     -- 244: hvem gjor hva.
     ('FUNCTION', 'firma_pliktansvar_les(text)',                              'disponit_plattform_eier'),
     ('FUNCTION', 'lovfrister_sett_ansvar(text,text,text,text)',              'disponit_plattform_eier'),
-    ('FUNCTION', 'lovfrister_sett_ansvar_egen(text,uuid,text,text)',         'disponit_plattform_eier');
+    ('FUNCTION', 'lovfrister_sett_ansvar_egen(text,uuid,text,text)',         'disponit_plattform_eier'),
+    -- 246: registreringen aapnes i plattformadmin.
+    ('FUNCTION', 'plattform_registrering_aapen()',                           'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_registrering_aapen_sett(text,boolean)',          'disponit_plattform_eier');
 
 DO $$
 DECLARE

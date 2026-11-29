@@ -514,9 +514,19 @@ export function innstillingsseksjon(ctx) {
       return el("label", { class: "avkryssing", for: `innst-b-${b}` },
         boks, el("span", { text: t(`ui.firmareg.bransje.${b}`) }));
     });
+    // 246: REGISTRERINGEN PÅ FORSIDEN. Av = testperiode: de som alt er
+    // kunder logger inn, men forsiden inviterer ingen nye.
+    const aapen = el("input", { type: "checkbox", id: "innst-aapen",
+      "aria-describedby": "innst-aapen-h" });
+    aapen.checked = i.registrering_aapen === true;
     const knapp = el("button", { type: "submit", class: "knapp primar",
       text: t("ui.innstillinger.lagre") });
     const skjema = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
+      el("div", { class: "felt" },
+        el("label", { class: "avkryssing", for: "innst-aapen" }, aapen,
+          el("span", { text: t("ui.innstillinger.aapen") })),
+        el("p", { id: "innst-aapen-h", class: "hjelpetekst",
+          text: t("ui.innstillinger.aapen_hjelp") })),
       el("div", { class: "felt" },
         el("label", { for: "innst-dogn", text: t("ui.innstillinger.dogn") }),
         dogn,
@@ -544,7 +554,8 @@ export function innstillingsseksjon(ctx) {
         bokser[0]?.querySelector("input").focus(); return;
       }
       knapp.disabled = true;
-      settInnstillinger({ prove_dogn: n, bransjer: valgte })
+      settInnstillinger({ prove_dogn: n, bransjer: valgte,
+                          registrering_aapen: aapen.checked })
         .then((x) => {
           tegn({ ...d, innstillinger: x.innstillinger });
           const m = boks.querySelector(".melding");

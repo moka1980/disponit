@@ -7416,6 +7416,8 @@
   "ui.innstillinger.feil.bransjer": "Choose at least one industry.",
   "ui.innstillinger.feil.dogn": "The trial period must be a whole number between 1 and 365.",
   "ui.innstillinger.feil.form": "Something in the form was not accepted. Check the fields and try again.",
+  "ui.innstillinger.aapen": "Show sign-up on the front page",
+  "ui.innstillinger.aapen_hjelp": "Off: the front page invites no new customers, but existing customers sign in as before. On: the front page shows “Try for free” and the sign-up.",
   "ui.innstillinger.lagre": "Save settings",
   "ui.innstillinger.lagret": "The settings are saved.",
   "ui.innstillinger.tekst": "What applies to new customers when they sign up themselves.",

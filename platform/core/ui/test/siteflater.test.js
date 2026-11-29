@@ -203,9 +203,10 @@ test("Landing: en NY bedrift finner veien inn fra den offentlige siden",
   // alt er på plass». Presisert: «bare skjule den fra offentlig meny», ikke
   // fjerne innloggingen. Porten måler nøyaktig det: registreringskortet er
   // borte, kundekortene står, og forsiden lokker ikke til innlogging.
+  // 246: bryteren er eierens, i plattformadmin. Serveren i denne testen
+  // sier ingenting om den — og da er registreringen STENGT (fail-closed).
   assert.equal(REGISTRERING_AAPEN, false,
-    "registreringen er åpnet — eiers testperiode (17/9) er over, og da skal"
-    + " denne porten skrives om til den gamle veien, ikke bare flippes");
+    "registreringen er åpen uten at serveren har sagt det");
   assert.ok(!app.textContent.includes(t("site.login.ny_tittel_kort")),
     "registreringskortet står i flaten i testperioden");
   assert.ok(!app.textContent.includes(t("site.login.ny_knapp")));
@@ -1321,4 +1322,55 @@ test("Godkjenningsregel: kortet sier hva som gjelder og tilbyr endringen",
       kort.remove();
       assert.equal(godkjenningsregelDel({ scopes: [] }).hidden, true);
     } finally { r.rydd(); }
+  });
+
+// 246: REGISTRERINGEN ÅPNES AV EIEREN, I PLATTFORMADMIN.
+//
+// MUTASJONER SOM DREPER DENNE: les bryteren som «sann hvis feltet finnes»
+// (strengen "false" åpner), behold konstanten (serverens svar ignoreres),
+// la et åpent svar henge igjen til neste forside (stengingen virker ikke).
+test("Landing: registreringen følger eierens bryter, og er stengt ellers",
+  async () => {
+    const ekteFetch = globalThis.fetch;
+    const med = (svar) => {
+      globalThis.fetch = async (url) => {
+        if (url.split("?")[0] === "/v1/registrering/valg") {
+          return { ok: true, status: 200, json: async () => svar };
+        }
+        return ekteFetch(url);
+      };
+    };
+    const primar = (app) => app.querySelector(".site-home-handlinger .primar");
+    try {
+      med({ prove_dogn: 30, bransjer: ["tjenestebedrift"],
+            registrering_aapen: true });
+      window.history.replaceState({}, "", "/");
+      let app = nyttAppBrett();
+      await visInnlogging();
+      assert.equal(REGISTRERING_AAPEN, true);
+      assert.match(primar(app).getAttribute("href"), /side=innlogging/,
+        "primærhandlingen på en åpen forside går til registreringen");
+      window.history.replaceState({}, "", "/?side=innlogging");
+      app = nyttAppBrett();
+      await visInnlogging();
+      assert.ok(app.textContent.includes(t("site.login.ny_tittel_kort")),
+        "registreringskortet mangler når registreringen er åpen");
+
+      // Alt annet enn nøyaktig `true` er stengt — og stengingen virker
+      // uten at siden lastes på nytt.
+      for (const verdi of ["true", 1, null, false]) {
+        med({ prove_dogn: 30, bransjer: [], registrering_aapen: verdi });
+        window.history.replaceState({}, "", "/");
+        app = nyttAppBrett();
+        await visInnlogging();
+        assert.equal(REGISTRERING_AAPEN, false, String(verdi));
+        assert.doesNotMatch(primar(app).getAttribute("href"),
+          /side=innlogging/);
+      }
+    } finally {
+      globalThis.fetch = ekteFetch;
+      window.history.replaceState({}, "", "/");
+      nyttAppBrett();
+      await visInnlogging();
+    }
   });
