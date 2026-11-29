@@ -487,6 +487,12 @@ export const hentMineFirmaer = () => hentJson("/v1/lovfrister/mine-firmaer");
 // Plattformeieren sender ett testvarsel til seg selv.
 export const sendTestvarsel = (idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/testvarsel", "POST", {}, idem);
+// 253: kundevakten.
+export const hentKundevakt = () => hentJson("/v1/kundevakt");
+export const sjekkFirma = (orgnummer, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/kundevakt/sjekk", "POST", { orgnummer }, idem);
+export const folgFirma = (kropp, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/kundevakt/folg", "POST", kropp, idem);
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);

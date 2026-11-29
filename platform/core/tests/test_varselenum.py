@@ -58,13 +58,16 @@ KANONISK = {
         # 243: ukesbrevet (M-21). Fjerde gang, samme arbeidsflyt.
         "fristoversikt",
         # 249: forfalt uten å være levert (M-21).
-        "frist_forfalt"),
+        "frist_forfalt",
+        # 253: kundevakten — en motpart er endret.
+        "motpart_endret"),
     "varsel_ressurs_type_chk": (
         "policyutkast", "modultoken", "domene", "plan",
         "backupverifisering", "selvtest",
         "plikt",          # 096 (M-21)
         "lisens",         # 098 (M-22)
-        "sveipestatus"),  # 115
+        "sveipestatus",   # 115
+        "motpart"),       # 253 (kundevakten)
 }
 
 _VARIABEL = {"varsel_art_chk": "v_art",

@@ -3641,6 +3641,16 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
 
     from . import plattform_innstillinger as innstillingsmodul
     from . import lovfrister as lovfristmodul
+    from . import kundevakt as kundevaktmodul
+
+    def kundevakt_les(request: Request) -> Response:
+        return kundevaktmodul.les_endepunkt(tjeneste, request)
+
+    def kundevakt_sjekk(request: Request) -> Response:
+        return kundevaktmodul.sjekk_endepunkt(tjeneste, request)
+
+    def kundevakt_folg(request: Request) -> Response:
+        return kundevaktmodul.folg_endepunkt(tjeneste, request)
 
     def lovfrister_les(request: Request) -> Response:
         return lovfristmodul.les_endepunkt(tjeneste, request)
@@ -4862,6 +4872,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/innstillinger", pa_plattform_sett_innstillinger,
               methods=["POST"]),
         Route("/v1/registrering/valg", registrering_valg, methods=["GET"]),
+        Route("/v1/kundevakt", kundevakt_les, methods=["GET"]),
+        Route("/v1/kundevakt/sjekk", kundevakt_sjekk, methods=["POST"]),
+        Route("/v1/kundevakt/folg", kundevakt_folg, methods=["POST"]),
         Route("/v1/lovfrister", lovfrister_les, methods=["GET"]),
         Route("/v1/lovfrister", lovfrister_lagre, methods=["POST"]),
         Route("/v1/lovfrister/oppslag", lovfrister_oppslag,
@@ -6598,6 +6611,10 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/plattform/oppstartssteg"): "policy:read",
     # 237: kundens lovpålagte frister. Registreringen er en bestilling i
     # M-21s forstand (samme scope som `POST /v1/plikt`).
+    # 253: kundevakten.
+    ("GET",  "/v1/kundevakt"):               "decisions:read",
+    ("POST", "/v1/kundevakt/sjekk"):         "bestilling:opprett",
+    ("POST", "/v1/kundevakt/folg"):          "bestilling:opprett",
     ("GET",  "/v1/lovfrister"):              "frist:read",
     ("POST", "/v1/lovfrister"):              "bestilling:opprett",
     ("POST", "/v1/lovfrister/oppslag"):      "bestilling:opprett",

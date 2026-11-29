@@ -107,7 +107,7 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
   // at LISTEN kan vises, ikke at hver celle kan åpnes, og flaten sier
   // det med rene ord til den som mangler innsynsscopet.
   assert.deepEqual(alle,
-    ["oversikt", "lovfrister", "nokkeltall", "policy", "beslutninger",
+    ["oversikt", "lovfrister", "kundevakt", "nokkeltall", "policy", "beslutninger",
       "unntak", "kundeadmin", "wcagkontroll", "rekruttering", "dokumentmal",
       "kunnskap", "avtalefrist", "lisens", "kundeservice",
       "onboarding"]);
