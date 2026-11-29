@@ -211,6 +211,7 @@ def aarsrapport(conn, tenant: str, aar: int | None,
         "SELECT plikt_id, tittel, kilde, frist_ts, status, kvittering_ref,"
         " lukket_ts, lukket_av, bortfall_begrunnelse, bortfalt_ts, eier_navn"
         " FROM m21_plikter(%s,%s)", (tenant, 500)).fetchall()
+    vedlegg = vedlegg_for(conn, tenant)
     alle = []
     for (pid, tittel, kilde, frist_ts, status, kvittering, lukket_ts,
          lukket_av, begrunnelse, bortfalt_ts, eier_navn) in rader:
@@ -233,7 +234,8 @@ def aarsrapport(conn, tenant: str, aar: int | None,
             "begrunnelse": begrunnelse if status == "bortfalt" else None,
             "bortfalt": bortfalt_ts.astimezone(OSLO).date().isoformat()
             if bortfalt_ts else None,
-            "ansvarlig": eier_navn if status == "apen" else None})
+            "ansvarlig": eier_navn if status == "apen" else None,
+            "vedlegg": vedlegg.get(str(pid))})
     valg = sorted({r["frist"].year for r in alle} | {idag.year},
                   reverse=True)
     if aar is None or aar not in valg:
@@ -307,12 +309,16 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
     medlemmer = medlemsmodul.svar_for(conn, tenant)["medlemmer"]
     navn = {m["bruker_id"]: m["navn"] for m in medlemmer}
 
+    vedlegg = vedlegg_for(conn, tenant)
+
     def hvem(st):
         if st is None:
-            return {"eier": None, "eier_navn": None, "levert_av": None}
+            return {"eier": None, "eier_navn": None, "levert_av": None,
+                    "vedlegg": None}
         return {"eier": st["eier"], "eier_navn": st["eier_navn"],
                 "levert_av": navn.get(st["lukket_av"])
-                if st["status"] == "lukket" else None}
+                if st["status"] == "lukket" else None,
+                "vedlegg": vedlegg.get(st["plikt_id"])}
     frister = []
     nye = 0
     fra = i_dag() - datetime.timedelta(days=60)
@@ -698,6 +704,113 @@ def levert_endepunkt(tjeneste, request):
             "neste_frist": neste.isoformat() if neste else None,
             **svar_for(conn, tenant, bid)}, rid)
     return _med_conn(tjeneste, rid, kjor)
+
+
+# ---------------------------------------------------------------------------
+# Kvitteringen som fil (248)
+# ---------------------------------------------------------------------------
+
+#: Taket på selve fila. 190 000 byte blir ~253 KiB som base64 i JSON —
+#: innenfor plattformens alminnelige grense for en forespørsel (256 KiB).
+MAKS_VEDLEGG = 190_000
+#: Typen leses av INNHOLDET (de første bytene), aldri av filnavnet eller av
+#: det klienten sier.
+_SIGNATURER = ((b"%PDF-", "application/pdf"),
+               (b"\x89PNG\r\n\x1a\n", "image/png"),
+               (b"\xff\xd8\xff", "image/jpeg"))
+_FILNAVN_UT = re.compile(r"[^A-Za-z0-9._ -]+")
+
+
+def vedlegg_for(conn, tenant: str) -> dict[str, dict]:
+    return {str(r[0]): {"filnavn": r[1], "storrelse": int(r[2]),
+                        "lastet_opp": r[3].isoformat()}
+            for r in conn.execute(
+                "SELECT * FROM fristkvittering_liste(%s)",
+                (tenant,)).fetchall()}
+
+
+def vedlegg_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/kvittering (frist:lever, idem) —
+    {plikt_id, filnavn, innhold_b64}. Én fil per frist; en ny erstatter
+    den gamle."""
+    import base64
+    import binascii
+
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _krev_idem,
+                                   _kropp, _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "frist:lever")
+        _krev_idem(request, rid)
+        k = _kropp(request)
+        try:
+            pid = uuidlib.UUID(str(k.get("plikt_id")))
+        except ValueError:
+            return _feil("request_feilformet", rid, 400, detalj="plikt_id")
+        navn = k.get("filnavn")
+        if not isinstance(navn, str) or not navn.strip():
+            return _feil("request_feilformet", rid, 400, detalj="filnavn")
+        # Bare filnavnet, ikke en sti — og bare tegn som er trygge i et
+        # Content-Disposition-hode.
+        navn = _FILNAVN_UT.sub("_", navn.strip().replace("\\", "/")
+                               .rsplit("/", 1)[-1])[:120] or "kvittering"
+        raa = k.get("innhold_b64")
+        if not isinstance(raa, str) or not raa:
+            return _feil("request_feilformet", rid, 400, detalj="innhold")
+        try:
+            innhold = base64.b64decode(raa, validate=True)
+        except (binascii.Error, ValueError):
+            return _feil("request_feilformet", rid, 400, detalj="innhold")
+        if not 0 < len(innhold) <= MAKS_VEDLEGG:
+            return _feil("request_feilformet", rid, 400,
+                         detalj="fila er for stor")
+        mediatype = next((m for sig, m in _SIGNATURER
+                          if innhold.startswith(sig)), None)
+        if mediatype is None:
+            return _feil("request_feilformet", rid, 400,
+                         detalj="bare PDF, PNG eller JPEG")
+        # Fristen må være firmaets egen. M-21s lesedør er RLS-bundet, så en
+        # id fra et annet firma finnes ikke her.
+        if str(pid) not in {p["plikt_id"] for p in _registeret(conn, tenant)}:
+            return _feil("ikke_funnet", rid, 404, detalj="plikt_id")
+        with conn.transaction():
+            conn.execute(
+                "SELECT fristkvittering_sett(%s,%s,%s,%s,%s,%s)",
+                (tenant, pid, navn, mediatype, innhold, bid))
+        return _ok_lagret(conn, svar_for(conn, tenant, bid), rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def vedlegg_les_endepunkt(tjeneste, request):
+    """GET /v1/lovfrister/kvittering/{plikt_id} (frist:read).
+
+    ALLTID NEDLASTING, ALDRI RENDRING (rekrutteringens regel, ordrett): en
+    kundeopplastet fil rendres ikke på appens origin. Content-Disposition:
+    attachment + nosniff, og typen som serveres er octet-stream."""
+    from starlette.responses import Response
+
+    from .lesing import _les
+
+    def _fn(conn, auth, rid):
+        from .policyadmin_http import _feil
+        try:
+            pid = uuidlib.UUID(str(request.path_params.get("plikt_id")))
+        except ValueError:
+            return _feil("ikke_funnet", rid, 404)
+        r = conn.execute("SELECT * FROM fristkvittering_les(%s,%s)",
+                         (auth.tenant, pid)).fetchone()
+        if r is None:
+            return _feil("ikke_funnet", rid, 404)
+        return Response(bytes(r[2]), media_type="application/octet-stream",
+                        headers={"x-request-id": rid,
+                                 "x-content-type-options": "nosniff",
+                                 "cache-control": "private, no-store",
+                                 "content-disposition":
+                                     f'attachment; filename="{r[0]}"'})
+    return _les(tjeneste, request, "frist:read", _fn)
 
 
 def ansvar_endepunkt(tjeneste, request):

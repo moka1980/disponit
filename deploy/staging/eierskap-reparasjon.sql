@@ -1933,7 +1933,11 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'lovfrister_oppstart_id(text,text)',                        'disponit_plattform_eier'),
     ('FUNCTION', 'lovfrister_oppstart(text,text,text)',                      'disponit_plattform_eier'),
     ('FUNCTION', 'lovfrister_oppstart_av(text)',                             'disponit_plattform_eier'),
-    ('FUNCTION', 'firma_oppstart_les(text)',                                 'disponit_plattform_eier');
+    ('FUNCTION', 'firma_oppstart_les(text)',                                 'disponit_plattform_eier'),
+    -- 248: kvitteringen som fil.
+    ('FUNCTION', 'fristkvittering_sett(text,uuid,text,text,bytea,text)',     'disponit_plattform_eier'),
+    ('FUNCTION', 'fristkvittering_liste(text)',                              'disponit_plattform_eier'),
+    ('FUNCTION', 'fristkvittering_les(text,uuid)',                           'disponit_plattform_eier');
 
 DO $$
 DECLARE
