@@ -1947,7 +1947,7 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
    handling. Ikke en tabell: på telefon brytes raden i to linjer, og
    statusen er et merke med ORD (aldri bare farge).
    --------------------------------------------------------------------- */
-.lf { display: grid; gap: var(--sp-4); }
+.lf { display: grid; gap: var(--sp-4); grid-template-columns: minmax(0, 1fr); }
 .lf-kpi { margin-top: 0; }
 .lf-kpi .site-kpi span { display: block; font-size: var(--fs-sm); }
 .lf-liste { list-style: none; margin: 0; padding: 0; display: grid;
@@ -2090,6 +2090,13 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .lf-firmanavn { display: grid; gap: 0.125rem; flex: 1 1 14rem; min-width: 0; }
 .lf-firmanavn span { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pk-tom { margin: 0; font-size: var(--fs-sm); }
+/* REGELVAKTEN (254). */
+.rv-liste { list-style: none; margin: 0; padding: 0; display: grid;
+  gap: var(--sp-3); }
+.rv-kort { display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--card); }
+.rv-kort h3, .rv-kort p { margin: 0; }
 /* KUNDEVAKTEN (253). */
 .kvakt-sjekk { display: flex; flex-wrap: wrap; gap: var(--sp-2);
   align-items: flex-end; margin-bottom: var(--sp-3); }
