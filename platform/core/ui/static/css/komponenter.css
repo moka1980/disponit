@@ -2041,5 +2041,6 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .lf-varsler { display: flex; flex-wrap: wrap; gap: var(--sp-2);
   align-items: center; margin: var(--sp-2) 0 var(--sp-3); }
 .lf-varsler p { margin: 0; flex: 1 1 16rem; }
+#lf-naering { max-width: 12rem; }
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }

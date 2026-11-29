@@ -280,6 +280,8 @@ export function pliktkatalogseksjon(ctx) {
     if (m) mynd.value = m.myndighet;
     const former = el("input", { id: id("orgformer"), class: "felt-inp",
       value: m ? m.orgformer.join(", ") : "", autocomplete: "off" });
+    const naeringer = el("input", { id: id("naeringskoder"), class: "felt-inp",
+      value: m ? (m.naeringskoder || []).join(", ") : "", autocomplete: "off" });
     const boksFor = (f, nokkel, verdi) => {
       const b = el("input", { type: "checkbox", id: id(f) });
       b.checked = verdi;
@@ -301,6 +303,12 @@ export function pliktkatalogseksjon(ctx) {
         el("label", { for: id("orgformer"), text: t("ui.pliktkatalog.felt.orgformer") }),
         former,
         el("p", { class: "hjelpetekst", text: t("ui.pliktkatalog.hjelp.orgformer") })),
+      el("div", { class: "felt" },
+        el("label", { for: id("naeringskoder"),
+          text: t("ui.pliktkatalog.felt.naeringskoder") }),
+        naeringer,
+        el("p", { class: "hjelpetekst",
+          text: t("ui.pliktkatalog.hjelp.naeringskoder") })),
       boksFor("krever_mva", "ui.pliktkatalog.krever_mva", m ? m.krever_mva : false),
       boksFor("krever_ansatte", "ui.pliktkatalog.krever_ansatte",
               m ? m.krever_ansatte : false),
@@ -315,6 +323,8 @@ export function pliktkatalogseksjon(ctx) {
         myndighet: mynd.value,
         orgformer: former.value.split(/[\s,]+/).map((x) => x.trim().toUpperCase())
           .filter(Boolean),
+        naeringskoder: naeringer.value.split(/[\s,]+/).map((x) => x.trim())
+          .filter(Boolean),
         krever_mva: inn.krever_mva.checked,
         krever_ansatte: inn.krever_ansatte.checked, aktiv: inn.aktiv.checked,
       })
@@ -327,6 +337,8 @@ export function pliktkatalogseksjon(ctx) {
   const malKort = (m, tegn) => {
     const gjelder = [
       m.orgformer.length ? m.orgformer.join(", ") : t("ui.pliktkatalog.alle_former"),
+      ...((m.naeringskoder || []).length
+        ? [`${t("ui.pliktkatalog.bransjer")} ${m.naeringskoder.join(", ")}`] : []),
       ...(m.krever_mva ? [t("ui.pliktkatalog.krever_mva")] : []),
       ...(m.krever_ansatte ? [t("ui.pliktkatalog.krever_ansatte")] : []),
       t(`ui.pliktkatalog.myndighet.${m.myndighet}`, m.myndighet),

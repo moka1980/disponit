@@ -50,6 +50,9 @@ MYNDIGHETER = ("skatteetaten", "brreg", "altinn", "nav", "arbeidstilsynet",
 _ORGNR = re.compile(r"^[0-9]{9}$")
 _ORGFORM = re.compile(r"^[A-Z]{2,4}$")
 _NOKKEL = re.compile(r"^[a-z][a-z0-9_]{2,63}$")
+#: Næringskode (SN): to sifre, eventuelt punktum og ett til tre til.
+#: Samme form brukes for firmaets kode og for malenes prefikser.
+_NAERING = re.compile(r"^[0-9]{2}(\.[0-9]{1,3})?$")
 
 
 def plikt_id(tenant: str, nokkel: str, frist: datetime.date) -> uuidlib.UUID:
@@ -79,10 +82,14 @@ def katalog(conn) -> list[dict]:
             "hjemmel": hjemmel, "kilde_url": kilde_url,
             "orgformer": list(orgformer or []), "krever_mva": mva,
             "krever_ansatte": ansatte, "aktiv": aktiv, "frister": [],
-            "veiledning": None})
+            "veiledning": None, "naeringskoder": []})
         if frist is not None:
             m["frister"].append({"periode": periode,
                                  "frist": frist.isoformat()})
+    for nokkel, koder in conn.execute(
+            "SELECT * FROM plattform_pliktnaering()").fetchall():
+        if nokkel in maler:
+            maler[nokkel]["naeringskoder"] = list(koder or [])
     for nokkel, v in veiledninger(conn).items():
         if nokkel in maler:
             maler[nokkel]["veiledning"] = v
@@ -105,6 +112,12 @@ def gjelder(mal: dict, profil: dict) -> bool:
     if mal["krever_mva"] and not profil["mva"]:
         return False
     if mal["krever_ansatte"] and not profil["ansatte"]:
+        return False
+    # BRANSJEN (242): malens koder er prefikser. Uten kjent næringskode
+    # gjelder ingen bransjeplikt — vi gjetter ikke på bransjen.
+    koder = mal.get("naeringskoder") or []
+    if koder and not any((profil.get("naeringskode") or "").startswith(k)
+                         for k in koder):
         return False
     return True
 
@@ -136,8 +149,11 @@ def profil_for(conn, tenant: str) -> dict | None:
                      (tenant,)).fetchone()
     if r is None:
         return None
+    n = conn.execute("SELECT * FROM firma_pliktnaering_les(%s)",
+                     (tenant,)).fetchone() or (None, None)
     return {"orgnummer": r[0], "orgform": r[1], "mva": r[2],
-            "ansatte": r[3], "kilde": r[4], "oppdatert": r[5].isoformat()}
+            "ansatte": r[3], "kilde": r[4], "oppdatert": r[5].isoformat(),
+            "naeringskode": n[0], "naering_navn": n[1]}
 
 
 def _firmaets_orgnummer(conn, tenant: str) -> str | None:
@@ -263,10 +279,17 @@ class OppslagFeil(Exception):
 def tolk_enhet(d: dict) -> dict:
     """Enhetsregisterets svar → forslaget kunden ser. Ren funksjon."""
     form = (d.get("organisasjonsform") or {})
+    naering = (d.get("naeringskode1") or {})
+    kode = naering.get("kode")
+    if not isinstance(kode, str) or not _NAERING.match(kode):
+        kode = None
     return {"orgnummer": d.get("organisasjonsnummer"),
             "navn": d.get("navn"),
             "orgform": form.get("kode"),
             "orgform_navn": form.get("beskrivelse"),
+            "naeringskode": kode,
+            "naering_navn": (str(naering.get("beskrivelse") or "")[:200]
+                             or None) if kode else None,
             "mva": bool(d.get("registrertIMvaregisteret")),
             "ansatte": bool(d.get("harRegistrertAntallAnsatte"))
                        or bool(d.get("antallAnsatte")),
@@ -351,6 +374,9 @@ def registrer(conn, tenant: str, bid: str, profil: dict) -> dict:
                  (tenant, profil.get("orgnummer"), profil["orgform"],
                   profil["mva"], profil["ansatte"], profil["kilde"],
                   f"bruker:{bid}"))
+    conn.execute("SELECT firma_pliktnaering_sett(%s,%s,%s)",
+                 (tenant, profil.get("naeringskode"),
+                  profil.get("naering_navn")))
     nye = conn.execute("SELECT lovfrister_registrer(%s,%s,%s)",
                        (tenant, bid, bid)).fetchone()[0]
     return {"nye": int(nye)}
@@ -383,8 +409,20 @@ def lagre_endepunkt(tjeneste, request):
         kilde = k.get("kilde", "manuell")
         if kilde not in ("brreg", "manuell"):
             return _feil("request_feilformet", rid, 400, detalj="kilde")
+        naering = k.get("naeringskode")
+        if naering is not None:
+            naering = str(naering).strip() or None
+            if naering is not None and not _NAERING.match(naering):
+                return _feil("request_feilformet", rid, 400,
+                             detalj="naeringskode")
+        navn = k.get("naering_navn")
+        if navn is not None and (not isinstance(navn, str)
+                                 or len(navn) > 200):
+            return _feil("request_feilformet", rid, 400,
+                         detalj="naering_navn")
         profil = {"orgnummer": orgnr, "orgform": orgform, "mva": mva,
-                  "ansatte": ansatte, "kilde": kilde}
+                  "ansatte": ansatte, "kilde": kilde,
+                  "naeringskode": naering, "naering_navn": navn}
         with conn.transaction():
             tall = registrer(conn, tenant, bid, profil)
         return _ok_lagret(conn, {**tall, **svar_for(conn, tenant, bid)},
@@ -692,10 +730,16 @@ def mal_endepunkt(tjeneste, request):
                  k.get("aktiv", True)]
         if not all(isinstance(x, bool) for x in flagg):
             return "krever_mva/krever_ansatte/aktiv"
+        koder = k.get("naeringskoder", [])
+        if not isinstance(koder, list) or len(koder) > 30 or not all(
+                isinstance(x, str) and _NAERING.match(x) for x in koder):
+            return "naeringskoder"
         conn.execute(
             "SELECT plattform_pliktmal_sett(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
             (bid, nokkel, tittel, k["myndighet"], hjemmel, kilde,
              sorted(set(former)), *flagg))
+        conn.execute("SELECT plattform_pliktnaering_sett(%s,%s,%s)",
+                     (bid, nokkel, sorted(set(koder))))
         return None
     return _eier_skriv(tjeneste, request, fn)
 

@@ -48,8 +48,8 @@ def ren_katalog():
         m.execute("DELETE FROM plattform_pliktveiledning")
         m.execute("DELETE FROM plattform_pliktmal")
         for r in maler:
-            m.execute("INSERT INTO plattform_pliktmal VALUES"
-                      " (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", r)
+            m.execute("INSERT INTO plattform_pliktmal VALUES ("
+                      + ",".join(["%s"] * len(r)) + ")", r)
         for r in frister:
             m.execute("INSERT INTO plattform_pliktfrist VALUES"
                       " (%s,%s,%s,%s,%s)", r)
@@ -645,3 +645,90 @@ def test_send_varslene_til_meg(klient, ren_katalog, migrator_lf):
         " AND handling = 'plikt.eier_byttet'", (tenant,)).fetchone()[0]
     migrator_lf.rollback()
     assert n == len(plikter) - 1
+
+
+# ---------------------------------------------------------------------------
+# 242: plikter etter bransje og ansatte
+#
+# MUTASJONER SOM DREPER DISSE: dropp næringsleddet i `lovfrister_registrer`
+# (elektrikeren får personalliste), la en mal med koder gjelde firmaer
+# UTEN kjent kode, sammenlign koden eksakt i stedet for som prefiks.
+# ---------------------------------------------------------------------------
+
+def test_naeringskoden_tolkes_fra_enhetsregisteret():
+    from api.lovfrister import gjelder, tolk_enhet
+    f = tolk_enhet({"organisasjonsform": {"kode": "AS"}, "naeringskode1": {
+        "kode": "43.210", "beskrivelse": "Elektrisk installasjonsarbeid"}})
+    assert (f["naeringskode"], f["naering_navn"]) == (
+        "43.210", "Elektrisk installasjonsarbeid")
+    assert tolk_enhet({"naeringskode1": {"kode": "rart"}})["naeringskode"] \
+        is None
+    mal = {"aktiv": True, "orgformer": [], "krever_mva": False,
+           "krever_ansatte": False, "naeringskoder": ["43", "56.1"]}
+    profil = {"orgform": "AS", "mva": False, "ansatte": False}
+    assert gjelder(mal, {**profil, "naeringskode": "43.210"})
+    assert gjelder(mal, {**profil, "naeringskode": "56.101"})
+    assert not gjelder(mal, {**profil, "naeringskode": "56.210"})
+    assert not gjelder(mal, {**profil, "naeringskode": None})
+    assert gjelder({**mal, "naeringskoder": []}, profil)
+
+
+@pg
+def test_bransjen_avgjor_pliktene(klient, fast_dag, ren_katalog):
+    def nokler(naering, ansatte):
+        _tenant, c, h = _kunde()
+        r = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+            "orgform": "AS", "mva": False, "ansatte": ansatte,
+            "naeringskode": naering, "naering_navn": "x"})
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["profil"]["naeringskode"] == naering
+        # Det flaten viser, er det basen registrerte.
+        assert all(f["registrert"] for f in d["frister"])
+        return {f["nokkel"] for f in d["frister"]}
+
+    elektriker = nokler("43.210", True)
+    assert {"hms_kort_bygg", "stoffkartotek", "yrkesskadeforsikring",
+            "tjenestepensjon_otp", "feriepenger",
+            "hms_gjennomgang"} <= elektriker
+    assert not elektriker & {"personalliste", "ik_mat"}
+
+    restaurant = nokler("56.101", False)
+    assert {"personalliste", "ik_mat"} <= restaurant
+    assert not restaurant & {"hms_kort_bygg", "stoffkartotek",
+                             "yrkesskadeforsikring", "feriepenger"}
+
+    ukjent = nokler(None, False)
+    assert not ukjent & {"personalliste", "ik_mat", "hms_kort_bygg",
+                         "stoffkartotek"}
+
+    _t, c, h = _kunde()
+    assert klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": False, "ansatte": False,
+        "naeringskode": "bygg"}).status_code == 400
+
+
+@pg
+def test_eieren_styrer_bransjene_i_katalogen(klient, fast_dag, ren_katalog):
+    ec, eh = _eier()
+    mal = next(m for m in klient.get("/v1/plattform/pliktkatalog",
+                                     cookies=ec).json()["maler"]
+               if m["nokkel"] == "ik_mat")
+    assert mal["naeringskoder"] == ["56"]
+    kropp = {k: mal[k] for k in ("nokkel", "tittel", "myndighet", "hjemmel",
+                                 "kilde_url", "orgformer", "krever_mva",
+                                 "krever_ansatte", "aktiv")}
+    r = klient.post("/v1/plattform/pliktkatalog/mal", cookies=ec, headers=eh,
+                    json={**kropp, "naeringskoder": ["10", "56", "10"]})
+    assert r.status_code == 200, r.text
+    assert next(m for m in r.json()["maler"]
+                if m["nokkel"] == "ik_mat")["naeringskoder"] == ["10", "56"]
+    assert klient.post("/v1/plattform/pliktkatalog/mal", cookies=ec,
+                       headers=eh, json={**kropp, "naeringskoder": ["mat"]}
+                       ).status_code == 400
+    # Bakeriet (10.710) får den nå.
+    _t, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": False, "ansatte": False,
+        "naeringskode": "10.710"}).json()
+    assert "ik_mat" in {f["nokkel"] for f in d["frister"]}

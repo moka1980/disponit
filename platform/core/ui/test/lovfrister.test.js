@@ -107,7 +107,7 @@ test("Frister: første gang — org.nr., oppslag fyller valgene, ett trykk lager
     assert.ok(await vent(() => POSTER.some((p) => p.sti === "/v1/lovfrister")));
     assert.deepEqual(POSTER.find((p) => p.sti === "/v1/lovfrister").kropp, {
       orgnummer: "923609016", orgform: "AS", mva: true, ansatte: false,
-      kilde: "brreg" });
+      kilde: "brreg", naeringskode: null, naering_navn: null });
     assert.ok(await vent(() => m.querySelector(".lf-rad")));
     const brudd = await alvorligeBrudd(m);
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));
@@ -430,3 +430,66 @@ test("Frister: varslene sier hvem som får dem, og kan sendes til meg",
     assert.deepEqual(POSTER.map((p) => p.sti), ["/v1/lovfrister/overta"]);
     assert.equal(etterSvar, t("ui.lovfrister.varsler.overtatt"));
   });
+
+// 242: bransjen.
+//
+// MUTASJONER SOM DREPER DISSE: send skjemaet uten næringskoden fra
+// oppslaget, vis «Hent bransjen» også når koden er kjent, send en
+// næringskode som «bygg».
+test("Frister: bransjen hentes med ett trykk når den mangler", async () => {
+  SVAR = { profil: { orgnummer: "923609016", orgform: "AS", mva: true,
+    ansatte: false, kilde: "brreg", naeringskode: null, naering_navn: null },
+    frister: [], nye_i_katalogen: 0,
+    kalender: { aktiv: false, opprettet: null } };
+  POSTER.length = 0;
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    const sti = url.split("?")[0];
+    if (opts.method === "POST" && sti === "/v1/lovfrister/oppslag") {
+      POSTER.push({ sti, kropp: JSON.parse(opts.body) });
+      return { ok: true, status: 200, json: async () => ({ forslag: {
+        orgnummer: "923609016", navn: "AKME AS", orgform: "AS", mva: true,
+        ansatte: false, naeringskode: "43.210",
+        naering_navn: "Elektrisk installasjonsarbeid" } }) };
+    }
+    return orig(url, opts);
+  };
+  try {
+    const m = nyHoved();
+    visLovfrister(m, ctx);
+    const knapp = () => [...m.querySelectorAll("button")]
+      .find((b) => b.textContent === t("ui.lovfrister.bransje_hent"));
+    assert.ok(await vent(() => knapp()));
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    knapp().click();
+    assert.ok(await vent(() => POSTER.length === 2));
+    assert.equal(POSTER[1].sti, "/v1/lovfrister");
+    assert.equal(POSTER[1].kropp.naeringskode, "43.210");
+    assert.equal(POSTER[1].kropp.naering_navn, "Elektrisk installasjonsarbeid");
+    assert.equal(POSTER[1].kropp.orgform, "AS");
+    // Med kjent bransje: brikken står der, og knappen er borte.
+    assert.ok(await vent(() => m.textContent.includes("43.210")));
+    assert.equal(knapp(), undefined);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("Frister: en næringskode som ikke er en kode, sendes ikke", async () => {
+  SVAR = { profil: null, frister: [], nye_i_katalogen: 0 };
+  POSTER.length = 0;
+  const m = nyHoved();
+  visLovfrister(m, ctx);
+  assert.ok(await vent(() => m.querySelector("#lf-naering")));
+  m.querySelector("#lf-naering").value = "bygg";
+  m.querySelector("form.lf-oppsett").requestSubmit();
+  await vent(() => false, 20);
+  assert.equal(POSTER.filter((p) => p.sti === "/v1/lovfrister").length, 0);
+  assert.equal(m.querySelector("form.lf-oppsett .melding").textContent,
+    t("ui.lovfrister.feil.naering"));
+  m.querySelector("#lf-naering").value = "56.101";
+  m.querySelector("form.lf-oppsett").requestSubmit();
+  assert.ok(await vent(() => POSTER.some((p) => p.sti === "/v1/lovfrister")));
+  const kropp = POSTER.find((p) => p.sti === "/v1/lovfrister").kropp;
+  assert.equal(kropp.naeringskode, "56.101");
+  assert.equal(kropp.naering_navn, null);
+});
