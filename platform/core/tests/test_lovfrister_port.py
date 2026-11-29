@@ -1827,8 +1827,9 @@ def test_katalogen_som_har_datoer_gir_ingen_varsler(klient, ren_katalog):
     from .test_outbox_bestilling import _reaperkobling
     foer = len(_katalogvarsler())
     from zoneinfo import ZoneInfo
-    # Desember 2026: hver plikt i startkatalogen har over 90 dager igjen.
-    naa = datetime.datetime(2026, 12, 1, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
+    # Oktober 2026: hver plikt i startkatalogen har over 90 dager igjen
+    # (den første som går tom, er personallisten 15.01.2027).
+    naa = datetime.datetime(2026, 10, 1, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
     rp, _rolle = _reaperkobling()
     try:
         res = evidensreaper.kjor(rp, katalog_naa=naa)

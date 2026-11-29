@@ -18,6 +18,8 @@
 
 GRANT SELECT ON TABLE plattform_pliktmal, plattform_pliktfrist, plattformeier
     TO disponit_m37_claimer;
+-- Hvilket firma eieren hører til (189s speil av aktive medlemskap).
+GRANT SELECT ON TABLE bruker_tenant TO disponit_m37_claimer;
 
 SET LOCAL ROLE disponit_m37_claimer;
 
