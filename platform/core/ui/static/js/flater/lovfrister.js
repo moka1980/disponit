@@ -20,7 +20,8 @@ import { el, sett } from "../dom.js";
 import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          slaaOppOrgnr, lukkPlikt, bortfallPlikt, leggTilEgenFrist,
-         lagKalenderlenke, slettKalenderlenke, overtaFrister } from "../api.js";
+         lagKalenderlenke, slettKalenderlenke, overtaFrister,
+         settFristansvar } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode } from "./felles.js";
 
@@ -196,7 +197,7 @@ function profilSkjema(d, ctx, etter) {
   return skjema;
 }
 
-function fristRad(f, ctx, oppdater, idag, veiledning) {
+function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
   const [tekst, art] = statusTekst(f, idag);
   const handling = el("div", { class: "lf-handling" });
   if (f.status === "apen" && f.registrert) {
@@ -260,6 +261,15 @@ function fristRad(f, ctx, oppdater, idag, veiledning) {
         `${f.periode} · ${f.hjemmel} · `,
         el("a", { href: f.kilde_url, target: "_blank", rel: "noopener",
           text: t("ui.lovfrister.kilde") }));
+  // HVEM (244): står en kollega på fristen, sies det — og er den levert,
+  // sies det av hvem. Innloggerens egne frister merkes ikke.
+  const hvemTekst = f.status === "lukket"
+    ? (f.levert_av ? t("ui.lovfrister.levert_av").replace("{navn}", f.levert_av)
+      : null)
+    : (f.status === "apen" && f.eier && f.eier !== meg
+      ? t("ui.lovfrister.ansvarlig").replace("{navn}",
+        f.eier_navn || t("ui.lovfrister.varsler.kollega")) : null);
+  if (hvemTekst) om.append(` · ${hvemTekst}`);
   // «SLIK GJØR DU DET» (240): fristvakten sa NÅR — dette sier HVA og
   // HVOR. Sammenklappet, så listen fortsatt er en liste; bare for frister
   // som ikke er levert.
@@ -292,6 +302,73 @@ function slikGjorDu(f, v) {
     knapp.setAttribute("aria-expanded", String(!panel.hidden));
   });
   return [knapp, panel];
+}
+
+// HVEM GJØR HVA (244): fristene fordeles per plikt — «Kari tar
+// a-meldingen» gjelder alle årets a-meldinger, også dem som kommer. Egne
+// frister fordeles én og én. Sammenklappet: dette er oppsett, ikke
+// produktet. Alene i firmaet? Da er det ingenting å fordele, og kortet
+// viser veien til å invitere.
+export function ansvarskort(d, ctx, etter) {
+  const medlemmer = d.medlemmer || [];
+  const deler = [el("h2", { id: "lf-ansvar-t",
+    text: t("ui.lovfrister.ansvar.tittel") })];
+  const aapne = (d.frister || []).filter((f) => f.status === "apen"
+    && f.registrert);
+  if (!aapne.length) return null;
+  if (medlemmer.length < 2) {
+    deler.push(el("p", { text: t("ui.lovfrister.ansvar.alene") }),
+      el("div", { class: "knapperad" },
+        el("a", { class: "knapp", href: "?visning=kundeadmin",
+          text: t("ui.lovfrister.ansvar.inviter") })));
+    return el("section", { class: "kort", "aria-labelledby": "lf-ansvar-t" },
+      ...deler);
+  }
+  // Én linje per plikt (katalognøkkel), og én per egen frist.
+  const sett1 = new Set();
+  const linjer = [];
+  for (const f of aapne) {
+    const id = f.egen ? `p:${f.plikt_id}` : `n:${f.nokkel}`;
+    if (sett1.has(id)) continue;
+    sett1.add(id);
+    linjer.push({ id, f, valgt: (!f.egen && (d.ansvar || {})[f.nokkel])
+      || f.eier });
+  }
+  const liste = el("ul", { class: "lf-ansvar", hidden: true, id: "lf-ansvar-l" });
+  const knapp = el("button", { type: "button", class: "knapp",
+    "aria-expanded": "false", "aria-controls": "lf-ansvar-l",
+    text: t("ui.lovfrister.ansvar.fordel") });
+  knapp.addEventListener("click", () => {
+    liste.hidden = !liste.hidden;
+    knapp.setAttribute("aria-expanded", String(!liste.hidden));
+  });
+  linjer.forEach((l, i) => {
+    const sid = `lf-ansvar-${i}`;
+    const velg = el("select", { id: sid, class: "felt-inp" },
+      ...medlemmer.map((m) => el("option", { value: m.bruker_id,
+        text: (m.navn || t("ui.lovfrister.varsler.kollega"))
+          + (m.bruker_id === d.meg ? ` (${t("ui.lovfrister.ansvar.meg")})` : "") })));
+    // Står fristen hos en som har sluttet, er ingen valgt — hun må velge.
+    if (medlemmer.some((m) => m.bruker_id === l.valgt)) velg.value = l.valgt;
+    else velg.selectedIndex = -1;
+    velg.addEventListener("change", () => {
+      velg.disabled = true;
+      settFristansvar(l.f.egen
+        ? { plikt_id: l.f.plikt_id, bruker_id: velg.value }
+        : { nokkel: l.f.nokkel, bruker_id: velg.value })
+        .then((svar) => etter(svar, t("ui.lovfrister.ansvar.lagret")))
+        .catch((e) => {
+          velg.disabled = false;
+          if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+        });
+    });
+    liste.append(el("li", {},
+      el("label", { for: sid, text: l.f.tittel }), velg));
+  });
+  deler.push(el("p", { text: t("ui.lovfrister.ansvar.tekst") }),
+    el("div", { class: "knapperad" }, knapp), liste);
+  return el("section", { class: "kort", "aria-labelledby": "lf-ansvar-t" },
+    ...deler);
 }
 
 // HVEM FÅR VARSLENE (241)? Varselet går til den som eier fristen. Er det
@@ -505,7 +582,7 @@ export function visLovfrister(hoved, ctx = {}) {
     const oppdater = (k) => hentLovfrister().then((x) => tegn(x, k));
     const liste = (rader) => el("ol", { class: "lf-liste" },
       ...rader.map((f) => fristRad(f, ctx, oppdater, idag,
-        f.egen ? null : (d.veiledning || {})[f.nokkel])));
+        f.egen ? null : (d.veiledning || {})[f.nokkel], d.meg)));
 
     const nyeBoks = d.profil && d.nye_i_katalogen > 0 ? (() => {
       const knapp = el("button", { type: "button", class: "knapp primar liten",
@@ -615,6 +692,7 @@ export function visLovfrister(hoved, ctx = {}) {
             : "ui.lovfrister.ingen_ennaa") }),
         senereDel),
       kalenderkort(d, sti, ctx, etter),
+      ansvarskort(d, ctx, etter),
       profilDel);
     melding.textContent = kvittering || "";
     if (kvittering) meldLive(kvittering);

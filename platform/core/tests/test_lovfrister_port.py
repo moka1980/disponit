@@ -852,3 +852,121 @@ def test_ukesbrevets_tekst_kan_rendres():
             encoding="utf-8"))["varsel.fristoversikt"]
         for felt in ("{kommer}", "{forfalt}", "{liste}"):
             assert felt in tekst, (sprak, felt)
+
+
+# ---------------------------------------------------------------------------
+# 244: hvem gjør hva
+#
+# MUTASJONER SOM DREPER DISSE: flytt bare dagens frister og glem valget
+# (den nye fristen havner hos grunnleggeren), dropp medlemskravet i
+# `m21_sett_eier` (en fremmed kan få fristene), flytt også leverte.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_regnskapsforeren_faar_sine_plikter_ogsaa_de_som_kommer(
+        klient, ren_katalog):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    tenant, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).json()
+    mva = [f for f in d["frister"] if f["nokkel"] == "mva_termin"]
+    andre = [f for f in d["frister"] if f["nokkel"] != "mva_termin"]
+    assert mva and andre
+    assert d["meg"] and all(f["eier"] == d["meg"] for f in d["frister"])
+    # Én MVA-frist er alt levert: den blir hos den som leverte den.
+    assert klient.post(f"/v1/plikt/{mva[0]['plikt_id']}/lukk", cookies=c,
+                       headers=_idem(h), json={"kvittering_ref": "AR-1"}
+                       ).status_code == 200
+    kc, kh = _kollega(tenant)
+    kari = next(m["bruker_id"] for m in klient.get(
+        "/v1/lovfrister", cookies=c).json()["medlemmer"]
+        if m["navn"] == "Kari Kollega")
+
+    r = klient.post("/v1/lovfrister/ansvar", cookies=c, headers=_idem(h),
+                    json={"nokkel": "mva_termin", "bruker_id": kari})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["flyttet"] == len(mva) - 1
+    assert d["ansvar"] == {"mva_termin": kari}
+    for f in d["frister"]:
+        if f["nokkel"] != "mva_termin":
+            assert f["eier"] == d["meg"], f
+        elif f["status"] == "apen":
+            assert (f["eier"], f["eier_navn"]) == (kari, "Kari Kollega")
+        else:
+            assert f["eier"] == d["meg"], "en levert frist flyttes ikke"
+    # Varslene går nå til to.
+    assert sorted(m["antall"] for m in d["varsler"]["mottakere"]) == sorted(
+        [len(mva) - 1, len(andre)])
+
+    # En NY MVA-frist i katalogen havner hos Kari — også via timeren.
+    ec, eh = _eier()
+    frist = (datetime.date.today() + datetime.timedelta(days=220)).isoformat()
+    assert klient.post("/v1/plattform/pliktkatalog/frist", cookies=ec,
+                       headers=eh, json={"nokkel": "mva_termin",
+                                         "periode": "Ekstra termin",
+                                         "frist": frist}).status_code == 200
+    rp, _rolle = _reaperkobling()
+    try:
+        assert (tenant, 1) in evidensreaper.kjor(rp).lovfrister
+    finally:
+        rp.close()
+    ny = next(f for f in klient.get("/v1/lovfrister", cookies=c).json()[
+        "frister"] if f["periode"] == "Ekstra termin")
+    assert ny["eier"] == kari
+
+    # Kari leverer, og grunnleggeren ser HVEM.
+    assert klient.post(f"/v1/plikt/{ny['plikt_id']}/lukk", cookies=kc,
+                       headers=_idem(kh), json={"kvittering_ref": "AR-2"}
+                       ).status_code == 200
+    ny = next(f for f in klient.get("/v1/lovfrister", cookies=c).json()[
+        "frister"] if f["periode"] == "Ekstra termin")
+    assert (ny["status"], ny["levert_av"]) == ("lukket", "Kari Kollega")
+
+
+@pg
+def test_ansvar_gis_bare_til_et_medlem_og_en_kjent_plikt(klient, ren_katalog):
+    tenant, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).json()
+    # En bruker i et ANNET firma er ikke et medlem her.
+    _annet, c2, _h2 = _kunde()
+    fremmed = klient.get("/v1/lovfrister", cookies=c2).json()["meg"]
+    for kropp in ({"nokkel": "mva_termin", "bruker_id": fremmed},
+                  {"nokkel": "finnes_ikke", "bruker_id": d["meg"]},
+                  {"nokkel": "mva_termin"},
+                  {"bruker_id": d["meg"]},
+                  {"nokkel": "mva_termin", "plikt_id": d["frister"][0][
+                      "plikt_id"], "bruker_id": d["meg"]},
+                  {"plikt_id": "ikke-en-uuid", "bruker_id": d["meg"]}):
+        r = klient.post("/v1/lovfrister/ansvar", cookies=c,
+                        headers=_idem(h), json=kropp)
+        assert r.status_code == 400, (kropp, r.text)
+    assert klient.get("/v1/lovfrister", cookies=c).json()["ansvar"] == {}
+
+    # En egen frist flyttes én og én.
+    r = klient.post("/v1/lovfrister/egen", cookies=c, headers=_idem(h),
+                    json={"tittel": "Leieavtale", "frist": (
+                        datetime.date.today() + datetime.timedelta(days=30)
+                    ).isoformat()})
+    egen = next(f for f in r.json()["frister"] if f["egen"])
+    _kc, _kh = _kollega(tenant)
+    kari = next(m["bruker_id"] for m in klient.get(
+        "/v1/lovfrister", cookies=c).json()["medlemmer"]
+        if m["navn"] == "Kari Kollega")
+    r = klient.post("/v1/lovfrister/ansvar", cookies=c, headers=_idem(h),
+                    json={"plikt_id": egen["plikt_id"], "bruker_id": kari})
+    assert r.status_code == 200 and r.json()["flyttet"] == 1, r.text
+    assert next(f for f in r.json()["frister"]
+                if f["egen"])["eier_navn"] == "Kari Kollega"
+    # «Send varslene til meg» tar alt tilbake — også fordelingen.
+    assert klient.post("/v1/lovfrister/ansvar", cookies=c, headers=_idem(h),
+                       json={"nokkel": "mva_termin", "bruker_id": kari}
+                       ).status_code == 200
+    d = klient.post("/v1/lovfrister/overta", cookies=c, headers=_idem(h),
+                    json={}).json()
+    assert d["ansvar"] == {}
+    assert all(f["eier"] == d["meg"] for f in d["frister"]
+               if f["status"] == "apen")
