@@ -7408,7 +7408,7 @@
   "ui.lovfrister.tittel": "Deadlines",
   "ui.lovfrister.undertittel": "What you must file and pay, and your own deadlines — with reminders in time.",
   "ui.lovfrister.start_tittel": "Find your company's deadlines",
-  "ui.lovfrister.start_tekst": "Enter your organisation number, and we fetch the details from the Register of Business Enterprises and set up the deadlines for the next twelve months.",
+  "ui.lovfrister.start_tekst": "If you have an organisation number, we fetch the details from the business register. If not yet, choose them yourself below. Then we create the deadlines for the next twelve months.",
   "ui.lovfrister.orgnr": "Org. no.",
   "ui.lovfrister.hent": "Fetch from the register",
   "ui.lovfrister.henter": "Fetching from the register …",
