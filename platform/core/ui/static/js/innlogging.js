@@ -344,6 +344,25 @@ function fellesinnboksSeksjon() {
     el("p", { class: "muted site-felles-note", text: t("site.felles.note") }));
 }
 
+// HVA KUNDEN FÅR, seks ting — hver av dem noe produktet GJØR i dag
+// (237–245), ikke et løfte.
+function fristvaktSeksjon() {
+  return el("section", { class: "site-section site-prinsipper",
+    "aria-labelledby": "fristvakt-tittel" },
+    el("div", { class: "site-section-head" }, el("div", {},
+      el("p", { class: "site-eyebrow", text: t("site.frist.kicker") }),
+      el("h2", { id: "fristvakt-tittel", text: t("site.frist.tittel") }))),
+    el("p", { class: "site-tilbud-ingress", text: t("site.frist.ingress") }),
+    el("div", { class: "site-prinsipp-grid" },
+      ["bransje", "slik", "ansvar", "ukesbrev", "kalender", "rapport"]
+        .map((n, indeks) =>
+          el("article", { class: "site-prinsipp" },
+            el("span", { "aria-hidden": "true",
+              text: String(indeks + 1).padStart(2, "0") }),
+            el("h3", { text: t(`site.frist.${n}_tittel`) }),
+            el("p", { text: t(`site.frist.${n}_tekst`) })))));
+}
+
 function hjemSide() {
   return [
     el("section", { class: "site-home-hero" },
@@ -371,23 +390,28 @@ function hjemSide() {
             : null,
           el("a", { class: "site-tekstlenke", href: offentligUrl("produkt"),
             text: t("site.cta.produkt") }))),
+      // FRISTVAKTEN ER PRODUKTET (eier 27/11: «Frist- og pliktvakt» er
+      // kjernen kunden betaler for). Høyre side av heroen viser de fire
+      // stegene fra «jeg vet ikke hva jeg må levere» til «levert, med
+      // kvittering» — ikke plattformens indre kontrollflyt, som en
+      // besøkende ikke har noe forhold til.
       el("aside", { class: "site-kontrollbevis",
-        "aria-label": t("site.home.flyt.tittel") },
-        el("p", { class: "site-kontrollbevis-label", text: t("site.home.flyt.label") }),
-        el("h2", { text: t("site.home.flyt.tittel") }),
+        "aria-label": t("site.home.frist.tittel") },
+        el("p", { class: "site-kontrollbevis-label", text: t("site.home.frist.label") }),
+        el("h2", { text: t("site.home.frist.tittel") }),
         el("ol", { class: "site-kontrollflyt" },
           /* Nummer, tittel og tekst er tre SØSKEN, ikke to: raden er et grid
-             med tre kolonner, og bare direkte barn blir grid-elementer. En
-             mellomliggende <div> ville lagt tittel og tekst i kolonne 2 og
-             latt den brede kolonne 3 stå tom (Codex P2). Mobilregelen
-             `.site-kontrollflyt li p { grid-column: 2 }` regner også med at
-             avsnittet er et grid-element. */
-          ["handling", "policy", "utfall", "spor"].map((steg, indeks) =>
+             med tre kolonner, og bare direkte barn blir grid-elementer
+             (Codex P2). Mobilregelen `.site-kontrollflyt li p
+             { grid-column: 2 }` regner også med at avsnittet er et
+             grid-element. */
+          ["inn", "frister", "varsel", "levert"].map((steg, indeks) =>
             el("li", {},
               el("span", { class: "site-kontrollflyt-nr", "aria-hidden": "true",
                 text: String(indeks + 1).padStart(2, "0") }),
-              el("strong", { text: t(`site.home.flyt.${steg}.tittel`) }),
-              el("p", { text: t(`site.home.flyt.${steg}.tekst`) })))))),
+              el("strong", { text: t(`site.home.frist.${steg}.tittel`) }),
+              el("p", { text: t(`site.home.frist.${steg}.tekst`) })))))),
+    fristvaktSeksjon(),
     el("section", { class: "site-driftstatus", "aria-labelledby": "driftstatus-tittel" },
       el("p", { class: "site-driftstatus-merke", text: t("site.home.status.merke") }),
       el("div", {},
