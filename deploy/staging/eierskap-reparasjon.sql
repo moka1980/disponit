@@ -294,6 +294,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'm21_overfor_plikter(text,text,boolean,text)',        'disponit_plikt_eier'),
     ('FUNCTION', 'm21_ukesbrev_for_tenant(text,text,date)',            'disponit_plikt_eier'),
     ('FUNCTION', 'm21_koe_ukesbrev(integer,timestamp with time zone)', 'disponit_plikt_eier'),
+    ('FUNCTION', 'm21_sett_eier(text,uuid[],text,text)',               'disponit_plikt_eier'),
     -- 097 (M-12): tilgangsregisterets doerer og gjennomgangssveipen.
     -- Samme form som 096-blokken over: NOLOGIN-eieren
     -- `disponit_tilgang_eier` eier funksjonene, ikke tabellene -- de tre
@@ -1918,7 +1919,11 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'plattform_pliktnaering()',                                 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_pliktnaering_sett(text,text,text[])',            'disponit_plattform_eier'),
     ('FUNCTION', 'firma_pliktnaering_les(text)',                             'disponit_plattform_eier'),
-    ('FUNCTION', 'firma_pliktnaering_sett(text,text,text)',                  'disponit_plattform_eier');
+    ('FUNCTION', 'firma_pliktnaering_sett(text,text,text)',                  'disponit_plattform_eier'),
+    -- 244: hvem gjor hva.
+    ('FUNCTION', 'firma_pliktansvar_les(text)',                              'disponit_plattform_eier'),
+    ('FUNCTION', 'lovfrister_sett_ansvar(text,text,text,text)',              'disponit_plattform_eier'),
+    ('FUNCTION', 'lovfrister_sett_ansvar_egen(text,uuid,text,text)',         'disponit_plattform_eier');
 
 DO $$
 DECLARE

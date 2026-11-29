@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
-import { visLovfrister, statusTekst, varsellinje } from "../static/js/flater/lovfrister.js";
+import { visLovfrister, statusTekst, varsellinje, ansvarskort } from "../static/js/flater/lovfrister.js";
 import { pliktkatalogseksjon } from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
@@ -493,3 +493,83 @@ test("Frister: en næringskode som ikke er en kode, sendes ikke", async () => {
   assert.equal(kropp.naeringskode, "56.101");
   assert.equal(kropp.naering_navn, null);
 });
+
+// 244: hvem gjør hva.
+//
+// MUTASJONER SOM DREPER DISSE: vis fordelingen åpen fra start, send
+// plikt_id for en katalogfrist (bare dagens frist flyttes), vis en
+// velger når hun er alene i firmaet.
+test("Frister: «Hvem gjør hva» fordeler per plikt og per egen frist",
+  async () => {
+    const frister = [
+      { ...F("a_melding", "A-melding", "Nov 2099", "2099-12-07"), eier: "u1" },
+      { ...F("a_melding", "A-melding", "Des 2099", "2100-01-05"), eier: "u1" },
+      { ...F("mva_termin", "MVA-melding", "1. termin", "2099-04-12"), eier: "u2",
+        eier_navn: "Kari Kollega" },
+      { nokkel: "egen", tittel: "Leieavtale", periode: null,
+        frist: "2099-12-31", hjemmel: null, kilde_url: null, plikt_id: "e1",
+        registrert: true, egen: true, gjentakelse: "engang", status: "apen",
+        eier: "u1" }];
+    const d = { frister, meg: "u1", ansvar: { mva_termin: "u2" },
+      medlemmer: [{ bruker_id: "u1", navn: "Ola Eier" },
+                  { bruker_id: "u2", navn: "Kari Kollega" }] };
+    assert.equal(ansvarskort({ ...d, frister: [] }, ctx, () => {}), null);
+    const alene = ansvarskort({ ...d, medlemmer: [d.medlemmer[0]] }, ctx,
+      () => {});
+    assert.equal(alene.querySelector("select"), null);
+    assert.equal(alene.querySelector("a").getAttribute("href"),
+      "?visning=kundeadmin");
+
+    POSTER.length = 0;
+    let kvitt = null;
+    const kort = ansvarskort(d, ctx, (svar, k) => { kvitt = k; });
+    const m = nyHoved();
+    m.append(kort);
+    const liste = kort.querySelector(".lf-ansvar");
+    assert.equal(liste.hidden, true);
+    kort.querySelector("button").click();
+    assert.equal(liste.hidden, false);
+    const valg = [...kort.querySelectorAll("select")];
+    assert.equal(valg.length, 3, "én linje per plikt, ikke én per frist");
+    assert.deepEqual(valg.map((v) => v.value), ["u1", "u2", "u1"]);
+    assert.ok(valg[0].options[0].textContent.includes(
+      t("ui.lovfrister.ansvar.meg")));
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    valg[0].value = "u2";
+    valg[0].dispatchEvent(new window.Event("change"));
+    assert.ok(await vent(() => kvitt !== null));
+    valg[2].value = "u2";
+    valg[2].dispatchEvent(new window.Event("change"));
+    assert.ok(await vent(() => POSTER.length === 2));
+    assert.deepEqual(POSTER, [
+      { sti: "/v1/lovfrister/ansvar",
+        kropp: { nokkel: "a_melding", bruker_id: "u2" } },
+      { sti: "/v1/lovfrister/ansvar",
+        kropp: { plikt_id: "e1", bruker_id: "u2" } }]);
+  });
+
+test("Frister: raden sier hvem som har fristen, og hvem som leverte",
+  async () => {
+    SVAR = { profil: { orgform: "AS", mva: true, ansatte: true, kilde: "brreg",
+      naeringskode: "43.210" }, nye_i_katalogen: 0, meg: "u1",
+      kalender: { aktiv: false, opprettet: null },
+      medlemmer: [{ bruker_id: "u1", navn: "Ola Eier" }],
+      frister: [
+        { ...F("a_melding", "A-melding", "Nov 2099", "2099-12-07"), eier: "u1" },
+        { ...F("mva_termin", "MVA-melding", "1. termin", "2099-04-12"),
+          eier: "u2", eier_navn: "Kari Kollega" },
+        { ...F("arsregnskap", "Årsregnskap", "2098", "2099-07-31", "lukket"),
+          eier: "u2", levert_av: "Kari Kollega" }] };
+    const m = nyHoved();
+    visLovfrister(m, ctx);
+    assert.ok(await vent(() => m.querySelectorAll(".lf-rad").length >= 2));
+    const tekst = (n) => [...m.querySelectorAll(".lf-rad")]
+      .find((r) => r.textContent.includes(n)).textContent;
+    assert.ok(tekst("MVA-melding").includes(
+      t("ui.lovfrister.ansvarlig").replace("{navn}", "Kari Kollega")));
+    assert.ok(!tekst("A-melding").includes("Ansvarlig"),
+      "innloggerens egne frister merkes ikke");
+    assert.ok(tekst("Årsregnskap").includes(
+      t("ui.lovfrister.levert_av").replace("{navn}", "Kari Kollega")));
+  });

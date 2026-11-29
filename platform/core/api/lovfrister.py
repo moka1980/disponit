@@ -171,11 +171,11 @@ def _registeret(conn, tenant: str) -> list[dict]:
     return [{"plikt_id": str(r[0]), "tittel": r[1], "kilde": r[2],
              "frist": r[3].astimezone(OSLO).date(), "dogn_til_frist": r[4],
              "gjentakelse": r[5], "status": r[6], "kvittering_ref": r[7],
-             "eier": r[8], "eier_navn": r[9]}
+             "eier": r[8], "eier_navn": r[9], "lukket_av": r[10]}
             for r in conn.execute(
                 "SELECT plikt_id, tittel, kilde, frist_ts, dogn_til_frist,"
                 " gjentakelse, status, kvittering_ref, eier_bruker_id,"
-                " eier_navn"
+                " eier_navn, lukket_av"
                 " FROM m21_plikter(%s,%s)", (tenant, 500)).fetchall()]
 
 
@@ -208,6 +208,19 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
     maler = katalog(conn)
     register = _registeret(conn, tenant)
     status = {p["plikt_id"]: p for p in register}
+    # HVEM GJØR HVA (244): firmaets aktive medlemmer, og hvem som står på
+    # hver frist. Navn til visning; id-en er den samme eiervelgeren alt
+    # bruker (`/v1/firma/medlemmer`), aldri e-post.
+    from . import medlemmer as medlemsmodul
+    medlemmer = medlemsmodul.svar_for(conn, tenant)["medlemmer"]
+    navn = {m["bruker_id"]: m["navn"] for m in medlemmer}
+
+    def hvem(st):
+        if st is None:
+            return {"eier": None, "eier_navn": None, "levert_av": None}
+        return {"eier": st["eier"], "eier_navn": st["eier_navn"],
+                "levert_av": navn.get(st["lukket_av"])
+                if st["status"] == "lukket" else None}
     frister = []
     nye = 0
     fra = i_dag() - datetime.timedelta(days=60)
@@ -226,7 +239,8 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
                 "registrert": st is not None, "egen": False,
                 "status": st["status"] if st else None,
                 "dogn_til_frist": st["dogn_til_frist"] if st else None,
-                "kvittering_ref": st["kvittering_ref"] if st else None})
+                "kvittering_ref": st["kvittering_ref"] if st else None,
+                **hvem(st)})
     # EGNE FRISTER (239): alt i registeret som IKKE er en katalogfrist —
     # leieavtalen, forsikringen, domenet. Katalog-id-ene regnes over HELE
     # katalogen (ikke bare profilens utvalg), så en lovpålagt frist ikke
@@ -249,7 +263,7 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
             "plikt_id": p["plikt_id"], "registrert": True, "egen": True,
             "gjentakelse": p["gjentakelse"], "status": p["status"],
             "dogn_til_frist": p["dogn_til_frist"],
-            "kvittering_ref": p["kvittering_ref"]})
+            "kvittering_ref": p["kvittering_ref"], **hvem(p)})
     frister.sort(key=lambda x: (x["frist"], x["nokkel"], x["plikt_id"]))
     laget = conn.execute("SELECT kalenderlenke_status(%s)",
                          (tenant,)).fetchone()[0]
@@ -261,6 +275,10 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
     return {"profil": profil, "frister": frister, "nye_i_katalogen": nye,
             "veiledning": veiledning,
             "varsler": varsler_til(conn, tenant, register, bid),
+            "medlemmer": medlemmer, "meg": bid,
+            "ansvar": {r[0]: r[1] for r in conn.execute(
+                "SELECT * FROM firma_pliktansvar_les(%s)",
+                (tenant,)).fetchall()},
             "orgnummer_firma": _firmaets_orgnummer(conn, tenant),
             "kalender": {"aktiv": laget is not None,
                          "opprettet": laget.isoformat() if laget else None}}
@@ -510,6 +528,56 @@ def overta_endepunkt(tjeneste, request):
             # En integrasjon (token) er ikke et medlem som kan eie frister.
             return _feil("request_feilformet", rid, 400,
                          detalj="bare et medlem kan ta over fristene")
+        return _ok_lagret(conn, {"flyttet": int(flyttet),
+                                 **svar_for(conn, tenant, bid)}, rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def ansvar_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/ansvar (bestilling:opprett) — «hvem gjør hva»
+    (244). {nokkel, bruker_id} for en plikt i katalogen (gjelder alle
+    fristene, også dem som kommer), eller {plikt_id, bruker_id} for én
+    egen frist."""
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _kropp,
+                                   _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        import psycopg
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "bestilling:opprett")
+        k = _kropp(request)
+        hvem = k.get("bruker_id")
+        if not isinstance(hvem, str) or not hvem.strip() or len(hvem) > 100:
+            return _feil("request_feilformet", rid, 400, detalj="bruker_id")
+        nokkel, pid = k.get("nokkel"), k.get("plikt_id")
+        if (nokkel is None) == (pid is None):
+            return _feil("request_feilformet", rid, 400,
+                         detalj="nokkel eller plikt_id")
+        try:
+            with conn.transaction():
+                if nokkel is not None:
+                    if not isinstance(nokkel, str) or not _NOKKEL.match(nokkel):
+                        return _feil("request_feilformet", rid, 400,
+                                     detalj="nokkel")
+                    flyttet = conn.execute(
+                        "SELECT lovfrister_sett_ansvar(%s,%s,%s,%s)",
+                        (tenant, nokkel, hvem, bid)).fetchone()[0]
+                else:
+                    try:
+                        pid = uuidlib.UUID(str(pid))
+                    except ValueError:
+                        return _feil("request_feilformet", rid, 400,
+                                     detalj="plikt_id")
+                    flyttet = conn.execute(
+                        "SELECT lovfrister_sett_ansvar_egen(%s,%s,%s,%s)",
+                        (tenant, pid, hvem, bid)).fetchone()[0]
+        except (psycopg.errors.InvalidParameterValue,
+                psycopg.errors.ForeignKeyViolation):
+            # Ukjent plikt, eller en som ikke er et aktivt medlem.
+            return _feil("request_feilformet", rid, 400,
+                         detalj="ukjent plikt eller medlem")
         return _ok_lagret(conn, {"flyttet": int(flyttet),
                                  **svar_for(conn, tenant, bid)}, rid)
     return _med_conn(tjeneste, rid, kjor)
