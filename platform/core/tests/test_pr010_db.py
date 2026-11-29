@@ -352,11 +352,16 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
     # scopet endrer ingenting i firmaet, det innløser en invitasjon til et
     # ANNET mot et engangstoken, og det måtte til ALLE roller fordi en
     # invitert ansatt måles mot rollene hun har i det gamle firmaet.
+    # 245: `frist:read` inn i det lukkede settet, med grunnen skrevet ned:
+    # `leser` leste alt fristene gjennom `decisions:read`. Scopet er skilt
+    # ut så regnskapsføreren kan lese dem UTEN resten — for `leser` åpner
+    # det ingenting hun ikke alt så.
     assert scopes_for_roller(["leser"]) == {"decisions:read",
                                             "exceptions:read", "policy:read",
                                             "epost:read", "kontinuitet:read",
                                             "kundeservice:innhold",
-                                            "part:read", "firma:blimed"}
+                                            "part:read", "firma:blimed",
+                                            "frist:read"}
     assert "security:read" not in scopes_for_roller(["leser"])
     assert "security:read" in scopes_for_roller(["sikkerhet"])
     # …og `okonomi:read` (101) er ADMINS ALENE: en `leser` skal ikke se
