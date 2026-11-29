@@ -76,10 +76,13 @@ def main() -> int:
                       "lovfrister_firmaer": len(r.lovfrister),
                       "lovfrister": [{"tenant": t, "nye": n}
                                      for t, n in r.lovfrister],
-                      "lovfrister_feilet": int(r.lovfrister_feilet)}))
+                      "lovfrister_feilet": int(r.lovfrister_feilet),
+                      "ukesbrev": r.ukesbrev,
+                      "ukesbrev_feilet": int(r.ukesbrev_feilet)}))
     return 1 if (r.feilet or r.kandidatdata_feilet
                  or r.epostdata_feilet or r.partsdata_feilet
-                 or r.proveutlop_feilet or r.lovfrister_feilet) else 0
+                 or r.proveutlop_feilet or r.lovfrister_feilet
+                 or r.ukesbrev_feilet) else 0
 
 
 if __name__ == "__main__":       # pragma: no cover

@@ -79,7 +79,8 @@ DECLARE
       'selvtest_uteblitt',
       'pliktfrist',
       'lisensutlop',
-      'sveip_uteblitt'];
+      'sveip_uteblitt',
+      'fristoversikt'];
   v_ressurs TEXT[] := ARRAY[
       'policyutkast',
       'modultoken',

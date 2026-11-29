@@ -732,3 +732,123 @@ def test_eieren_styrer_bransjene_i_katalogen(klient, fast_dag, ren_katalog):
         "orgform": "AS", "mva": False, "ansatte": False,
         "naeringskode": "10.710"}).json()
     assert "ik_mat" in {f["nokkel"] for f in d["frister"]}
+
+
+# ---------------------------------------------------------------------------
+# 243: ukesbrevet
+#
+# MUTASJONER SOM DREPER DISSE: dropp ukedagsjekken (brev på en tirsdag),
+# send brev uten innhold, dropp `ON CONFLICT` (to brev samme uke), send
+# til en eier som har sluttet.
+# ---------------------------------------------------------------------------
+
+def _mandag_morgen(uker_fram=1):
+    """En mandag kl. 08 norsk tid, minst en uke fram."""
+    from zoneinfo import ZoneInfo
+    idag = datetime.datetime.now(ZoneInfo("Europe/Oslo")).date()
+    mandag = idag + datetime.timedelta(days=(7 - idag.weekday()) % 7
+                                       + 7 * uker_fram)
+    return datetime.datetime.combine(mandag, datetime.time(8, 0),
+                                     tzinfo=ZoneInfo("Europe/Oslo"))
+
+
+def _brev(tenant):
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "ukesbrevtest")
+        return m.execute(
+            "SELECT hendelse, parametre, epost_status FROM varsel"
+            " WHERE tenant = %s AND art = 'fristoversikt' ORDER BY id",
+            (tenant,)).fetchall()
+    finally:
+        m.rollback()
+        m.close()
+
+
+@pg
+def test_ukesbrevet_kommer_mandag_og_bare_en_gang(klient):
+    """DRIFTSVEIEN: `evidensreaper.kjor`, samme funksjon timeren kaller."""
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    mandag = _mandag_morgen()
+    tenant, c, h = _kunde()
+    for tittel, dager in (("Forsikring fornyes", 3), ("Leieavtale", 10),
+                          ("Glemt i fjor", -40), ("Langt fram", 60)):
+        r = klient.post("/v1/lovfrister/egen", cookies=c, headers=_idem(h),
+                        json={"tittel": tittel, "frist": (
+                            mandag.date() + datetime.timedelta(days=dager)
+                        ).isoformat()})
+        assert r.status_code == 200, r.text
+    # Et firma UTEN noe som forfaller: ikke noe brev.
+    stille, c2, h2 = _kunde()
+    assert klient.post("/v1/lovfrister/egen", cookies=c2, headers=_idem(h2),
+                       json={"tittel": "Langt fram", "frist": (
+                           mandag.date() + datetime.timedelta(days=90)
+                       ).isoformat()}).status_code == 200
+
+    rp, _rolle = _reaperkobling()
+    try:
+        # Tirsdag, og mandag kveld: ingenting.
+        for naa in (mandag + datetime.timedelta(days=1),
+                    mandag + datetime.timedelta(hours=6)):
+            res = evidensreaper.kjor(rp, ukesbrev_naa=naa)
+            assert not res.ukesbrev_feilet
+            assert _brev(tenant) == []
+        res = evidensreaper.kjor(rp, ukesbrev_naa=mandag)
+        assert not res.ukesbrev_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert res.ukesbrev >= 1
+        # Fem minutter senere: samme uke, ingen nye brev til firmaet.
+        evidensreaper.kjor(rp, ukesbrev_naa=mandag
+                           + datetime.timedelta(minutes=5))
+        brev = _brev(tenant)
+        assert len(brev) == 1, brev
+        hendelse, p, epost = brev[0]
+        assert hendelse == mandag.strftime("%G-W%V")
+        assert (p["kommer"], p["forfalt"]) == (2, 1)
+        assert "Forsikring fornyes" in p["liste"]
+        assert "Glemt i fjor" in p["liste"]
+        assert "Langt fram" not in p["liste"]
+        assert epost == "koet"
+        assert _brev(stille) == []
+        # Neste mandag: et nytt brev.
+        evidensreaper.kjor(rp, ukesbrev_naa=mandag
+                           + datetime.timedelta(days=7))
+        assert len(_brev(tenant)) == 2
+    finally:
+        rp.close()
+
+
+@pg
+def test_ukesbrevet_gaar_ikke_til_en_som_har_sluttet(klient):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    mandag = _mandag_morgen(2)
+    tenant, c, h = _kunde()
+    assert klient.post("/v1/lovfrister/egen", cookies=c, headers=_idem(h),
+                       json={"tittel": "Forsikring", "frist": (
+                           mandag.date() + datetime.timedelta(days=2)
+                       ).isoformat()}).status_code == 200
+    _grunnleggeren_slutter(tenant)
+    rp, _rolle = _reaperkobling()
+    try:
+        evidensreaper.kjor(rp, ukesbrev_naa=mandag)
+    finally:
+        rp.close()
+    assert _brev(tenant) == []
+
+
+def test_ukesbrevets_tekst_kan_rendres():
+    """Senderen rendrer nøkkel + parametre — alle tre plassholderne må
+    finnes i teksten, ellers går et halvt brev ut."""
+    import json
+    import pathlib
+    rot = pathlib.Path(__file__).resolve().parents[3]
+    for sprak in ("nb", "en"):
+        tekst = json.loads((rot / "locales" / f"{sprak}.json").read_text(
+            encoding="utf-8"))["varsel.fristoversikt"]
+        for felt in ("{kommer}", "{forfalt}", "{liste}"):
+            assert felt in tekst, (sprak, felt)
