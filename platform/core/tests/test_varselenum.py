@@ -54,7 +54,9 @@ KANONISK = {
         # tvunget fram at fasiten og reparasjonsskriptet følger
         # migrasjonen i samme commit. Det er nettopp den vanen den
         # finnes for å lage.
-        "sveip_uteblitt"),
+        "sveip_uteblitt",
+        # 243: ukesbrevet (M-21). Fjerde gang, samme arbeidsflyt.
+        "fristoversikt"),
     "varsel_ressurs_type_chk": (
         "policyutkast", "modultoken", "domene", "plan",
         "backupverifisering", "selvtest",

@@ -292,6 +292,8 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'm21_koe_for_tenant(text,integer)',                   'disponit_plikt_eier'),
     ('FUNCTION', 'm21_koe_fristvarsler(integer)',                      'disponit_plikt_eier'),
     ('FUNCTION', 'm21_overfor_plikter(text,text,boolean,text)',        'disponit_plikt_eier'),
+    ('FUNCTION', 'm21_ukesbrev_for_tenant(text,text,date)',            'disponit_plikt_eier'),
+    ('FUNCTION', 'm21_koe_ukesbrev(integer,timestamp with time zone)', 'disponit_plikt_eier'),
     -- 097 (M-12): tilgangsregisterets doerer og gjennomgangssveipen.
     -- Samme form som 096-blokken over: NOLOGIN-eieren
     -- `disponit_tilgang_eier` eier funksjonene, ikke tabellene -- de tre

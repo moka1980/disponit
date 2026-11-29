@@ -6848,6 +6848,7 @@
   "varsel.selvtest_rodt": "Selvtestens probe {probe} står rødt. Se Driftstatus i portalen for hva den målte.",
   "varsel.selvtest_uteblitt": "Selvtesten har ikke registrert en runde på over {terskel_timer} timer (sist: {siste_ts}). Selvtesten kan ikke varsle om sin egen død — dette varselet er den eneste veien tilstanden når fram.",
   "varsel.sveip_uteblitt": "Sveipeflåten: {antall_tause} har ikke kjørt innenfor sitt eget vindu ({tause}), {antall_alarm} har feilet to ganger på rad ({i_alarm}), og {antall_ulesbare} har en tilstandsfil som ikke lar seg lese ({ulesbare}). Sist observert: {sist_observert} (observatøren selv er taus: {uobservert}). En sveip som ikke kjører ser nøyaktig ut som en sveip uten funn — se etter timerne på verten.",
+  "varsel.fristoversikt": "Ukens frister: {kommer} de neste 14 dagene, {forfalt} forfalt og ikke levert. {liste}. Åpne «Frister» i Disponit for å se hva som skal gjøres.",
   "varsel.tokenfamilie_utloper": "Modultokenfamilien for {modul_id} ({miljo}, release {release_id}) når den absolutte horisonten {familie_utloper} om {dager} døgn — planlegg ny onboarding.",
   "vindu_enhet.dager": "dager",
   "vindu_enhet.minutter": "minutter",

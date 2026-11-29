@@ -99,6 +99,9 @@ class Reapresultat:
     #: (238). `-1` = profilens eier er ikke lenger et aktivt medlem.
     lovfrister: list[tuple[str, int]] = field(default_factory=list)
     lovfrister_feilet: bool = False
+    #: Antall ukesbrev som ble køet (243). Null utenom mandag morgen.
+    ukesbrev: int = 0
+    ukesbrev_feilet: bool = False
 
 
 def kjor(conn, *, grense: int = BATCHGRENSE,
@@ -106,7 +109,8 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
          epostgrense: int = EPOSTGRENSE,
          partsgrense: int = PARTSGRENSE,
          provegrense: int = PROVEGRENSE,
-         lovfristgrense: int = LOVFRISTGRENSE) -> Reapresultat:
+         lovfristgrense: int = LOVFRISTGRENSE,
+         ukesbrev_naa=None) -> Reapresultat:
     """Én reaperkjøring: evidensfristene først, så kandidatdatagrensen,
     så e-postdatagrensen (088). Overlapp er trygt uten lås i alle tre:
     funksjonene bruker `FOR UPDATE SKIP LOCKED`, så to samtidige
@@ -210,4 +214,21 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.lovfrister_feilet = True
+    # 243: UKESBREVET. Døra køer bare mandag morgen (norsk tid), og ett brev
+    # per mottaker per uke — resten av uka er dette et kall som svarer 0.
+    # `ukesbrev_naa` finnes for porten, som ikke kan vente på en mandag.
+    try:
+        if ukesbrev_naa is None:
+            n = conn.execute("SELECT m21_koe_ukesbrev()").fetchone()[0]
+        else:
+            n = conn.execute("SELECT m21_koe_ukesbrev(500, %s)",
+                             (ukesbrev_naa,)).fetchone()[0]
+        conn.commit()
+        r.ukesbrev = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.ukesbrev_feilet = True
     return r
