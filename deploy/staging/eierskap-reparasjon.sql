@@ -113,6 +113,12 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'kundevakt_registrer(text,uuid,jsonb,jsonb,boolean)', 'disponit_m37_claimer'),
     ('FUNCTION', 'kundevakt_utsett(text,uuid)',                        'disponit_m37_claimer'),
     ('FUNCTION', 'kundevakt_forfalne(integer)',                        'disponit_m37_claimer'),
+    ('FUNCTION', 'plattform_regelendringer()', 'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_regelendring_sett(text,uuid,text,text,text,date,text,text,text[],text[],boolean,boolean,boolean)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_regelendring_slett(text,uuid)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'regelendring_gjelder(text[],text[],boolean,boolean,text,boolean,boolean,text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'regelvakt_for(text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'regelvakt_koe(integer,timestamp with time zone)', 'disponit_m37_claimer'),
     ('FUNCTION', 'bruk_kvitteringskapabilitet(text,text)',           'disponit_m37_claimer'),
     ('FUNCTION', 'claim_neste_oppdrag(text,text[],text,integer,text,text,bigint)', 'disponit_m37_claimer'),
     -- 063 (#165): fornyelsesveien — claim-livssyklussteg, claimers eie.
