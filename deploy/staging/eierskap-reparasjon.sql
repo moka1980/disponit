@@ -1926,7 +1926,14 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'lovfrister_sett_ansvar_egen(text,uuid,text,text)',         'disponit_plattform_eier'),
     -- 246: registreringen aapnes i plattformadmin.
     ('FUNCTION', 'plattform_registrering_aapen()',                           'disponit_plattform_eier'),
-    ('FUNCTION', 'plattform_registrering_aapen_sett(text,boolean)',          'disponit_plattform_eier');
+    ('FUNCTION', 'plattform_registrering_aapen_sett(text,boolean)',          'disponit_plattform_eier'),
+    -- 247: firma under oppstart.
+    ('FUNCTION', 'plattform_oppstartssteg_les()',                            'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_oppstartssteg_sett(text,text,text,text,text[],integer,text[],text,text,boolean)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'lovfrister_oppstart_id(text,text)',                        'disponit_plattform_eier'),
+    ('FUNCTION', 'lovfrister_oppstart(text,text,text)',                      'disponit_plattform_eier'),
+    ('FUNCTION', 'lovfrister_oppstart_av(text)',                             'disponit_plattform_eier'),
+    ('FUNCTION', 'firma_oppstart_les(text)',                                 'disponit_plattform_eier');
 
 DO $$
 DECLARE

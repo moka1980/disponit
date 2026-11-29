@@ -63,6 +63,24 @@ def plikt_id(tenant: str, nokkel: str, frist: datetime.date) -> uuidlib.UUID:
         .encode("utf-8"), usedforsecurity=False).hexdigest())
 
 
+def oppstart_id(tenant: str, nokkel: str) -> uuidlib.UUID:
+    """Samme avledning som `lovfrister_oppstart_id` i basen (247)."""
+    return uuidlib.UUID(hashlib.md5(
+        f"disponit:oppstart:{tenant}|{nokkel}".encode("utf-8"),
+        usedforsecurity=False).hexdigest())
+
+
+def oppstartssteg(conn) -> list[dict]:
+    """Stegene for et firma under oppstart (247), i den rekkefølgen de
+    bør gjøres."""
+    return [{"nokkel": r[0], "tittel": r[1], "hjemmel": r[2],
+             "orgformer": list(r[3] or []), "dager": int(r[4]),
+             "steg": list(r[5] or []), "skjema_navn": r[6],
+             "skjema_url": r[7], "aktiv": r[8]}
+            for r in conn.execute(
+                "SELECT * FROM plattform_oppstartssteg_les()").fetchall()]
+
+
 def i_dag() -> datetime.date:
     return datetime.datetime.now(OSLO).date()
 
@@ -153,7 +171,9 @@ def profil_for(conn, tenant: str) -> dict | None:
                      (tenant,)).fetchone() or (None, None)
     return {"orgnummer": r[0], "orgform": r[1], "mva": r[2],
             "ansatte": r[3], "kilde": r[4], "oppdatert": r[5].isoformat(),
-            "naeringskode": n[0], "naering_navn": n[1]}
+            "naeringskode": n[0], "naering_navn": n[1],
+            "oppstart": bool(conn.execute(
+                "SELECT firma_oppstart_les(%s)", (tenant,)).fetchone()[0])}
 
 
 def _firmaets_orgnummer(conn, tenant: str) -> str | None:
@@ -320,10 +340,30 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
     katalog_ider = {str(plikt_id(tenant, m["nokkel"],
                                  datetime.date.fromisoformat(f["frist"])))
                     for m in maler for f in m["frister"]}
+    # OPPSTARTSSTEGENE (247) er også plikter i registeret, men de har en
+    # forklaring og en lenke, som de lovpålagte. Kjennes igjen på id-en.
+    oppstart = {str(oppstart_id(tenant, s["nokkel"])): s
+                for s in oppstartssteg(conn)}
+    oppstartsveiledning = {}
     for p in register:
         if p["plikt_id"] in katalog_ider or p["status"] == "bortfalt":
             continue
         if p["status"] == "lukket" and p["frist"] < fra:
+            continue
+        steg = oppstart.get(p["plikt_id"])
+        if steg is not None:
+            nokkel = f"oppstart.{steg['nokkel']}"
+            oppstartsveiledning[nokkel] = {
+                "steg": steg["steg"], "skjema_navn": steg["skjema_navn"],
+                "skjema_url": steg["skjema_url"]}
+            frister.append({
+                "nokkel": nokkel, "tittel": p["tittel"], "periode": None,
+                "frist": p["frist"].isoformat(), "myndighet": None,
+                "hjemmel": steg["hjemmel"], "kilde_url": steg["skjema_url"],
+                "plikt_id": p["plikt_id"], "registrert": True,
+                "egen": False, "oppstart": True, "status": p["status"],
+                "dogn_til_frist": p["dogn_til_frist"],
+                "kvittering_ref": p["kvittering_ref"], **hvem(p)})
             continue
         frister.append({
             "nokkel": "egen", "tittel": p["tittel"], "periode": None,
@@ -344,6 +384,7 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
     viste = {f["nokkel"] for f in frister}
     veiledning = {m["nokkel"]: m["veiledning"] for m in maler
                   if m["veiledning"] and m["nokkel"] in viste}
+    veiledning.update(oppstartsveiledning)
     return {"profil": profil, "frister": frister, "nye_i_katalogen": nye,
             "veiledning": veiledning,
             "varsler": varsler_til(conn, tenant, register, bid),
@@ -469,6 +510,13 @@ def registrer(conn, tenant: str, bid: str, profil: dict) -> dict:
                   profil.get("naering_navn")))
     nye = conn.execute("SELECT lovfrister_registrer(%s,%s,%s)",
                        (tenant, bid, bid)).fetchone()[0]
+    # 247: under oppstart? Da legges stegene inn — én gang; et nytt trykk
+    # legger ikke til noe. `None` (en eldre klient) rører ikke valget.
+    if profil.get("oppstart") is True:
+        nye += conn.execute("SELECT lovfrister_oppstart(%s,%s,%s)",
+                            (tenant, bid, bid)).fetchone()[0]
+    elif profil.get("oppstart") is False:
+        conn.execute("SELECT lovfrister_oppstart_av(%s)", (tenant,))
     return {"nye": int(nye)}
 
 
@@ -510,9 +558,13 @@ def lagre_endepunkt(tjeneste, request):
                                  or len(navn) > 200):
             return _feil("request_feilformet", rid, 400,
                          detalj="naering_navn")
+        oppstart = k.get("oppstart")
+        if oppstart is not None and not isinstance(oppstart, bool):
+            return _feil("request_feilformet", rid, 400, detalj="oppstart")
         profil = {"orgnummer": orgnr, "orgform": orgform, "mva": mva,
                   "ansatte": ansatte, "kilde": kilde,
-                  "naeringskode": naering, "naering_navn": navn}
+                  "naeringskode": naering, "naering_navn": navn,
+                  "oppstart": oppstart}
         with conn.transaction():
             tall = registrer(conn, tenant, bid, profil)
         return _ok_lagret(conn, {**tall, **svar_for(conn, tenant, bid)},
@@ -990,3 +1042,84 @@ def veiledning_endepunkt(tjeneste, request):
             (bid, k["nokkel"], steg, navn or None, url or None))
         return None
     return _eier_skriv(tjeneste, request, fn)
+
+
+# ---------------------------------------------------------------------------
+# Oppstartsstegene (247) — plattformeierens
+# ---------------------------------------------------------------------------
+
+def oppstart_katalog_endepunkt(tjeneste, request):
+    """GET /v1/plattform/oppstartssteg."""
+    from .app import _rid, kanonisk_json
+    from .policyadmin_http import _leseauth, _med_conn
+    rid = _rid(request)
+
+    def kjor(conn):
+        _leseauth(tjeneste, request, conn, rid)
+        return kanonisk_json({"steg": oppstartssteg(conn),
+                              "request_id": rid}, 200,
+                             {"x-request-id": rid})
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def oppstart_sett_endepunkt(tjeneste, request):
+    """POST /v1/plattform/oppstartssteg — legg til eller rett et steg:
+    {nokkel, tittel, hjemmel, orgformer, dager, steg, skjema_navn,
+    skjema_url, aktiv}. Firmaer som alt har steget, beholder sin utgave."""
+    from .app import _rid
+    from .plattform_http import _bid
+    from .policyadmin_http import _feil, _kropp, _med_conn, _ok_lagret
+    rid = _rid(request)
+
+    def kjor(conn):
+        import psycopg
+        _tenant, bid = _bid(tjeneste, request, conn, rid)
+        k = _kropp(request)
+
+        def feil(felt):
+            return _feil("request_feilformet", rid, 400, detalj=felt)
+        nokkel = k.get("nokkel")
+        if not isinstance(nokkel, str) or not _NOKKEL.match(nokkel):
+            return feil("nokkel")
+        tittel = _tekst(k, "tittel", 160)
+        hjemmel = _tekst(k, "hjemmel", 300)
+        navn = _tekst(k, "skjema_navn", 80)
+        url = _tekst(k, "skjema_url", 500)
+        if not tittel:
+            return feil("tittel")
+        if not hjemmel:
+            return feil("hjemmel")
+        if not navn or not url or not url.startswith("https://") \
+                or " " in url:
+            return feil("skjema")
+        dager = k.get("dager")
+        if isinstance(dager, bool) or not isinstance(dager, int) \
+                or not 1 <= dager <= 365:
+            return feil("dager")
+        former = k.get("orgformer", [])
+        if not isinstance(former, list) or not all(
+                isinstance(f, str) and _ORGFORM.match(f) for f in former):
+            return feil("orgformer")
+        steg = k.get("steg", [])
+        if not isinstance(steg, list) or not all(
+                isinstance(x, str) for x in steg):
+            return feil("steg")
+        steg = [x.strip() for x in steg if x.strip()]
+        if len(steg) > MAKS_STEG or any(len(x) > 300 for x in steg):
+            return feil("steg")
+        aktiv = k.get("aktiv", True)
+        if not isinstance(aktiv, bool):
+            return feil("aktiv")
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT plattform_oppstartssteg_sett("
+                    "%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                    (bid, nokkel, tittel, hjemmel, sorted(set(former)),
+                     dager, steg, navn, url, aktiv))
+        except psycopg.errors.InsufficientPrivilege:
+            return _feil("ikke_plattformeier", rid, 403)
+        except psycopg.errors.CheckViolation:
+            return _feil("request_feilformet", rid, 400)
+        return _ok_lagret(conn, {"steg": oppstartssteg(conn)}, rid)
+    return _med_conn(tjeneste, rid, kjor)
