@@ -1126,3 +1126,132 @@ def test_administratoren_kan_invitere_en_regnskapsforer(klient):
     r = klient.post("/v1/invitasjoner", cookies=c, headers=_idem(h),
                     json={"roller": ["regnskapsforer"]})
     assert r.status_code in (200, 201), r.text
+
+
+# ---------------------------------------------------------------------------
+# 247: firma under oppstart
+#
+# MUTASJONER SOM DREPER DISSE: gi et enkeltpersonforetak aksjeselskapets
+# steg, legg stegene inn på nytt ved neste trykk, vis et steg som en
+# navnløs «egen frist», la stegene komme uten at kunden krysset av.
+# ---------------------------------------------------------------------------
+
+@pytest.fixture
+def rene_oppstartssteg():
+    from db.pg import koble
+    m = koble(MIGRATOR_DSN)
+    try:
+        rader = m.execute("SELECT * FROM plattform_oppstartssteg").fetchall()
+        m.rollback()
+        yield
+        m.execute("DELETE FROM plattform_oppstartssteg")
+        for r in rader:
+            m.execute("INSERT INTO plattform_oppstartssteg VALUES ("
+                      + ",".join(["%s"] * len(r)) + ")", r)
+        m.commit()
+    finally:
+        m.close()
+
+
+@pg
+def test_oppstart_id_er_basens(migrator_lf):
+    from api.lovfrister import oppstart_id
+    for tenant, nokkel in (("akme", "registrering"), ("t-æøå", "stiftelse")):
+        basens = migrator_lf.execute(
+            "SELECT lovfrister_oppstart_id(%s,%s)",
+            (tenant, nokkel)).fetchone()[0]
+        assert oppstart_id(tenant, nokkel) == basens
+    migrator_lf.rollback()
+
+
+@pg
+def test_firma_under_oppstart_faar_stegene_i_rekkefolge(klient, ren_katalog,
+                                                        rene_oppstartssteg):
+    idag = datetime.date.today()
+    _tenant, c, h = _kunde()
+    kropp = {"orgform": "AS", "mva": False, "ansatte": False,
+             "naeringskode": "43"}
+    # Uten krysset: ingen oppstartssteg.
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h,
+                    json=kropp).json()
+    assert d["profil"]["oppstart"] is False
+    assert not [f for f in d["frister"] if f.get("oppstart")]
+    foer = len(d["frister"])
+
+    d = klient.post("/v1/lovfrister", cookies=c, headers=_idem(h),
+                    json={**kropp, "oppstart": True}).json()
+    steg = [f for f in d["frister"] if f.get("oppstart")]
+    assert d["profil"]["oppstart"] is True
+    assert d["nye"] == len(steg) == 7
+    assert len(d["frister"]) == foer + 7
+    assert [f["nokkel"] for f in steg][:3] == [
+        "oppstart.stiftelse", "oppstart.aksjekapital",
+        "oppstart.registrering"]
+    forste = steg[0]
+    assert forste["frist"] == (idag + datetime.timedelta(days=7)).isoformat()
+    assert forste["egen"] is False and forste["hjemmel"] == "Aksjeloven § 2-1"
+    assert forste["kilde_url"].startswith("https://")
+    # Hvert steg har sin forklaring.
+    for f in steg:
+        v = d["veiledning"][f["nokkel"]]
+        assert v["steg"] and v["skjema_url"].startswith("https://"), f
+    # Et nytt trykk legger ikke til noe.
+    d2 = klient.post("/v1/lovfrister", cookies=c, headers=_idem(h),
+                     json={**kropp, "oppstart": True}).json()
+    assert d2["nye"] == 0 and len(d2["frister"]) == len(d["frister"])
+    # Stegene står i kalenderen og kan fjernes som ikke aktuelle.
+    r = klient.post(f"/v1/plikt/{steg[-1]['plikt_id']}/bortfall", cookies=c,
+                    headers=_idem(h), json={"begrunnelse": "Ikke aktuelt"})
+    assert r.status_code == 200, r.text
+    # Krysset av igjen: flagget slås av, stegene som står, blir stående.
+    d3 = klient.post("/v1/lovfrister", cookies=c, headers=_idem(h),
+                     json={**kropp, "oppstart": False}).json()
+    assert d3["profil"]["oppstart"] is False
+    assert len([f for f in d3["frister"] if f.get("oppstart")]) == 6
+
+    # Et enkeltpersonforetak får ikke aksjeselskapets steg.
+    _t2, c2, h2 = _kunde()
+    enk = klient.post("/v1/lovfrister", cookies=c2, headers=h2, json={
+        "orgform": "ENK", "mva": False, "ansatte": False,
+        "oppstart": True}).json()
+    nokler = {f["nokkel"] for f in enk["frister"] if f.get("oppstart")}
+    assert nokler == {"oppstart.registrering", "oppstart.regnskap",
+                      "oppstart.ansettelse", "oppstart.mva_grense"}
+
+
+@pg
+def test_oppstartsstegene_er_plattformeierens(klient, rene_oppstartssteg):
+    from api import sesjon as sesjonmodul
+    ec, eh = _eier()
+    steg = klient.get("/v1/plattform/oppstartssteg",
+                      cookies=ec).json()["steg"]
+    assert [s["nokkel"] for s in steg][0] == "stiftelse"
+    reg = next(s for s in steg if s["nokkel"] == "registrering")
+    r = klient.post("/v1/plattform/oppstartssteg", cookies=ec, headers=eh,
+                    json={**reg, "dager": 3, "steg": [" Først. ", "", "Så."]})
+    assert r.status_code == 200, r.text
+    ny = r.json()["steg"]
+    assert ny[0]["nokkel"] == "registrering", "rekkefølgen følger dagene"
+    assert ny[0]["steg"] == ["Først.", "Så."]
+    for feil in ({"dager": 0}, {"dager": 366}, {"dager": True},
+                 {"skjema_url": "http://usikker.example/"},
+                 {"steg": ["x"] * 9}, {"nokkel": "X"}, {"tittel": " "},
+                 {"orgformer": ["aksjeselskap"]}):
+        assert klient.post("/v1/plattform/oppstartssteg", cookies=ec,
+                           headers=eh, json={**reg, **feil}
+                           ).status_code == 400, feil
+    # Et nytt firma får eierens utgave.
+    _t, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": False, "ansatte": False,
+        "oppstart": True}).json()
+    forste = [f for f in d["frister"] if f.get("oppstart")][0]
+    assert forste["nokkel"] == "oppstart.registrering"
+    assert d["veiledning"]["oppstart.registrering"]["steg"] == [
+        "Først.", "Så."]
+    bid = _bruker("lovf-oppstart-uten", plattformeier=False)
+    cookie, csrf = _browsersesjon(bid)
+    assert klient.post("/v1/plattform/oppstartssteg",
+                       cookies={sesjonmodul.C_SESJON: cookie},
+                       headers={"x-disponit-csrf": csrf}, json=reg
+                       ).status_code == 403

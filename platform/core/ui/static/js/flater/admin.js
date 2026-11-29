@@ -6,7 +6,7 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          hentJuridisk, lagreJuridiskUtkast, publiserJuridisk,
          hentInnstillinger, settInnstillinger, hentPliktkatalog,
          settPliktmal, settPliktfrist, slettPliktfrist,
-         settPliktveiledning }
+         settPliktveiledning, hentOppstartssteg, settOppstartssteg }
   from "../api.js";
 import { tekstTilNoder } from "./juridisk.js";
 import { meldLive } from "../komponenter.js";
@@ -488,6 +488,135 @@ export function pliktkatalogseksjon(ctx) {
         myndigheter = x.myndigheter || [];
         tegn(x);
       });
+    })
+    .catch(feil);
+  return boks;
+}
+
+// OPPSTART (247). Stegene et firma under oppstart får: fra stiftelse til
+// registrert bedrift. Eieren retter teksten, rekkefølgen (dager) og hvem
+// steget gjelder. Ett kort per steg; skjemaet åpnes først ved «Endre».
+export function oppstartseksjon(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "os-tittel" });
+  boks.hidden = true;
+  const melding = el("p", { class: "melding", role: "status" });
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    melding.textContent = t(e instanceof ApiFeil && e.status === 400
+      ? "ui.oppstart.feil.form" : "ui.plattform.feilet");
+    meldLive(melding.textContent);
+  };
+  const skjema = (s, ved) => {
+    const id = (f) => `os-${s ? s.nokkel : "ny"}-${f}`;
+    const felt = (f, type = "text", verdi = "") => el("input", { id: id(f),
+      type, class: "felt-inp", autocomplete: "off", value: verdi });
+    const inn = {
+      nokkel: felt("nokkel", "text", s ? s.nokkel : ""),
+      tittel: felt("tittel", "text", s ? s.tittel : ""),
+      hjemmel: felt("hjemmel", "text", s ? s.hjemmel : ""),
+      dager: felt("dager", "number", s ? String(s.dager) : "14"),
+      orgformer: felt("orgformer", "text", s ? s.orgformer.join(", ") : ""),
+      skjema_navn: felt("skjema_navn", "text", s ? s.skjema_navn : ""),
+      skjema_url: felt("skjema_url", "url", s ? s.skjema_url : ""),
+    };
+    if (s) inn.nokkel.readOnly = true;
+    inn.dager.min = "1"; inn.dager.max = "365";
+    const steg = el("textarea", { id: id("steg"), class: "felt-inp", rows: "5" });
+    steg.value = s ? s.steg.join("\n") : "";
+    const aktiv = el("input", { type: "checkbox", id: id("aktiv") });
+    aktiv.checked = s ? s.aktiv : true;
+    const rad = (f, node, hjelp) => el("div", { class: "felt" },
+      el("label", { for: id(f), text: t(`ui.oppstart.felt.${f}`) }), node,
+      ...(hjelp ? [el("p", { class: "hjelpetekst", text: t(hjelp) })] : []));
+    const lagre = el("button", { type: "submit", class: "knapp primar",
+      text: t("ui.oppstart.lagre") });
+    const avbryt = el("button", { type: "button", class: "knapp",
+      text: t("ui.plattform.avbryt") });
+    avbryt.addEventListener("click", () => ved(null));
+    const form = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
+      rad("nokkel", inn.nokkel), rad("tittel", inn.tittel),
+      rad("hjemmel", inn.hjemmel),
+      rad("dager", inn.dager, "ui.oppstart.hjelp.dager"),
+      rad("orgformer", inn.orgformer, "ui.pliktkatalog.hjelp.orgformer"),
+      rad("steg", steg, "ui.pliktkatalog.slik.hjelp"),
+      rad("skjema_navn", inn.skjema_navn), rad("skjema_url", inn.skjema_url),
+      el("label", { class: "avkryssing", for: id("aktiv") }, aktiv,
+        el("span", { text: t("ui.pliktkatalog.aktiv") })),
+      el("div", { class: "knapperad" }, lagre, avbryt));
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const dager = Number(inn.dager.value);
+      const linjer = steg.value.split("\n").map((x) => x.trim()).filter(Boolean);
+      // Grensene sies HER, ved feltet — ikke som et avslag fra serveren.
+      const galt = !Number.isInteger(dager) || dager < 1 || dager > 365
+        ? ["ui.oppstart.feil.dager", inn.dager]
+        : (linjer.length > 8 || linjer.some((x) => x.length > 300)
+          ? ["ui.pliktkatalog.slik.feil.steg", steg]
+          : (!/^https:\/\/\S+$/.test(inn.skjema_url.value.trim())
+            || !inn.skjema_navn.value.trim()
+            ? ["ui.pliktkatalog.slik.feil.skjema", inn.skjema_url] : null));
+      if (galt) {
+        melding.textContent = t(galt[0]); meldLive(melding.textContent);
+        galt[1].focus(); return;
+      }
+      lagre.disabled = true;
+      settOppstartssteg({
+        nokkel: inn.nokkel.value.trim(), tittel: inn.tittel.value.trim(),
+        hjemmel: inn.hjemmel.value.trim(), dager,
+        orgformer: inn.orgformer.value.split(/[\s,]+/)
+          .map((x) => x.trim().toUpperCase()).filter(Boolean),
+        steg: linjer, skjema_navn: inn.skjema_navn.value.trim(),
+        skjema_url: inn.skjema_url.value.trim(), aktiv: aktiv.checked,
+      })
+        .then((d) => ved(d, t("ui.oppstart.lagret")))
+        .catch((e) => { lagre.disabled = false; feil(e); });
+    });
+    return form;
+  };
+  let siste = null;
+  const tegn = (d, kvittering) => {
+    if (d) siste = d;
+    const kort = siste.steg.map((s) => {
+      const endre = el("button", { type: "button", class: "knapp liten",
+        text: t("ui.pliktkatalog.endre"),
+        "aria-label": `${t("ui.pliktkatalog.endre")}: ${s.tittel}` });
+      const k = el("article", { class: "pk-mal" },
+        el("div", { class: "pk-hode" }, el("h3", { text: s.tittel }), endre),
+        el("p", { class: "muted pk-hjemmel" }, `${s.hjemmel} · `,
+          el("a", { href: s.skjema_url, target: "_blank", rel: "noopener",
+            text: s.skjema_navn })),
+        el("ul", { class: "brikkerad" },
+          ...[t("ui.oppstart.dag").replace("{n}", String(s.dager)),
+            s.orgformer.length ? s.orgformer.join(", ")
+              : t("ui.pliktkatalog.alle_former"),
+            t("ui.oppstart.antall_steg").replace("{n}", String(s.steg.length)),
+            ...(s.aktiv ? [] : [t("ui.pliktkatalog.inaktiv")])]
+            .map((x) => el("li", { class: "brikke brikke-tekst", text: x }))));
+      endre.addEventListener("click", () => {
+        sett(k, skjema(s, (x, kv) => (x ? tegn(x, kv) : tegn())));
+      });
+      return k;
+    });
+    const ny = el("button", { type: "button", class: "knapp",
+      text: t("ui.oppstart.nytt") });
+    const nyBoks = el("div");
+    ny.addEventListener("click", () => {
+      sett(nyBoks, skjema(null, (x, kv) => (x ? tegn(x, kv) : sett(nyBoks))));
+    });
+    sett(boks,
+      el("h2", { id: "os-tittel", text: t("ui.oppstart.tittel") }),
+      el("p", { text: t("ui.oppstart.tekst") }),
+      melding,
+      el("div", { class: "pk-maler" }, ...kort),
+      el("div", { class: "knapperad" }, ny), nyBoks);
+    melding.textContent = kvittering || "";
+    if (kvittering) meldLive(kvittering);
+    boks.hidden = false;
+  };
+  erPlattformeier()
+    .then((d) => {
+      if (!(d && d.eier === true)) return null;
+      return hentOppstartssteg().then((x) => tegn(x));
     })
     .catch(feil);
   return boks;
@@ -995,6 +1124,7 @@ export function visAdmin(hoved, ctx = {}) {
       ...plattformseksjon(ctx),
       innstillingsseksjon(ctx),
       pliktkatalogseksjon(ctx),
+      oppstartseksjon(ctx),
       leverandorseksjon(ctx),
       juridiskseksjon(ctx),
       drift));

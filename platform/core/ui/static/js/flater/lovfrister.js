@@ -123,6 +123,11 @@ function profilSkjema(d, ctx, etter) {
     const valgt = naering.options[naering.selectedIndex];
     naeringNavn = naering.value ? valgt.textContent : null;
   });
+  // UNDER OPPSTART (247): bedriften er ikke registrert ennå. Da finnes
+  // ingen lovpålagte frister, men en rekke steg i riktig rekkefølge.
+  const oppstart = el("input", { type: "checkbox", id: "lf-oppstart",
+    "aria-describedby": "lf-oppstart-h" });
+  oppstart.checked = p.oppstart === true;
   const funnet = el("p", { class: "muted lf-funnet", hidden: true });
 
   let avSegSelv = false;
@@ -191,6 +196,11 @@ function profilSkjema(d, ctx, etter) {
       el("label", { class: "avkryssing", for: "lf-ansatte" }, ansatte,
         el("span", { text: t("ui.lovfrister.ansatte") })),
       el("div", { class: "felt" },
+        el("label", { class: "avkryssing", for: "lf-oppstart" }, oppstart,
+          el("span", { text: t("ui.lovfrister.oppstart") })),
+        el("p", { id: "lf-oppstart-h", class: "hjelpetekst",
+          text: t("ui.lovfrister.oppstart_hjelp") })),
+      el("div", { class: "felt" },
         el("label", { for: "lf-naering", text: t("ui.lovfrister.naering") }),
         naering,
         el("p", { id: "lf-naering-h", class: "hjelpetekst",
@@ -208,7 +218,8 @@ function profilSkjema(d, ctx, etter) {
     lagreLovfrister({ orgnummer: nr || null, orgform: form.value.toUpperCase(),
                       mva: mva.checked, ansatte: ansatte.checked, kilde,
                       naeringskode: kode || null,
-                      naering_navn: kode ? naeringNavn : null })
+                      naering_navn: kode ? naeringNavn : null,
+                      oppstart: oppstart.checked })
       .then((svar) => etter(svar, t("ui.lovfrister.lagret")
         .replace("{n}", String(svar.nye))))
       .catch((e) => {
@@ -254,7 +265,8 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
   }
   // EGNE FRISTER (239) kan fjernes — de er hennes. En lovpålagt frist kan
   // ikke: den gjelder enten hun liker det eller ei.
-  if (f.egen && f.status === "apen" && kan(ctx, "bestilling:opprett")) {
+  if ((f.egen || f.oppstart) && f.status === "apen"
+      && kan(ctx, "bestilling:opprett")) {
     const fjern = el("button", { type: "button", class: "knapp liten",
       text: t("ui.lovfrister.fjern"),
       "aria-label": `${t("ui.lovfrister.fjern")}: ${f.tittel}` });
@@ -281,7 +293,10 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
     : el("span", { class: "muted" },
         el("span", { class: "sr-only",
           text: `${t("ui.lovfrister.frist")} ${dato(f.frist)}. ` }),
-        `${f.periode} · ${f.hjemmel} · `,
+        ...(f.oppstart
+          ? [el("span", { class: "tag", text: t("ui.lovfrister.oppstart_tag") }),
+            ` ${f.hjemmel} · `]
+          : [`${f.periode} · ${f.hjemmel} · `]),
         el("a", { href: f.kilde_url, target: "_blank", rel: "noopener",
           text: t("ui.lovfrister.kilde") }));
   // HVEM (244): står en kollega på fristen, sies det — og er den levert,
@@ -428,11 +443,12 @@ export function ansvarskort(d, ctx, etter) {
   const sett1 = new Set();
   const linjer = [];
   for (const f of aapne) {
-    const id = f.egen ? `p:${f.plikt_id}` : `n:${f.nokkel}`;
+    const enkelt = f.egen || f.oppstart;
+    const id = enkelt ? `p:${f.plikt_id}` : `n:${f.nokkel}`;
     if (sett1.has(id)) continue;
     sett1.add(id);
-    linjer.push({ id, f, valgt: (!f.egen && (d.ansvar || {})[f.nokkel])
-      || f.eier });
+    linjer.push({ id, f, enkelt,
+      valgt: (!enkelt && (d.ansvar || {})[f.nokkel]) || f.eier });
   }
   const liste = el("ul", { class: "lf-ansvar", hidden: true, id: "lf-ansvar-l" });
   const knapp = el("button", { type: "button", class: "knapp",
@@ -453,7 +469,7 @@ export function ansvarskort(d, ctx, etter) {
     else velg.selectedIndex = -1;
     velg.addEventListener("change", () => {
       velg.disabled = true;
-      settFristansvar(l.f.egen
+      settFristansvar(l.enkelt
         ? { plikt_id: l.f.plikt_id, bruker_id: velg.value }
         : { nokkel: l.f.nokkel, bruker_id: velg.value })
         .then((svar) => etter(svar, t("ui.lovfrister.ansvar.lagret")))
@@ -783,6 +799,7 @@ export function visLovfrister(hoved, ctx = {}) {
         t(`ui.lovfrister.orgform.${p.orgform.toLowerCase()}`, p.orgform),
         p.mva ? t("ui.lovfrister.er_mva") : t("ui.lovfrister.ikke_mva"),
         p.ansatte ? t("ui.lovfrister.har_ansatte") : t("ui.lovfrister.ingen_ansatte"),
+        p.oppstart ? t("ui.lovfrister.oppstart_brikke") : null,
         p.naeringskode ? `${t("ui.lovfrister.bransje")} ${p.naeringskode}`
           + (p.naering_navn ? ` ${p.naering_navn}` : "") : null,
         t(`ui.lovfrister.kilde.${p.kilde}`)].filter(Boolean);

@@ -3690,6 +3690,12 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def pa_pliktkatalog_veiledning(request: Request) -> Response:
         return lovfristmodul.veiledning_endepunkt(tjeneste, request)
 
+    def pa_oppstartssteg(request: Request) -> Response:
+        return lovfristmodul.oppstart_katalog_endepunkt(tjeneste, request)
+
+    def pa_oppstartssteg_sett(request: Request) -> Response:
+        return lovfristmodul.oppstart_sett_endepunkt(tjeneste, request)
+
     def pa_plattform_innstillinger(request: Request) -> Response:
         return innstillingsmodul.eier_endepunkt(tjeneste, request)
 
@@ -4857,6 +4863,10 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
               pa_pliktkatalog_frist_slett, methods=["POST"]),
         Route("/v1/plattform/pliktkatalog/veiledning",
               pa_pliktkatalog_veiledning, methods=["POST"]),
+        Route("/v1/plattform/oppstartssteg", pa_oppstartssteg,
+              methods=["GET"]),
+        Route("/v1/plattform/oppstartssteg", pa_oppstartssteg_sett,
+              methods=["POST"]),
         Route("/v1/plattform/firmaer", pa_plattform_firmaer,
               methods=["GET"]),
         Route("/v1/plattform/firmaer", pa_plattform_opprett,
@@ -6547,6 +6557,9 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/plattform/pliktkatalog/frist"): "policy:read",
     ("POST", "/v1/plattform/pliktkatalog/frist/slett"): "policy:read",
     ("POST", "/v1/plattform/pliktkatalog/veiledning"): "policy:read",
+    # 247: oppstartsstegene — plattformeierens, døra dømmer.
+    ("GET",  "/v1/plattform/oppstartssteg"): "policy:read",
+    ("POST", "/v1/plattform/oppstartssteg"): "policy:read",
     # 237: kundens lovpålagte frister. Registreringen er en bestilling i
     # M-21s forstand (samme scope som `POST /v1/plikt`).
     ("GET",  "/v1/lovfrister"):              "frist:read",
