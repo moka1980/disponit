@@ -260,6 +260,79 @@ def aarsrapport(conn, tenant: str, aar: int | None,
                       for r in utvalg]}
 
 
+#: Hvor mange firmaer den samlede oversikten går gjennom.
+MAKS_FIRMAER = 50
+
+
+def mine_firmaer(conn, bid: str, naa_tenant: str, aktor: str, rid: str,
+                 idag: datetime.date) -> list[dict]:
+    """Fristene i ALLE firmaene innloggeren er medlem av — én linje per
+    firma. Regnskapsføreren med ti klienter slipper å bytte firma ti
+    ganger for å se hvem som har noe som haster.
+
+    AUTORITETEN ER MEDLEMSKAPET I HVERT FIRMA, ikke økten: for hvert firma
+    settes konteksten til DET firmaet, og medlemskapet leses der (RLS) —
+    aktivt, og med en rolle som gir `frist:read`. Et firma hun ikke har
+    den retten i, er ikke med. Ingenting annet enn tallene og neste frist
+    forlater firmaet sitt."""
+    from db.pg import sett_kontekst
+
+    from . import sesjon as sesjonmodul
+    from .autorisasjon import scopes_for_roller
+    ut = []
+    try:
+        for tenant in sesjonmodul._firmaene_hennes(conn, bid)[:MAKS_FIRMAER]:
+            sett_kontekst(conn, tenant, aktor, rid)
+            rad = conn.execute(
+                "SELECT roller FROM brukermedlemskap"
+                " WHERE tenant = %s AND bruker_id = %s AND aktiv",
+                (tenant, bid)).fetchone()
+            if rad is None or "frist:read" not in scopes_for_roller(rad[0]):
+                continue
+            try:
+                with conn.transaction():
+                    f = conn.execute(
+                        "SELECT navn, status FROM firma_hent(%s)",
+                        (tenant,)).fetchone()
+            except Exception:                               # noqa: BLE001
+                f = None
+            if f is not None and f[1] == "stengt":
+                continue
+            aapne = [p for p in _registeret(conn, tenant)
+                     if p["status"] == "apen"]
+            kommer = sorted((p for p in aapne if p["frist"] >= idag),
+                            key=lambda p: (p["frist"], p["tittel"]))
+            ut.append({
+                "tenant": tenant, "navn": f[0] if f else tenant,
+                "her": tenant == naa_tenant,
+                "forfalt": sum(1 for p in aapne if p["frist"] < idag),
+                "snart": sum(1 for p in kommer
+                             if (p["frist"] - idag).days <= 30),
+                "mine": sum(1 for p in aapne if p["eier"] == bid),
+                "neste": {"frist": kommer[0]["frist"].isoformat(),
+                          "tittel": kommer[0]["tittel"]} if kommer else None})
+    finally:
+        sett_kontekst(conn, naa_tenant, aktor, rid)
+    # Det som haster, øverst: forfalt først, så nærmeste frist.
+    ut.sort(key=lambda x: (-x["forfalt"],
+                           x["neste"]["frist"] if x["neste"] else "9999",
+                           x["navn"]))
+    return ut
+
+
+def mine_firmaer_endepunkt(tjeneste, request):
+    """GET /v1/lovfrister/mine-firmaer (frist:read)."""
+    from .lesing import _les, kanonisk_json
+
+    def _fn(conn, auth, rid):
+        bid = (getattr(auth, "token_id", "") or "").split("sesjon:", 1)[-1]
+        firmaer = mine_firmaer(conn, bid, auth.tenant, auth.aktor, rid,
+                               i_dag()) if bid else []
+        return kanonisk_json({"firmaer": firmaer, "request_id": rid}, 200,
+                             {"x-request-id": rid})
+    return _les(tjeneste, request, "frist:read", _fn)
+
+
 def rapport_endepunkt(tjeneste, request):
     """GET /v1/lovfrister/rapport?aar=ÅÅÅÅ (frist:read)."""
     from .lesing import _les, kanonisk_json

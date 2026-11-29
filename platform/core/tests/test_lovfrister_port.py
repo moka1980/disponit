@@ -1590,3 +1590,72 @@ def test_stor_kvittering_sendes_i_deler(klient, ren_katalog):
     # Fila som sto, står.
     assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
                       cookies=c).content == fil
+
+
+# ---------------------------------------------------------------------------
+# Alle firmaene: den samlede oversikten for den som er medlem av flere
+#
+# MUTASJONER SOM DREPER DISSE: ta med et firma hun ikke er medlem av, ta med
+# et firma der rollen ikke gir `frist:read`, la konteksten stå på det siste
+# firmaet etter kallet, ta med et firma der medlemskapet er avsluttet.
+# ---------------------------------------------------------------------------
+
+def _medlem_i(tenant, sub, rolle, aktiv=True):
+    """En EKSISTERENDE identitet blir medlem i enda et firma."""
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "lovfrister")
+        m.execute(
+            "INSERT INTO brukermedlemskap (tenant, bruker_id, roller, aktiv)"
+            " SELECT %s, bruker_id, ARRAY[%s], %s FROM brukeridentitet"
+            "  WHERE sub = %s", (tenant, rolle, aktiv, sub))
+        m.commit()
+    finally:
+        m.close()
+
+
+@pg
+def test_regnskapsforeren_ser_alle_klientene_samlet(klient):
+    idag = datetime.date.today()
+
+    def firma_med(frister):
+        tenant, c, h = _kunde()
+        for tittel, dager in frister:
+            assert klient.post(
+                "/v1/lovfrister/egen", cookies=c, headers=_idem(h),
+                json={"tittel": tittel, "frist": (
+                    idag + datetime.timedelta(days=dager)).isoformat()}
+            ).status_code == 200
+        return tenant
+
+    a = firma_med([("A forfalt", -3), ("A snart", 5)])
+    b = firma_med([("B snart", 2), ("B senere", 80)])
+    c_ = firma_med([("C hemmelig", 1)])          # ikke medlem
+    d = firma_med([("D uten rett", 1)])          # medlem, men feil rolle
+    e = firma_med([("E sluttet", 1)])            # medlemskapet er avsluttet
+    # Regnskapsføreren er hjemme i firma A …
+    rc, _rh = _kollega(a, navn="regnskap", rolle="regnskapsforer")
+    sub = f"{a}-regnskap"
+    # … og medlem i B (regnskapsfører), D (registrant-rolle uten
+    # frist:read) og E (ikke lenger aktiv).
+    _medlem_i(b, sub, "regnskapsforer")
+    _medlem_i(d, sub, "registrant")
+    _medlem_i(e, sub, "regnskapsforer", aktiv=False)
+
+    r = klient.get("/v1/lovfrister/mine-firmaer", cookies=rc)
+    assert r.status_code == 200, r.text
+    firmaer = r.json()["firmaer"]
+    assert [f["tenant"] for f in firmaer] == [a, b], firmaer
+    fa, fb = firmaer
+    assert (fa["her"], fa["forfalt"], fa["snart"]) == (True, 1, 1)
+    assert fa["neste"]["tittel"] == "A snart"
+    assert (fb["her"], fb["forfalt"], fb["snart"]) == (False, 0, 1)
+    assert fb["neste"]["tittel"] == "B snart"
+    assert c_ not in str(firmaer) and "hemmelig" not in r.text
+    assert "uten rett" not in r.text and "sluttet" not in r.text
+    # Konteksten står på hennes eget firma etterpå: neste kall ser A.
+    titler = {f["tittel"] for f in klient.get(
+        "/v1/lovfrister", cookies=rc).json()["frister"]}
+    assert titler == {"A forfalt", "A snart"}
+    assert klient.get("/v1/lovfrister/mine-firmaer").status_code == 401
