@@ -7602,7 +7602,7 @@
   "ui.oppstart.feil.form": "Something in the form was not accepted. Check the fields (the link must start with https://).",
   "ui.pliktkatalog.tom.merke": "Running out",
   "ui.pliktkatalog.tom.tekst": "The last deadline is {dato}. Add next year’s dates, otherwise customers stop getting this duty.",
-  "ui.pliktkatalog.tom.banner": "{n} duties have less than 90 days until their last deadline. Add new dates.",
+  "ui.pliktkatalog.tom.banner": "Duties with less than 90 days until their last deadline: {n}. Add new dates.",
   "ui.pliktkatalog.tittel": "Obligation catalogue",
   "ui.pliktkatalog.tekst": "The statutory obligations customers get under «Deadlines». Deadlines are read from the authority — when one falls on a weekend or public holiday, the next working day applies.",
   "ui.pliktkatalog.felt.nokkel": "Key (lowercase letters and _)",

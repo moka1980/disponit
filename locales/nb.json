@@ -7602,7 +7602,7 @@
   "ui.oppstart.feil.form": "Noe i skjemaet ble ikke godtatt. Sjekk feltene (lenken må starte med https://).",
   "ui.pliktkatalog.tom.merke": "Går tom",
   "ui.pliktkatalog.tom.tekst": "Siste frist er {dato}. Legg inn neste års datoer, ellers slutter kundene å få denne plikten.",
-  "ui.pliktkatalog.tom.banner": "{n} plikter har under 90 dager til sin siste frist. Legg inn nye datoer.",
+  "ui.pliktkatalog.tom.banner": "Plikter med under 90 dager til sin siste frist: {n}. Legg inn nye datoer.",
   "ui.pliktkatalog.tittel": "Pliktkatalog",
   "ui.pliktkatalog.tekst": "De lovpålagte pliktene kundene får under «Frister». Fristene er avlest fra myndigheten — faller en på helg eller helligdag, gjelder første virkedag.",
   "ui.pliktkatalog.felt.nokkel": "Nøkkel (små bokstaver og _)",
