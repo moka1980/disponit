@@ -19,7 +19,7 @@
 import { el, sett } from "../dom.js";
 import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
-         slaaOppOrgnr, lukkPlikt, bortfallPlikt, leggTilEgenFrist,
+         slaaOppOrgnr, leverFrist, bortfallPlikt, leggTilEgenFrist,
          lagKalenderlenke, slettKalenderlenke, overtaFrister,
          settFristansvar, hentFristrapport } from "../api.js";
 import { meldLive } from "../komponenter.js";
@@ -38,6 +38,12 @@ export const ORGFORMER = ["as", "enk", "asa", "nuf", "da", "ans", "sa"];
 export const BRANSJER = ["41", "43", "42", "45", "47", "49", "55", "56",
   "10", "62", "68", "69", "70", "71", "81", "85", "86", "96.02", "96"];
 const NAER_DOGN = 90;
+// FULLMAKTENE (245). Siden leses med `frist:read`. Å kvittere en frist er
+// `frist:lever` — det har regnskapsføreren. Alt som STYRER fristvakten
+// (egne frister, fordeling, kalenderlenke, firmaets opplysninger) er
+// `bestilling:opprett`, som bare administratoren har. En knapp serveren
+// svarer 403 på, vises ikke.
+const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const GJENTAKELSER = ["engang", "aarlig", "kvartalsvis", "manedlig"];
 
 function dato(iso) {
@@ -217,7 +223,7 @@ function profilSkjema(d, ctx, etter) {
 function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
   const [tekst, art] = statusTekst(f, idag);
   const handling = el("div", { class: "lf-handling" });
-  if (f.status === "apen" && f.registrert) {
+  if (f.status === "apen" && f.registrert && kan(ctx, "frist:lever")) {
     const knapp = el("button", { type: "button", class: "knapp liten",
       text: t("ui.lovfrister.levert") });
     knapp.addEventListener("click", () => {
@@ -231,7 +237,7 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
       ok.addEventListener("click", () => {
         if (!inn.value.trim()) { inn.focus(); return; }
         ok.disabled = true;
-        lukkPlikt(f.plikt_id, inn.value.trim())
+        leverFrist(f.plikt_id, inn.value.trim())
           .then(() => oppdater(t("ui.lovfrister.markert")))
           .catch((e) => {
             ok.disabled = false;
@@ -248,7 +254,7 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
   }
   // EGNE FRISTER (239) kan fjernes — de er hennes. En lovpålagt frist kan
   // ikke: den gjelder enten hun liker det eller ei.
-  if (f.egen && f.status === "apen") {
+  if (f.egen && f.status === "apen" && kan(ctx, "bestilling:opprett")) {
     const fjern = el("button", { type: "button", class: "knapp liten",
       text: t("ui.lovfrister.fjern"),
       "aria-label": `${t("ui.lovfrister.fjern")}: ${f.tittel}` });
@@ -499,7 +505,8 @@ export function varsellinje(d, ctx, etter) {
   return el("div", { class: "lf-varsler" },
     ...(sluttet.length ? [el("span", { class: "merke stopp",
       text: t("ui.lovfrister.varsler.merke") })] : []),
-    el("p", { class: sluttet.length ? "" : "muted", text: tekst }), knapp);
+    el("p", { class: sluttet.length ? "" : "muted", text: tekst }),
+    ...(kan(ctx, "bestilling:opprett") ? [knapp] : []));
 }
 
 // «+ EGEN FRIST» (239): leieavtalen, forsikringen, domenet. Én linje —
@@ -644,9 +651,10 @@ export function visLovfrister(hoved, ctx = {}) {
     const idag = new Date();
     const etter = (s, k, nySti) => tegn(s, k, nySti);
     const frister = d.frister || [];
+    const styr = kan(ctx, "bestilling:opprett");
     // UTEN OPPSETT står oppsettet øverst — men egne frister og kalenderen
     // virker uansett: hun trenger ikke et org.nr. for å huske leieavtalen.
-    const start = d.profil ? null
+    const start = d.profil || !styr ? null
       : el("section", { class: "kort", "aria-labelledby": "lf-start-t" },
         el("h2", { id: "lf-start-t", text: t("ui.lovfrister.start_tittel") }),
         el("p", { text: t("ui.lovfrister.start_tekst") }),
@@ -791,28 +799,29 @@ export function visLovfrister(hoved, ctx = {}) {
         el("h2", { id: "lf-profil-t", text: t("ui.lovfrister.profil_tittel") }),
         el("ul", { class: "brikkerad" },
           ...linje.map((x) => el("li", { class: "brikke brikke-tekst", text: x }))),
-        el("div", { class: "knapperad" }, endre), endreBoks);
+        ...(styr ? [el("div", { class: "knapperad" }, endre), endreBoks] : []));
     })() : null;
 
     sett(kropp,
       start,
       kpi,
-      nyeBoks,
-      bransjeBoks,
-      bransjeUtenOrgnr,
+      styr ? nyeBoks : null,
+      styr ? bransjeBoks : null,
+      styr ? bransjeUtenOrgnr : null,
       el("section", { class: "kort", "aria-labelledby": "lf-frister-t" },
         el("div", { class: "lf-hode" },
           el("h2", { id: "lf-frister-t", text: t("ui.lovfrister.frister_tittel") }),
           el("div", { class: "knapperad" },
-            ...(frister.length ? [rapportKnapp] : []), egenKnapp)),
+            ...(frister.length ? [rapportKnapp] : []),
+            ...(styr ? [egenKnapp] : []))),
         egenBoks,
         varsellinje(d, ctx, etter),
         naer.length ? liste(naer)
           : el("p", { text: t(frister.length ? "ui.lovfrister.ingen_naer"
             : "ui.lovfrister.ingen_ennaa") }),
         senereDel),
-      kalenderkort(d, sti, ctx, etter),
-      ansvarskort(d, ctx, etter),
+      styr ? kalenderkort(d, sti, ctx, etter) : null,
+      styr ? ansvarskort(d, ctx, etter) : null,
       profilDel);
     melding.textContent = kvittering || "";
     if (kvittering) meldLive(kvittering);

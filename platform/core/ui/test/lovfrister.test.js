@@ -68,7 +68,8 @@ async function vent(pred, n = 200) {
   }
   return pred();
 }
-const ctx = { sprak: "nb", scopes: ["decisions:read", "bestilling:opprett"],
+const ctx = { sprak: "nb", scopes: ["decisions:read", "bestilling:opprett",
+  "frist:read", "frist:lever"],
   tenant: "akme", paaUautorisert: () => {} };
 const nyHoved = () => {
   const m = document.createElement("main");
@@ -135,8 +136,9 @@ test("Frister: «Marker som levert» krever kvittering og går til M-21",
     m.querySelector(".lf-rad input").value = "AR123456";
     lagre.click();
     assert.ok(await vent(() => POSTER.length === 1));
-    assert.equal(POSTER[0].sti, "/v1/plikt/mva_termin-2099-04-12/lukk");
-    assert.deepEqual(POSTER[0].kropp, { kvittering_ref: "AR123456" });
+    assert.equal(POSTER[0].sti, "/v1/lovfrister/levert");
+    assert.deepEqual(POSTER[0].kropp, { plikt_id: "mva_termin-2099-04-12",
+      kvittering_ref: "AR123456" });
     const brudd = await alvorligeBrudd(m);
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));
   });
@@ -675,4 +677,64 @@ test("Frister: uten org.nr. viser bransjelinjen veien til skjemaet",
     knapp().click();
     assert.ok(m.querySelector("#lf-naering"), "skjemaet åpnes");
     assert.equal(document.activeElement, m.querySelector("#lf-naering"));
+  });
+
+// 245: regnskapsføreren.
+//
+// MUTASJONER SOM DREPER DISSE: vis «+ Egen frist» eller «Fordel ansvar»
+// uten `bestilling:opprett`, kvitter gjennom den gamle ruten
+// (`/v1/plikt/…/lukk`, som hun ikke har scope til), vis «Marker som
+// levert» for en som bare kan lese.
+test("Frister: regnskapsføreren ser fristene og kan levere — ikke styre",
+  async () => {
+    const svar = { profil: { orgnummer: null, orgform: "AS", mva: true,
+      ansatte: true, kilde: "manuell", naeringskode: null },
+      nye_i_katalogen: 2, meg: "u2",
+      kalender: { aktiv: false, opprettet: null },
+      medlemmer: [{ bruker_id: "u1", navn: "Ola Eier" },
+                  { bruker_id: "u2", navn: "Kari Regnskap" }],
+      varsler: { uten_mottaker: 0, mottakere: [
+        { navn: "Ola Eier", aktiv: true, meg: false, antall: 1 },
+        { navn: "Kari Regnskap", aktiv: true, meg: true, antall: 1 }] },
+      frister: [
+        { ...F("a_melding", "A-melding", "Nov 2099", "2099-12-07"), eier: "u2" },
+        { nokkel: "egen", tittel: "Leieavtale", periode: null,
+          frist: "2099-12-31", hjemmel: null, kilde_url: null, plikt_id: "e1",
+          registrert: true, egen: true, gjentakelse: "engang", status: "apen",
+          eier: "u1", eier_navn: "Ola Eier" }] };
+    SVAR = svar;
+    POSTER.length = 0;
+    const knapper = (m) => [...m.querySelectorAll("button")]
+      .map((b) => b.textContent);
+    const regnskap = { ...ctx, scopes: ["frist:read", "frist:lever"] };
+    const m = nyHoved();
+    visLovfrister(m, regnskap);
+    assert.ok(await vent(() => m.querySelectorAll(".lf-rad").length === 2));
+    const sett1 = knapper(m);
+    for (const nokkel of ["ui.lovfrister.egen_ny", "ui.lovfrister.fjern",
+      "ui.lovfrister.ansvar.fordel", "ui.lovfrister.kal.lag",
+      "ui.lovfrister.endre", "ui.lovfrister.varsler.overta",
+      "ui.lovfrister.legg_til_nye", "ui.lovfrister.bransje_legg_inn"]) {
+      assert.ok(!sett1.includes(t(nokkel)), `${nokkel} skal ikke vises`);
+    }
+    assert.equal(sett1.filter((x) => x === t("ui.lovfrister.levert")).length, 2);
+    assert.ok(sett1.includes(t("ui.lovfrister.rapport.knapp")));
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    // Hun leverer — gjennom ruten hun har scope til.
+    [...m.querySelectorAll("button")]
+      .find((b) => b.textContent === t("ui.lovfrister.levert")).click();
+    m.querySelector(".lf-handling input").value = "AR-9";
+    [...m.querySelectorAll("button")]
+      .find((b) => b.textContent === t("ui.lovfrister.lagre_levert")).click();
+    assert.ok(await vent(() => POSTER.length === 1));
+    assert.equal(POSTER[0].sti, "/v1/lovfrister/levert");
+    assert.equal(POSTER[0].kropp.kvittering_ref, "AR-9");
+    assert.ok(POSTER[0].kropp.plikt_id);
+
+    // En som bare kan LESE, får ingen leveringsknapp.
+    const leser = nyHoved();
+    visLovfrister(leser, { ...ctx, scopes: ["frist:read"] });
+    assert.ok(await vent(() => leser.querySelectorAll(".lf-rad").length === 2));
+    assert.ok(!knapper(leser).includes(t("ui.lovfrister.levert")));
   });

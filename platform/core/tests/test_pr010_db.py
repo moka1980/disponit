@@ -320,7 +320,17 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
         # `leser` som kunne det, kunne avsluttet firmaet på vei ut døra.
         # Døra går én vei (201), så scopet kan ikke brukes til å GI seg noe.
         "part:administrer", "firma:inviter", "firma:blimed",
-        "firma:avslutt"}
+        "firma:avslutt",
+        # 245: `frist:lever` — kvitteringen på en frist. Samme klasse som
+        # de andre: retten til å FØRE et register (basen krever
+        # kvitteringen), aldri en stående fullmakt. Admin hadde den fra
+        # før gjennom `bestilling:opprett`; scopet er skilt ut så
+        # regnskapsføreren kan ha det ALENE.
+        "frist:lever"}
+    # 245: regnskapsføreren er den andre rollen med et muterende scope
+    # over firmaets data — og den har nøyaktig ett.
+    assert ROLLE_TIL_SCOPES["regnskapsforer"] - LESESCOPES == {
+        "firma:blimed", "frist:lever"}
     # 27/11: `firma:eksport` er LESENDE (GET, i LESESCOPES) og står derfor
     # ikke over — men den er admins ALENE: fila samler alt firmaet har,
     # også det en `leser` ikke får se modul for modul.
@@ -342,11 +352,16 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
     # scopet endrer ingenting i firmaet, det innløser en invitasjon til et
     # ANNET mot et engangstoken, og det måtte til ALLE roller fordi en
     # invitert ansatt måles mot rollene hun har i det gamle firmaet.
+    # 245: `frist:read` inn i det lukkede settet, med grunnen skrevet ned:
+    # `leser` leste alt fristene gjennom `decisions:read`. Scopet er skilt
+    # ut så regnskapsføreren kan lese dem UTEN resten — for `leser` åpner
+    # det ingenting hun ikke alt så.
     assert scopes_for_roller(["leser"]) == {"decisions:read",
                                             "exceptions:read", "policy:read",
                                             "epost:read", "kontinuitet:read",
                                             "kundeservice:innhold",
-                                            "part:read", "firma:blimed"}
+                                            "part:read", "firma:blimed",
+                                            "frist:read"}
     assert "security:read" not in scopes_for_roller(["leser"])
     assert "security:read" in scopes_for_roller(["sikkerhet"])
     # …og `okonomi:read` (101) er ADMINS ALENE: en `leser` skal ikke se

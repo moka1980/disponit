@@ -1042,3 +1042,87 @@ def test_aarsrapporten_sier_hva_som_skjedde_med_hver_frist(klient,
     assert klient.get("/v1/lovfrister/rapport?aar=abc",
                       cookies=c).json()["aar"] == idag.year
     assert klient.get("/v1/lovfrister/rapport").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# 245: regnskapsføreren
+#
+# MUTASJONER SOM DREPER DISSE: gi rollen `decisions:read` (hun når
+# beslutningene), la `/v1/lovfrister/levert` kreve `bestilling:opprett`
+# (hun kan ikke levere), la `/v1/lovfrister/egen` kreve `frist:lever` (hun
+# kan styre), dropp raden i `rolle_scope` (invitasjonen avviser rollen).
+# ---------------------------------------------------------------------------
+
+def test_regnskapsforeren_har_bare_fristscopene():
+    from api.autorisasjon import ROLLE_TIL_SCOPES
+    assert ROLLE_TIL_SCOPES["regnskapsforer"] == {
+        "firma:blimed", "frist:read", "frist:lever"}
+    # Alle som leste fristene før, leser dem fortsatt.
+    for rolle, scopes in ROLLE_TIL_SCOPES.items():
+        if "decisions:read" in scopes:
+            assert "frist:read" in scopes, rolle
+    assert {r for r, s in ROLLE_TIL_SCOPES.items()
+            if "frist:lever" in s} == {"admin", "regnskapsforer"}
+
+
+@pg
+def test_regnskapsforeren_leverer_men_styrer_ikke(klient, ren_katalog):
+    tenant, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).json()
+    frist = d["frister"][0]
+    rc, rh = _kollega(tenant, navn="regnskap", rolle="regnskapsforer")
+
+    # Hun LESER fristene og årsrapporten …
+    r = klient.get("/v1/lovfrister", cookies=rc)
+    assert r.status_code == 200, r.text
+    assert len(r.json()["frister"]) == len(d["frister"])
+    assert klient.get("/v1/lovfrister/rapport", cookies=rc).status_code == 200
+    # … og LEVERER.
+    r = klient.post("/v1/lovfrister/levert", cookies=rc, headers=_idem(rh),
+                    json={"plikt_id": frist["plikt_id"],
+                          "kvittering_ref": "AR-777"})
+    assert r.status_code == 200, r.text
+    levert = next(f for f in r.json()["frister"]
+                  if f["plikt_id"] == frist["plikt_id"])
+    assert (levert["status"], levert["levert_av"]) == ("lukket",
+                                                       "Kari Kollega")
+    # Uten kvittering nekter basen, som for alle andre.
+    assert klient.post("/v1/lovfrister/levert", cookies=rc,
+                       headers=_idem(rh), json={
+                           "plikt_id": d["frister"][1]["plikt_id"],
+                           "kvittering_ref": "  "}).status_code in (400, 409)
+
+    # Hun STYRER ikke fristvakten, og ser ikke resten av firmaet.
+    for metode, sti, kropp in (
+            ("post", "/v1/lovfrister/egen",
+             {"tittel": "x", "frist": "2099-01-01"}),
+            ("post", "/v1/lovfrister",
+             {"orgform": "AS", "mva": False, "ansatte": False}),
+            ("post", "/v1/lovfrister/overta", {}),
+            ("post", "/v1/lovfrister/ansvar",
+             {"nokkel": "mva_termin", "bruker_id": d["meg"]}),
+            ("post", "/v1/lovfrister/kalender", {}),
+            ("post", f"/v1/plikt/{d['frister'][1]['plikt_id']}/bortfall",
+             {"begrunnelse": "x"}),
+            ("get", "/v1/plikt", None),
+            ("get", "/v1/firma/medlemmer", None),
+            ("get", "/v1/firma/status", None)):
+        if metode == "get":
+            r = klient.get(sti, cookies=rc)
+        else:
+            r = klient.post(sti, cookies=rc, headers=_idem(rh), json=kropp)
+        assert r.status_code == 403, (sti, r.status_code, r.text)
+
+    # Administratoren leverer gjennom samme rute.
+    assert klient.post("/v1/lovfrister/levert", cookies=c, headers=_idem(h),
+                       json={"plikt_id": d["frister"][1]["plikt_id"],
+                             "kvittering_ref": "AR-778"}).status_code == 200
+
+
+@pg
+def test_administratoren_kan_invitere_en_regnskapsforer(klient):
+    _tenant, c, h = _kunde()
+    r = klient.post("/v1/invitasjoner", cookies=c, headers=_idem(h),
+                    json={"roller": ["regnskapsforer"]})
+    assert r.status_code in (200, 201), r.text
