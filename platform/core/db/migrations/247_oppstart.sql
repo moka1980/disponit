@@ -56,7 +56,10 @@ ALTER TABLE firma_pliktprofil
 
 INSERT INTO plattform_oppstartssteg (nokkel, tittel, hjemmel, orgformer,
                                      dager, steg, skjema_navn, skjema_url,
-                                     endret_av) VALUES
+                                     endret_av)
+SELECT v.nokkel, v.tittel, v.hjemmel, v.orgformer::TEXT[], v.dager, v.steg,
+       v.skjema_navn, v.skjema_url, 'migrasjon:247'
+  FROM (VALUES
  ('stiftelse', 'Stift selskapet: stiftelsesdokument og vedtekter',
   'Aksjeloven § 2-1', '{AS}', 7, ARRAY[
     'Bestem hvem som eier, hvem som sitter i styret, og hva selskapet skal drive med.',
@@ -105,7 +108,9 @@ INSERT INTO plattform_oppstartssteg (nokkel, tittel, hjemmel, orgformer,
     'Har den passert 50 000 kroner, skal bedriften registreres i Merverdiavgiftsregisteret.',
     'Kryss så av for «MVA-registrert» under «Endre» nederst på Frister-siden, så får dere MVA-fristene.'],
   'Skatteetaten: registrere i Merverdiavgiftsregisteret',
-  'https://www.skatteetaten.no/bedrift-og-organisasjon/avgifter/mva/registrere-endre-slette/');
+  'https://www.skatteetaten.no/bedrift-og-organisasjon/avgifter/mva/registrere-endre-slette/')
+  ) AS v (nokkel, tittel, hjemmel, orgformer, dager, steg, skjema_navn,
+          skjema_url);
 
 SET LOCAL ROLE disponit_plattform_eier;
 
