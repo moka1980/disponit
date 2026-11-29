@@ -435,6 +435,9 @@ export const lagKalenderlenke = (idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/kalender", "POST", {}, idem);
 export const slettKalenderlenke = (idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/kalender/slett", "POST", {}, idem);
+// 241: «Send varslene til meg».
+export const overtaFrister = (idem = nyIdempotensnokkel()) =>
+  _muter("/v1/lovfrister/overta", "POST", {}, idem);
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);
