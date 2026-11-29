@@ -737,6 +737,22 @@ export function visLovfrister(hoved, ctx = {}) {
       });
       return boks;
     })() : null;
+    // …og uten org.nr. er det ingenting å slå opp. Linjen står der likevel
+    // (eier 29/11: «jeg finner ikke Hent bransjen») og åpner skjemaet der
+    // org.nr. eller næringskoden legges inn.
+    const bransjeUtenOrgnr = p && !p.naeringskode && !p.orgnummer ? (() => {
+      const knapp = el("button", { type: "button", class: "knapp primar liten",
+        text: t("ui.lovfrister.bransje_legg_inn") });
+      knapp.addEventListener("click", () => {
+        const endre = kropp.querySelector("#lf-profil-endre");
+        if (endre && endre.getAttribute("aria-expanded") !== "true") endre.click();
+        const felt = kropp.querySelector("#lf-orgnr");
+        felt?.scrollIntoView?.({ block: "center" });
+        felt?.focus();
+      });
+      return el("div", { class: "banner info lf-nye" },
+        el("span", { text: t("ui.lovfrister.bransje_uten_orgnr") }), knapp);
+    })() : null;
     const profilDel = p ? (() => {
       const linje = [p.orgnummer ? `${t("ui.lovfrister.orgnr")} ${p.orgnummer}` : null,
         t(`ui.lovfrister.orgform.${p.orgform.toLowerCase()}`, p.orgform),
@@ -746,6 +762,7 @@ export function visLovfrister(hoved, ctx = {}) {
           + (p.naering_navn ? ` ${p.naering_navn}` : "") : null,
         t(`ui.lovfrister.kilde.${p.kilde}`)].filter(Boolean);
       const endre = el("button", { type: "button", class: "knapp liten",
+        id: "lf-profil-endre",
         "aria-expanded": "false", text: t("ui.lovfrister.endre") });
       const endreBoks = el("div", { hidden: true });
       endre.addEventListener("click", () => {
@@ -765,6 +782,7 @@ export function visLovfrister(hoved, ctx = {}) {
       kpi,
       nyeBoks,
       bransjeBoks,
+      bransjeUtenOrgnr,
       el("section", { class: "kort", "aria-labelledby": "lf-frister-t" },
         el("div", { class: "lf-hode" },
           el("h2", { id: "lf-frister-t", text: t("ui.lovfrister.frister_tittel") }),
