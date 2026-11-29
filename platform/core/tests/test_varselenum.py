@@ -60,7 +60,9 @@ KANONISK = {
         # 249: forfalt uten å være levert (M-21).
         "frist_forfalt",
         # 253: kundevakten — en motpart er endret.
-        "motpart_endret"),
+        "motpart_endret",
+        # 254: regelvakten — en regelendring gjelder firmaet.
+        "regelendring"),
     "varsel_ressurs_type_chk": (
         "policyutkast", "modultoken", "domene", "plan",
         "backupverifisering", "selvtest",

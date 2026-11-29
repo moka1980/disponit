@@ -82,7 +82,8 @@ DECLARE
       'sveip_uteblitt',
       'fristoversikt',
       'frist_forfalt',
-      'motpart_endret'];
+      'motpart_endret',
+      'regelendring'];
   v_ressurs TEXT[] := ARRAY[
       'policyutkast',
       'modultoken',
