@@ -8,7 +8,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
-import { visLovfrister, statusTekst } from "../static/js/flater/lovfrister.js";
+import { visLovfrister, statusTekst, varsellinje } from "../static/js/flater/lovfrister.js";
 import { pliktkatalogseksjon } from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
@@ -389,4 +389,44 @@ test("Pliktkatalog: eieren skriver stegene, og grensene sies ved feltet",
         steg: ["Gjør ferdig bokføringen.", "Send meldingen."],
         skjema_navn: "Skatteetaten",
         skjema_url: "https://www.skatteetaten.no/mva" } });
+  });
+
+// 241: hvem får varslene?
+//
+// MUTASJONER SOM DREPER DISSE: vis knappen også når alle er innloggerens,
+// utelat advarselen når eieren har sluttet, vis bruker-id i stedet for navn.
+test("Frister: varslene sier hvem som får dem, og kan sendes til meg",
+  async () => {
+    const mine = varsellinje({ varsler: { uten_mottaker: 0, mottakere: [
+      { navn: "Meg", aktiv: true, meg: true, antall: 3 }] } }, ctx, () => {});
+    assert.equal(mine.textContent, t("ui.lovfrister.varsel_tekst"));
+    assert.equal(mine.querySelector("button"), null);
+    assert.equal(varsellinje({}, ctx, () => {}).textContent,
+      t("ui.lovfrister.varsel_tekst"));
+
+    const kollega = varsellinje({ varsler: { uten_mottaker: 0, mottakere: [
+      { navn: "Kari Kollega", aktiv: true, meg: false, antall: 3 }] } },
+      ctx, () => {});
+    assert.ok(kollega.textContent.includes("Kari Kollega"));
+    assert.equal(kollega.querySelector(".merke"), null);
+    assert.equal(kollega.querySelector("button").textContent,
+      t("ui.lovfrister.varsler.overta"));
+
+    POSTER.length = 0;
+    let etterSvar = null;
+    const sluttet = varsellinje({ varsler: { uten_mottaker: 4, mottakere: [
+      { navn: null, aktiv: false, meg: false, antall: 4 }] } },
+      ctx, (svar, k) => { etterSvar = k; });
+    const m = nyHoved();
+    m.append(sluttet);
+    assert.equal(sluttet.querySelector(".merke").textContent,
+      t("ui.lovfrister.varsler.merke"));
+    assert.ok(sluttet.textContent.includes(t("ui.lovfrister.varsler.kollega")));
+    assert.ok(sluttet.textContent.includes("4"));
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    sluttet.querySelector("button").click();
+    assert.ok(await vent(() => etterSvar !== null));
+    assert.deepEqual(POSTER.map((p) => p.sti), ["/v1/lovfrister/overta"]);
+    assert.equal(etterSvar, t("ui.lovfrister.varsler.overtatt"));
   });

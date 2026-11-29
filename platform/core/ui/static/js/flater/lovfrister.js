@@ -20,7 +20,7 @@ import { el, sett } from "../dom.js";
 import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          slaaOppOrgnr, lukkPlikt, bortfallPlikt, leggTilEgenFrist,
-         lagKalenderlenke, slettKalenderlenke } from "../api.js";
+         lagKalenderlenke, slettKalenderlenke, overtaFrister } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode } from "./felles.js";
 
@@ -269,6 +269,43 @@ function slikGjorDu(f, v) {
   return [knapp, panel];
 }
 
+// HVEM FÅR VARSLENE (241)? Varselet går til den som eier fristen. Er det
+// innloggeren, står den vanlige setningen. Er det en kollega, står navnet
+// — og har kollegaen sluttet, sies det som en advarsel, med ÉN knapp som
+// retter det. Nattsveipen retter det også av seg selv; knappen er for den
+// som ser det først.
+export function varsellinje(d, ctx, etter) {
+  const v = d.varsler || { mottakere: [], uten_mottaker: 0 };
+  const andre = v.mottakere.filter((m) => !m.meg);
+  if (!andre.length) {
+    return el("p", { class: "muted", text: t("ui.lovfrister.varsel_tekst") });
+  }
+  const navn = (liste) => liste
+    .map((m) => m.navn || t("ui.lovfrister.varsler.kollega")).join(", ");
+  const sluttet = andre.filter((m) => !m.aktiv);
+  const knapp = el("button", { type: "button",
+    class: sluttet.length ? "knapp liten primar" : "knapp liten",
+    text: t("ui.lovfrister.varsler.overta") });
+  knapp.addEventListener("click", () => {
+    knapp.disabled = true;
+    overtaFrister()
+      .then((svar) => etter(svar, t("ui.lovfrister.varsler.overtatt")))
+      .catch((e) => {
+        knapp.disabled = false;
+        if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+      });
+  });
+  const tekst = sluttet.length
+    ? t("ui.lovfrister.varsler.sluttet")
+      .replace("{navn}", navn(sluttet))
+      .replace("{n}", String(v.uten_mottaker))
+    : t("ui.lovfrister.varsler.til").replace("{navn}", navn(andre));
+  return el("div", { class: "lf-varsler" },
+    ...(sluttet.length ? [el("span", { class: "merke stopp",
+      text: t("ui.lovfrister.varsler.merke") })] : []),
+    el("p", { class: sluttet.length ? "" : "muted", text: tekst }), knapp);
+}
+
 // «+ EGEN FRIST» (239): leieavtalen, forsikringen, domenet. Én linje —
 // dato, hva, hvor ofte — og fristen står i samme liste som de lovpålagte,
 // med de samme varslene.
@@ -515,7 +552,7 @@ export function visLovfrister(hoved, ctx = {}) {
           el("h2", { id: "lf-frister-t", text: t("ui.lovfrister.frister_tittel") }),
           egenKnapp),
         egenBoks,
-        el("p", { class: "muted", text: t("ui.lovfrister.varsel_tekst") }),
+        varsellinje(d, ctx, etter),
         naer.length ? liste(naer)
           : el("p", { text: t(frister.length ? "ui.lovfrister.ingen_naer"
             : "ui.lovfrister.ingen_ennaa") }),

@@ -2038,5 +2038,8 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .lf-slik ol { margin: 0; padding-left: 1.25rem; display: grid;
   gap: var(--sp-1); }
 .pk-slik { margin-top: var(--sp-2); }
+.lf-varsler { display: flex; flex-wrap: wrap; gap: var(--sp-2);
+  align-items: center; margin: var(--sp-2) 0 var(--sp-3); }
+.lf-varsler p { margin: 0; flex: 1 1 16rem; }
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }

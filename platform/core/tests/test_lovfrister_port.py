@@ -485,3 +485,163 @@ def test_veiledningen_er_plattformeierens(klient, ren_katalog):
                     cookies={sesjonmodul.C_SESJON: cookie},
                     headers={"x-disponit-csrf": csrf}, json=god)
     assert r.status_code == 403, r.text
+
+
+# ---------------------------------------------------------------------------
+# 241: fristene overlever at eieren slutter
+#
+# MUTASJONER SOM DREPER DISSE: la sveipen svare -1 uten å lete etter en
+# administrator (A), flytt også lukkede plikter (B), dropp kravet om at
+# den nye eieren er et aktivt medlem (C), la `varsler` kalle en sluttet
+# eier aktiv (A).
+# ---------------------------------------------------------------------------
+
+def _kollega(tenant, navn="kollega", rolle="admin"):
+    """Enda et medlem i firmaet, med sin egen browserøkt."""
+    from api import sesjon as sesjonmodul
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "lovfrister")
+        bid = m.execute(
+            "INSERT INTO brukeridentitet (issuer, sub, profil) VALUES"
+            " (%s,%s,%s::jsonb) RETURNING bruker_id",
+            ("https://idp.example", f"{tenant}-{navn}",
+             '{"visningsnavn": "Kari Kollega"}')).fetchone()[0]
+        m.execute("INSERT INTO brukermedlemskap (tenant,bruker_id,roller)"
+                  " VALUES (%s,%s,ARRAY[%s])", (tenant, bid, rolle))
+        ver = m.execute("SELECT authz_version FROM brukermedlemskap"
+                        " WHERE tenant=%s AND bruker_id=%s",
+                        (tenant, bid)).fetchone()[0]
+        cookie, csrf = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+        m.execute(
+            "INSERT INTO brukersesjon (sesjon_id_hash, tenant, bruker_id,"
+            " authz_snapshot, csrf_hash, utloper) VALUES"
+            " (%s,%s,%s,%s,%s, now() + interval '2 hours')",
+            (sesjonmodul._hash(cookie), tenant, bid, ver,
+             sesjonmodul._hash(csrf)))
+        m.commit()
+    finally:
+        m.close()
+    return {sesjonmodul.C_SESJON: cookie}, {
+        "x-disponit-csrf": csrf, "Idempotency-Key": secrets.token_hex(16)}
+
+
+def _grunnleggeren_slutter(tenant):
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "lovfrister")
+        n = m.execute(
+            "UPDATE brukermedlemskap SET aktiv = false WHERE tenant = %s"
+            " AND bruker_id = (SELECT bruker_id FROM brukeridentitet"
+            "                   WHERE sub = %s)",
+            (tenant, f"{tenant}-admin")).rowcount
+        assert n == 1
+        m.commit()
+    finally:
+        m.close()
+
+
+@pg
+def test_eieren_slutter_og_fristene_finner_en_ny(klient, ren_katalog):
+    """DRIFTSVEIEN: timeren flytter fristene til en aktiv administrator
+    når den som satte opp fristvakten, ikke lenger er med."""
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    tenant, c, h = _kunde()
+    assert klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).status_code == 200
+    aapne = len(klient.get("/v1/plikt", cookies=c).json()["plikter"])
+    kc, _kh = _kollega(tenant)
+    _grunnleggeren_slutter(tenant)
+
+    # Kollegaen ser det på siden, FØR timeren har gått.
+    v = klient.get("/v1/lovfrister", cookies=kc).json()["varsler"]
+    assert v["uten_mottaker"] == aapne
+    assert [(m["meg"], m["aktiv"], m["antall"]) for m in v["mottakere"]] == [
+        (False, False, aapne)]
+
+    # En ny frist i katalogen gjør firmaet til sveipens neste.
+    ec, eh = _eier()
+    frist = (datetime.date.today() + datetime.timedelta(days=210)).isoformat()
+    assert klient.post("/v1/plattform/pliktkatalog/frist", cookies=ec,
+                       headers=eh, json={"nokkel": "mva_termin",
+                                         "periode": "Ekstra termin",
+                                         "frist": frist}).status_code == 200
+    rp, _rolle = _reaperkobling()
+    try:
+        res = evidensreaper.kjor(rp)
+        assert not res.lovfrister_feilet
+        assert (tenant, 1) in res.lovfrister, res.lovfrister
+    finally:
+        rp.close()
+    v = klient.get("/v1/lovfrister", cookies=kc).json()["varsler"]
+    assert v["uten_mottaker"] == 0
+    assert [(m["meg"], m["aktiv"], m["antall"]) for m in v["mottakere"]] == [
+        (True, True, aapne + 1)]
+    assert v["mottakere"][0]["navn"] == "Kari Kollega"
+
+
+@pg
+def test_ingen_aa_gi_fristene_til_staar_over(klient, ren_katalog):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    tenant, c, h = _kunde()
+    assert klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).status_code == 200
+    # En kollega UTEN administratorrollen er ikke en sveipen velger selv.
+    kc, kh = _kollega(tenant, rolle="saksbehandler")
+    _grunnleggeren_slutter(tenant)
+    ec, eh = _eier()
+    frist = (datetime.date.today() + datetime.timedelta(days=211)).isoformat()
+    assert klient.post("/v1/plattform/pliktkatalog/frist", cookies=ec,
+                       headers=eh, json={"nokkel": "mva_termin",
+                                         "periode": "Ekstra termin",
+                                         "frist": frist}).status_code == 200
+    rp, _rolle = _reaperkobling()
+    try:
+        res = evidensreaper.kjor(rp)
+        assert (tenant, -1) in res.lovfrister, res.lovfrister
+    finally:
+        rp.close()
+
+
+@pg
+def test_send_varslene_til_meg(klient, ren_katalog, migrator_lf):
+    from db.pg import sett_kontekst
+    tenant, c, h = _kunde()
+    assert klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).status_code == 200
+    plikter = klient.get("/v1/plikt", cookies=c).json()["plikter"]
+    # Én er levert: den er historie og skal bli hos den som leverte den.
+    r = klient.post(f"/v1/plikt/{plikter[0]['plikt_id']}/lukk", cookies=c,
+                    headers=_idem(h), json={"kvittering_ref": "AR-1"})
+    assert r.status_code == 200, r.text
+    kc, kh = _kollega(tenant)
+    v = klient.get("/v1/lovfrister", cookies=kc).json()["varsler"]
+    assert v["uten_mottaker"] == 0
+    assert [(m["meg"], m["aktiv"]) for m in v["mottakere"]] == [(False, True)]
+
+    r = klient.post("/v1/lovfrister/overta", cookies=kc, headers=kh, json={})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["flyttet"] == len(plikter) - 1
+    assert [(m["meg"], m["antall"]) for m in d["varsler"]["mottakere"]] == [
+        (True, len(plikter) - 1)]
+    # Et nytt trykk flytter ingenting.
+    assert klient.post("/v1/lovfrister/overta", cookies=kc,
+                       headers=_idem(kh), json={}).json()["flyttet"] == 0
+    # Grunnleggeren ser at de går til kollegaen — med navn.
+    v = klient.get("/v1/lovfrister", cookies=c).json()["varsler"]
+    assert [(m["meg"], m["navn"]) for m in v["mottakere"]] == [
+        (False, "Kari Kollega")]
+    # Evidensen sier hvem som flyttet hva.
+    sett_kontekst(migrator_lf, tenant, "sys", "overtatest")
+    n = migrator_lf.execute(
+        "SELECT count(*) FROM revisjonslogg WHERE tenant = %s"
+        " AND handling = 'plikt.eier_byttet'", (tenant,)).fetchone()[0]
+    migrator_lf.rollback()
+    assert n == len(plikter) - 1

@@ -291,6 +291,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'm21_plikter(text,integer)',                          'disponit_plikt_eier'),
     ('FUNCTION', 'm21_koe_for_tenant(text,integer)',                   'disponit_plikt_eier'),
     ('FUNCTION', 'm21_koe_fristvarsler(integer)',                      'disponit_plikt_eier'),
+    ('FUNCTION', 'm21_overfor_plikter(text,text,boolean,text)',        'disponit_plikt_eier'),
     -- 097 (M-12): tilgangsregisterets doerer og gjennomgangssveipen.
     -- Samme form som 096-blokken over: NOLOGIN-eieren
     -- `disponit_tilgang_eier` eier funksjonene, ikke tabellene -- de tre
@@ -1908,7 +1909,9 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'kalenderlenke_tenant(text)',                               'disponit_plattform_eier'),
     -- 240: slik gjor du det.
     ('FUNCTION', 'plattform_pliktveiledning()',                              'disponit_plattform_eier'),
-    ('FUNCTION', 'plattform_pliktveiledning_sett(text,text,text[],text,text)', 'disponit_plattform_eier');
+    ('FUNCTION', 'plattform_pliktveiledning_sett(text,text,text[],text,text)', 'disponit_plattform_eier'),
+    -- 241: fristene bytter eier.
+    ('FUNCTION', 'lovfrister_overta(text,text,text)',                        'disponit_plattform_eier');
 
 DO $$
 DECLARE

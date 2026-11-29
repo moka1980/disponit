@@ -154,14 +154,40 @@ def _registeret(conn, tenant: str) -> list[dict]:
     """Hele M-21-registeret til firmaet, med fristen som Oslo-dato."""
     return [{"plikt_id": str(r[0]), "tittel": r[1], "kilde": r[2],
              "frist": r[3].astimezone(OSLO).date(), "dogn_til_frist": r[4],
-             "gjentakelse": r[5], "status": r[6], "kvittering_ref": r[7]}
+             "gjentakelse": r[5], "status": r[6], "kvittering_ref": r[7],
+             "eier": r[8], "eier_navn": r[9]}
             for r in conn.execute(
                 "SELECT plikt_id, tittel, kilde, frist_ts, dogn_til_frist,"
-                " gjentakelse, status, kvittering_ref"
+                " gjentakelse, status, kvittering_ref, eier_bruker_id,"
+                " eier_navn"
                 " FROM m21_plikter(%s,%s)", (tenant, 500)).fetchall()]
 
 
-def svar_for(conn, tenant: str) -> dict:
+def varsler_til(conn, tenant: str, register: list[dict],
+                bid: str | None) -> dict:
+    """Hvem får varslene for de åpne fristene (241)? Varselet går til
+    pliktens eier — og en eier som har sluttet, er et varsel ingen leser.
+    Navn, aldri bruker-id eller e-post."""
+    aktive = {r[0] for r in conn.execute(
+        "SELECT bruker_id::text FROM brukermedlemskap"
+        " WHERE tenant = %s AND aktiv", (tenant,)).fetchall()}
+    per: dict[str, dict] = {}
+    for p in register:
+        if p["status"] != "apen":
+            continue
+        m = per.setdefault(p["eier"], {
+            "navn": p["eier_navn"], "aktiv": p["eier"] in aktive,
+            "meg": bid is not None and p["eier"] == bid, "antall": 0})
+        m["antall"] += 1
+    mottakere = sorted(per.values(),
+                       key=lambda m: (not m["meg"], not m["aktiv"],
+                                      m["navn"] or ""))
+    return {"mottakere": mottakere,
+            "uten_mottaker": sum(m["antall"] for m in mottakere
+                                 if not m["aktiv"])}
+
+
+def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
     profil = profil_for(conn, tenant)
     maler = katalog(conn)
     register = _registeret(conn, tenant)
@@ -218,6 +244,7 @@ def svar_for(conn, tenant: str) -> dict:
                   if m["veiledning"] and m["nokkel"] in viste}
     return {"profil": profil, "frister": frister, "nye_i_katalogen": nye,
             "veiledning": veiledning,
+            "varsler": varsler_til(conn, tenant, register, bid),
             "orgnummer_firma": _firmaets_orgnummer(conn, tenant),
             "kalender": {"aktiv": laget is not None,
                          "opprettet": laget.isoformat() if laget else None}}
@@ -280,7 +307,8 @@ def les_endepunkt(tjeneste, request):
     from .lesing import _les, kanonisk_json
 
     def _fn(conn, auth, rid):
-        svar = svar_for(conn, auth.tenant)
+        bid = (getattr(auth, "token_id", "") or "").split("sesjon:", 1)[-1]
+        svar = svar_for(conn, auth.tenant, bid or None)
         svar["request_id"] = rid
         return kanonisk_json(svar, 200, {"x-request-id": rid})
     return _les(tjeneste, request, "decisions:read", _fn)
@@ -359,7 +387,8 @@ def lagre_endepunkt(tjeneste, request):
                   "ansatte": ansatte, "kilde": kilde}
         with conn.transaction():
             tall = registrer(conn, tenant, bid, profil)
-        return _ok_lagret(conn, {**tall, **svar_for(conn, tenant)}, rid)
+        return _ok_lagret(conn, {**tall, **svar_for(conn, tenant, bid)},
+                          rid)
     return _med_conn(tjeneste, rid, kjor)
 
 
@@ -416,7 +445,35 @@ def egen_endepunkt(tjeneste, request):
         except psycopg.errors.UniqueViolation:
             return _feil("request_feilformet", rid, 400,
                          detalj="samme nøkkel, annet innhold")
-        return _ok_lagret(conn, svar_for(conn, tenant), rid)
+        return _ok_lagret(conn, svar_for(conn, tenant, bid), rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def overta_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/overta (bestilling:opprett) — «Send varslene
+    til meg» (241). Alle åpne frister får innloggeren som eier, og
+    nattsveipen registrerer nye frister på henne."""
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _med_conn,
+                                   _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        import psycopg
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "bestilling:opprett")
+        try:
+            with conn.transaction():
+                flyttet = conn.execute(
+                    "SELECT lovfrister_overta(%s,%s,%s)",
+                    (tenant, bid, bid)).fetchone()[0]
+        except (psycopg.errors.InvalidParameterValue,
+                psycopg.errors.ForeignKeyViolation):
+            # En integrasjon (token) er ikke et medlem som kan eie frister.
+            return _feil("request_feilformet", rid, 400,
+                         detalj="bare et medlem kan ta over fristene")
+        return _ok_lagret(conn, {"flyttet": int(flyttet),
+                                 **svar_for(conn, tenant, bid)}, rid)
     return _med_conn(tjeneste, rid, kjor)
 
 
@@ -441,7 +498,7 @@ def kalender_lag_endepunkt(tjeneste, request):
             conn.execute("SELECT kalenderlenke_sett(%s,%s,%s)",
                          (tenant, _token_hash(token), f"bruker:{bid}"))
         return _ok_lagret(conn, {"sti": f"/kalender/{token}.ics",
-                                 **svar_for(conn, tenant)}, rid)
+                                 **svar_for(conn, tenant, bid)}, rid)
     return _med_conn(tjeneste, rid, kjor)
 
 
@@ -452,11 +509,11 @@ def kalender_slett_endepunkt(tjeneste, request):
     rid = _rid(request)
 
     def kjor(conn):
-        tenant, _bid = _browserkontekst(tjeneste, request, conn, rid,
-                                        "bestilling:opprett")
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "bestilling:opprett")
         with conn.transaction():
             conn.execute("SELECT kalenderlenke_slett(%s)", (tenant,))
-        return _ok_lagret(conn, svar_for(conn, tenant), rid)
+        return _ok_lagret(conn, svar_for(conn, tenant, bid), rid)
     return _med_conn(tjeneste, rid, kjor)
 
 
