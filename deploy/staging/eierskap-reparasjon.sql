@@ -1942,7 +1942,10 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'fristkvittering_les(text,uuid)',                           'disponit_plattform_eier'),
     -- 249: ukesbrevet av/paa per firma.
     ('FUNCTION', 'firma_fristvalg_les(text)',                                'disponit_plattform_eier'),
-    ('FUNCTION', 'firma_fristvalg_sett(text,boolean,text)',                  'disponit_plattform_eier');
+    ('FUNCTION', 'firma_fristvalg_sett(text,boolean,text)',                  'disponit_plattform_eier'),
+    -- 250: stoerre kvitteringer, i deler.
+    ('FUNCTION', 'fristkvittering_del_sett(text,uuid,text,integer,bytea)',   'disponit_plattform_eier'),
+    ('FUNCTION', 'fristkvittering_fullfor(text,uuid,text,integer,text,text)', 'disponit_plattform_eier');
 
 DO $$
 DECLARE
