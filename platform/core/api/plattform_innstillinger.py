@@ -22,7 +22,7 @@ ALLE_BRANSJER = ("tjenestebedrift", "handverk-bygg", "netthandel")
 #: Brukes bare hvis raden mangler (en base før 236). Da oppfører
 #: registreringen seg som før.
 STANDARD = {"prove_dogn": 30, "bransjer": list(ALLE_BRANSJER),
-            "endret": None}
+            "endret": None, "registrering_aapen": False}
 MIN_DOGN, MAKS_DOGN = 1, 365
 
 
@@ -31,11 +31,15 @@ def les(conn) -> dict:
                      " FROM plattform_innstillinger_les()").fetchone()
     if r is None:
         return dict(STANDARD)
+    # 246: om forsiden viser registreringen. Stengt er standarden.
+    aapen = bool(conn.execute(
+        "SELECT plattform_registrering_aapen()").fetchone()[0])
     # I malenes rekkefølge, ikke i rekkefølgen de ble krysset av.
     valgt = set(r[1] or [])
     return {"prove_dogn": int(r[0]),
             "bransjer": [b for b in ALLE_BRANSJER if b in valgt],
-            "endret": r[2].isoformat() if r[2] else None}
+            "endret": r[2].isoformat() if r[2] else None,
+            "registrering_aapen": aapen}
 
 
 def valg_endepunkt(tjeneste, request):
@@ -45,7 +49,8 @@ def valg_endepunkt(tjeneste, request):
     def fn(conn):
         d = les(conn)
         return 200, {"prove_dogn": d["prove_dogn"],
-                     "bransjer": d["bransjer"]}
+                     "bransjer": d["bransjer"],
+                     "registrering_aapen": d["registrering_aapen"]}
     return _offentlig(tjeneste, request, fn)
 
 
@@ -90,11 +95,21 @@ def sett_endepunkt(tjeneste, request):
                 isinstance(b, str) and b in ALLE_BRANSJER for b in bransjer):
             return _feil("request_feilformet", rid, 400, detalj="bransjer")
         bransjer = [b for b in ALLE_BRANSJER if b in set(bransjer)]
+        # 246: valgfritt felt — en eldre klient som ikke sender det, endrer
+        # ikke bryteren.
+        aapen = k.get("registrering_aapen")
+        if aapen is not None and not isinstance(aapen, bool):
+            return _feil("request_feilformet", rid, 400,
+                         detalj="registrering_aapen")
         try:
             with conn.transaction():
                 conn.execute(
                     "SELECT plattform_innstillinger_sett(%s,%s,%s)",
                     (bid, dogn, bransjer))
+                if aapen is not None:
+                    conn.execute(
+                        "SELECT plattform_registrering_aapen_sett(%s,%s)",
+                        (bid, aapen))
         except psycopg.errors.InsufficientPrivilege:
             return _feil("ikke_plattformeier", rid, 403)
         except psycopg.errors.CheckViolation:
