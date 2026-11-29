@@ -441,6 +441,10 @@ export const overtaFrister = (idem = nyIdempotensnokkel()) =>
 // 244: «hvem gjør hva».
 export const settFristansvar = (kropp, idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/ansvar", "POST", kropp, idem);
+// Årsrapporten over fristene.
+export const hentFristrapport = (aar) => hentJson(
+  aar ? `/v1/lovfrister/rapport?aar=${encodeURIComponent(aar)}`
+    : "/v1/lovfrister/rapport");
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);

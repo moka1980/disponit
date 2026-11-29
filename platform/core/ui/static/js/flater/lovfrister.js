@@ -21,7 +21,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          slaaOppOrgnr, lukkPlikt, bortfallPlikt, leggTilEgenFrist,
          lagKalenderlenke, slettKalenderlenke, overtaFrister,
-         settFristansvar } from "../api.js";
+         settFristansvar, hentFristrapport } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode } from "./felles.js";
 
@@ -302,6 +302,83 @@ function slikGjorDu(f, v) {
     knapp.setAttribute("aria-expanded", String(!panel.hidden));
   });
   return [knapp, panel];
+}
+
+// ÅRSRAPPORTEN: hver frist i året, hva som skjedde, når, av hvem og med
+// hvilken kvittering. Til bank, revisor og styre. En TABELL med vilje —
+// dette er et dokument som skal skrives ut, ikke en arbeidsflate. Utfallet
+// står som ORD (WCAG 1.4.1). «Skriv ut» bruker nettleserens egen utskrift,
+// der «lagre som PDF» alltid finnes.
+const UTFALL = { levert: "tillat", levert_sent: "unntak", apen: "ukjent",
+  forfalt: "stopp", bortfalt: "ukjent" };
+
+export function visFristrapport(kropp, ctx, tilbake, aar) {
+  const dok = globalThis.document;
+  const vis = (r) => {
+    const aarValg = el("div", { class: "knapperad ikke-print", role: "group",
+      "aria-label": t("ui.lovfrister.rapport.velg_aar") },
+      ...r.aar_valg.map((a) => {
+        const b = el("button", { type: "button",
+          class: a === r.aar ? "knapp liten primar" : "knapp liten",
+          "aria-pressed": String(a === r.aar), text: String(a) });
+        b.addEventListener("click", () => visFristrapport(kropp, ctx, tilbake, a));
+        return b;
+      }));
+    const skriv = el("button", { type: "button", class: "knapp primar",
+      text: t("ui.lovfrister.rapport.skriv_ut") });
+    skriv.addEventListener("click", () => globalThis.print?.());
+    const lukk = el("button", { type: "button", class: "knapp",
+      text: t("ui.lovfrister.rapport.tilbake") });
+    lukk.addEventListener("click", () => {
+      dok?.body?.classList.remove("lf-skriver");
+      tilbake();
+    });
+    const hvem = r.firma
+      ? [r.firma.navn, r.firma.orgnummer
+        ? `${t("ui.lovfrister.orgnr")} ${r.firma.orgnummer}` : null]
+        .filter(Boolean).join(" · ") : "";
+    const tall = ["levert", "levert_sent", "forfalt", "apen", "bortfalt"]
+      .filter((u) => r.tall[u] > 0)
+      .map((u) => el("li", { class: "brikke brikke-tekst",
+        text: `${r.tall[u]} ${t(`ui.lovfrister.rapport.utfall.${u}`).toLowerCase()}` }));
+    const rad = (x) => el("tr", {},
+      el("td", { text: dato(x.frist) }),
+      el("th", { scope: "row" }, x.tittel,
+        ...(x.hjemmel ? [el("span", { class: "muted lf-rapport-hjemmel",
+          text: x.hjemmel })] : [])),
+      el("td", {}, el("span", { class: `merke ${UTFALL[x.utfall] || "ukjent"}`,
+        text: t(`ui.lovfrister.rapport.utfall.${x.utfall}`) })),
+      el("td", { text: x.levert ? dato(x.levert)
+        : (x.bortfalt ? dato(x.bortfalt) : "") }),
+      el("td", { text: x.levert_av || x.ansvarlig || "" }),
+      el("td", { text: x.kvittering_ref || x.begrunnelse || "" }));
+    sett(kropp, el("section", { class: "kort lf-rapport",
+      "aria-labelledby": "lf-rapport-t" },
+      el("h2", { id: "lf-rapport-t", tabindex: "-1",
+        text: t("ui.lovfrister.rapport.tittel").replace("{aar}", String(r.aar)) }),
+      el("p", { class: "muted", text: [hvem,
+        t("ui.lovfrister.rapport.laget").replace("{dato}", dato(r.laget))]
+        .filter(Boolean).join(" · ") }),
+      aarValg,
+      r.rader.length ? el("ul", { class: "brikkerad" }, ...tall) : null,
+      r.rader.length ? el("div", { class: "tabellrull", tabindex: "0",
+        role: "region", "aria-labelledby": "lf-rapport-t" },
+        el("table", { class: "tabell" },
+          el("thead", {}, el("tr", {},
+            ...["frist", "hva", "status", "dato", "hvem", "kvittering"]
+              .map((k) => el("th", { scope: "col",
+                text: t(`ui.lovfrister.rapport.kol.${k}`) })))),
+          el("tbody", {}, ...r.rader.map(rad))))
+        : el("p", { text: t("ui.lovfrister.rapport.tom") }),
+      el("div", { class: "knapperad ikke-print" }, skriv, lukk)));
+    dok?.body?.classList.add("lf-skriver");
+    kropp.querySelector("#lf-rapport-t")?.focus();
+  };
+  return hentFristrapport(aar).then(vis).catch((e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    sett(kropp, el("p", { class: "melding", role: "alert",
+      text: t("ui.lovfrister.feil.last") }));
+  });
 }
 
 // HVEM GJØR HVA (244): fristene fordeles per plikt — «Kari tar
@@ -613,6 +690,13 @@ export function visLovfrister(hoved, ctx = {}) {
       return el("div", { class: "lf-senere" }, vis, boks);
     })() : null;
 
+    const rapportKnapp = el("button", { type: "button", class: "knapp liten",
+      text: t("ui.lovfrister.rapport.knapp") });
+    rapportKnapp.addEventListener("click", () => {
+      melding.textContent = "";
+      visFristrapport(kropp, ctx,
+        () => hentLovfrister().then((x) => tegn(x)));
+    });
     const egenKnapp = el("button", { type: "button", class: "knapp liten",
       "aria-expanded": "false", text: t("ui.lovfrister.egen_ny") });
     const egenBoks = el("div", { hidden: true });
@@ -684,7 +768,8 @@ export function visLovfrister(hoved, ctx = {}) {
       el("section", { class: "kort", "aria-labelledby": "lf-frister-t" },
         el("div", { class: "lf-hode" },
           el("h2", { id: "lf-frister-t", text: t("ui.lovfrister.frister_tittel") }),
-          egenKnapp),
+          el("div", { class: "knapperad" },
+            ...(frister.length ? [rapportKnapp] : []), egenKnapp)),
         egenBoks,
         varsellinje(d, ctx, etter),
         naer.length ? liste(naer)

@@ -970,3 +970,75 @@ def test_ansvar_gis_bare_til_et_medlem_og_en_kjent_plikt(klient, ren_katalog):
     assert d["ansvar"] == {}
     assert all(f["eier"] == d["meg"] for f in d["frister"]
                if f["status"] == "apen")
+
+
+# ---------------------------------------------------------------------------
+# Årsrapporten
+#
+# MUTASJONER SOM DREPER DISSE: kall en frist levert etter fristen «levert»,
+# ta med et annet års frister, vis kvitteringen på en frist som ikke er
+# levert, la et annet firmas frister komme med.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_aarsrapporten_sier_hva_som_skjedde_med_hver_frist(klient,
+                                                            monkeypatch):
+    from api import lovfrister
+    idag = datetime.date.today()
+    tenant, c, h = _kunde()
+    _annet, c2, h2 = _kunde()
+
+    def egen(tittel, dager, cc=c, hh=h):
+        r = klient.post("/v1/lovfrister/egen", cookies=cc, headers=_idem(hh),
+                        json={"tittel": tittel, "frist": (
+                            idag + datetime.timedelta(days=dager)).isoformat()})
+        assert r.status_code == 200, r.text
+        return next(f["plikt_id"] for f in r.json()["frister"]
+                    if f["tittel"] == tittel)
+
+    i_tide = egen("Levert i tide", 5)
+    for_sent = egen("Levert for sent", -3)
+    egen("Glemt", -2)
+    egen("Kommer", 20)
+    fjernet = egen("Gjelder ikke lenger", 9)
+    egen("Naboens", 4, c2, h2)
+    for pid, ref in ((i_tide, "AR-100"), (for_sent, "AR-101")):
+        assert klient.post(f"/v1/plikt/{pid}/lukk", cookies=c,
+                           headers=_idem(h), json={"kvittering_ref": ref}
+                           ).status_code == 200
+    assert klient.post(f"/v1/plikt/{fjernet}/bortfall", cookies=c,
+                       headers=_idem(h), json={"begrunnelse": "Solgt"}
+                       ).status_code == 200
+
+    # Alle fristene ligger innen ±20 dager: mål året de fleste havner i.
+    r = klient.get("/v1/lovfrister/rapport", cookies=c)
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["aar"] == idag.year and idag.year in d["aar_valg"]
+    rader = {}
+    for aar in d["aar_valg"]:
+        for x in klient.get(f"/v1/lovfrister/rapport?aar={aar}",
+                            cookies=c).json()["rader"]:
+            assert x["frist"].startswith(str(aar))
+            rader[x["tittel"]] = x
+    assert set(rader) == {"Levert i tide", "Levert for sent", "Glemt",
+                          "Kommer", "Gjelder ikke lenger"}
+    assert rader["Levert i tide"]["utfall"] == "levert"
+    assert rader["Levert i tide"]["kvittering_ref"] == "AR-100"
+    assert rader["Levert i tide"]["levert"] == idag.isoformat()
+    assert rader["Levert for sent"]["utfall"] == "levert_sent"
+    assert rader["Glemt"]["utfall"] == "forfalt"
+    assert rader["Glemt"]["kvittering_ref"] is None
+    assert rader["Kommer"]["utfall"] == "apen"
+    assert rader["Gjelder ikke lenger"]["utfall"] == "bortfalt"
+    assert rader["Gjelder ikke lenger"]["begrunnelse"] == "Solgt"
+    # Tallene er radene, talt.
+    for aar in d["aar_valg"]:
+        x = klient.get(f"/v1/lovfrister/rapport?aar={aar}", cookies=c).json()
+        assert sum(x["tall"].values()) == len(x["rader"])
+    # Et år uten frister, og et som ikke er et år: inneværende år.
+    assert klient.get("/v1/lovfrister/rapport?aar=1999",
+                      cookies=c).json()["aar"] == idag.year
+    assert klient.get("/v1/lovfrister/rapport?aar=abc",
+                      cookies=c).json()["aar"] == idag.year
+    assert klient.get("/v1/lovfrister/rapport").status_code == 401

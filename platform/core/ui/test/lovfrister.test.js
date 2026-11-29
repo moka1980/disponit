@@ -8,7 +8,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
-import { visLovfrister, statusTekst, varsellinje, ansvarskort } from "../static/js/flater/lovfrister.js";
+import { visLovfrister, statusTekst, varsellinje, ansvarskort,
+         visFristrapport } from "../static/js/flater/lovfrister.js";
 import { pliktkatalogseksjon } from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
@@ -573,3 +574,61 @@ test("Frister: raden sier hvem som har fristen, og hvem som leverte",
     assert.ok(tekst("Årsregnskap").includes(
       t("ui.lovfrister.levert_av").replace("{navn}", "Kari Kollega")));
   });
+
+// Årsrapporten.
+//
+// MUTASJONER SOM DREPER DISSE: vis utfallet bare som farge, dropp
+// kolonneoverskriftene, la «Tilbake» stå igjen med utskriftsklassen.
+test("Frister: årsrapporten er en tabell som kan skrives ut", async () => {
+  const RAPPORT = (aar) => ({ aar, aar_valg: [2027, 2026],
+    firma: { navn: "Akme AS", orgnummer: "923609016" }, laget: "2026-11-29",
+    tall: { levert: 1, levert_sent: 0, apen: 0, forfalt: 1, bortfalt: 0 },
+    rader: aar === 2026 ? [
+      { plikt_id: "a", frist: "2026-11-05", tittel: "A-melding – Oktober 2026",
+        hjemmel: "A-opplysningsloven", utfall: "levert", levert: "2026-11-03",
+        levert_av: "Kari Kollega", kvittering_ref: "AR-1" },
+      { plikt_id: "b", frist: "2026-11-10", tittel: "Leieavtale",
+        hjemmel: null, utfall: "forfalt", levert: null, levert_av: null,
+        kvittering_ref: null, ansvarlig: "Ola Eier" }] : [] });
+  const hentet = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    if (url.split("?")[0] === "/v1/lovfrister/rapport") {
+      hentet.push(url);
+      const aar = Number(new URL(url, "http://x").searchParams.get("aar")) || 2026;
+      return { ok: true, status: 200, json: async () => RAPPORT(aar) };
+    }
+    return orig(url, opts);
+  };
+  try {
+    const m = nyHoved();
+    let tilbake = 0;
+    await visFristrapport(m, ctx, () => { tilbake += 1; });
+    assert.equal(m.querySelector("h2").textContent,
+      t("ui.lovfrister.rapport.tittel").replace("{aar}", "2026"));
+    assert.ok(m.textContent.includes("Akme AS"));
+    assert.equal(m.querySelectorAll("thead th[scope=col]").length, 6);
+    const rader = [...m.querySelectorAll("tbody tr")];
+    assert.equal(rader.length, 2);
+    assert.ok(rader[0].textContent.includes(
+      t("ui.lovfrister.rapport.utfall.levert")));
+    assert.ok(rader[0].textContent.includes("03.11.2026"));
+    assert.ok(rader[0].textContent.includes("Kari Kollega"));
+    assert.ok(rader[0].textContent.includes("AR-1"));
+    assert.ok(rader[1].textContent.includes(
+      t("ui.lovfrister.rapport.utfall.forfalt")));
+    assert.ok(document.body.classList.contains("lf-skriver"));
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    // Et annet år.
+    [...m.querySelectorAll("button")].find((b) => b.textContent === "2027")
+      .click();
+    assert.ok(await vent(() => m.textContent.includes(
+      t("ui.lovfrister.rapport.tom"))));
+    assert.ok(hentet.at(-1).endsWith("aar=2027"));
+    [...m.querySelectorAll("button")].find((b) => b.textContent
+      === t("ui.lovfrister.rapport.tilbake")).click();
+    assert.equal(tilbake, 1);
+    assert.equal(document.body.classList.contains("lf-skriver"), false);
+  } finally { globalThis.fetch = orig; }
+});

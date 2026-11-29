@@ -2049,5 +2049,19 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   align-items: center; justify-content: space-between; }
 .lf-ansvar label { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .lf-ansvar .felt-inp { flex: 0 1 16rem; min-width: 0; }
+.lf-rapport { display: grid; gap: var(--sp-3); }
+.lf-rapport h2, .lf-rapport p { margin: 0; }
+.lf-rapport th[scope="row"] { text-align: left; font-weight: 600; }
+.lf-rapport-hjemmel { display: block; font-weight: 400; font-size: var(--fs-xs); }
+.lf-rapport td, .lf-rapport th { vertical-align: top; }
+@media print {
+  body.lf-skriver * { visibility: hidden; }
+  body.lf-skriver .lf-rapport, body.lf-skriver .lf-rapport * {
+    visibility: visible; }
+  body.lf-skriver .lf-rapport { position: absolute; left: 0; top: 0;
+    width: 100%; border: 0; box-shadow: none; }
+  body.lf-skriver .ikke-print { display: none; }
+  body.lf-skriver .tabellrull { overflow: visible; }
+}
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }
