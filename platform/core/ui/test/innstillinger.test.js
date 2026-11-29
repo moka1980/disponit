@@ -188,3 +188,37 @@ test("Innstillinger: eieren åpner registreringen med ett kryss", async () => {
   const brudd = await alvorligeBrudd(m);
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));
 });
+
+// Testvarselet. MUTASJON SOM DREPER DENNE: si «sendt» når eieren har
+// valgt kun portal.
+test("Innstillinger: eieren sender en test-e-post til seg selv", async () => {
+  EIER = true;
+  const orig = globalThis.fetch;
+  let epost = true;
+  const sendt = [];
+  globalThis.fetch = async (url, opts = {}) => {
+    if (url.split("?")[0] === "/v1/plattform/testvarsel") {
+      sendt.push(opts.method);
+      return { ok: true, status: 200, json: async () => ({ epost }) };
+    }
+    return orig(url, opts);
+  };
+  try {
+    const m = nyHoved();
+    const s = innstillingsseksjon(ctx);
+    m.append(s);
+    const knapp = () => [...s.querySelectorAll("button")].find((b) =>
+      b.textContent === t("ui.innstillinger.test.knapp"));
+    assert.ok(await vent(() => !s.hidden && knapp()));
+    knapp().click();
+    assert.ok(await vent(() => s.textContent.includes(
+      t("ui.innstillinger.test.sendt"))));
+    epost = false;
+    knapp().click();
+    assert.ok(await vent(() => s.textContent.includes(
+      t("ui.innstillinger.test.kun_portal"))));
+    assert.deepEqual(sendt, ["POST", "POST"]);
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+  } finally { globalThis.fetch = orig; }
+});

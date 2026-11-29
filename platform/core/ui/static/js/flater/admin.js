@@ -6,7 +6,8 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          hentJuridisk, lagreJuridiskUtkast, publiserJuridisk,
          hentInnstillinger, settInnstillinger, hentPliktkatalog,
          settPliktmal, settPliktfrist, slettPliktfrist,
-         settPliktveiledning, hentOppstartssteg, settOppstartssteg }
+         settPliktveiledning, hentOppstartssteg, settOppstartssteg,
+         sendTestvarsel }
   from "../api.js";
 import { tekstTilNoder } from "./juridisk.js";
 import { meldLive } from "../komponenter.js";
@@ -251,6 +252,23 @@ function datoNo(iso) {
   return iso ? iso.slice(0, 10).split("-").reverse().join(".") : "";
 }
 
+// KATALOGEN GÅR TOM FOR DATOER (252). Fristene er avlest, ikke regnet: når
+// den siste datoen for en plikt er passert, slutter kundene å få den. En
+// aktiv plikt med under 90 dager til sin siste frist merkes her — samme
+// regel som ukevarselet til plattformeieren (`plattform_katalog_snart_tom`).
+export const TOM_DAGER = 90;
+export function sisteFrist(m) {
+  return (m.frister || []).map((f) => f.frist).sort().at(-1) || null;
+}
+export function snartTom(m, idag = new Date()) {
+  const siste = sisteFrist(m);
+  if (!m.aktiv || !siste) return false;
+  const [a, mnd, d] = siste.split("-").map(Number);
+  const grense = Date.UTC(idag.getFullYear(), idag.getMonth(),
+    idag.getDate()) + TOM_DAGER * 86400000;
+  return Date.UTC(a, mnd - 1, d) < grense;
+}
+
 export function pliktkatalogseksjon(ctx) {
   const boks = el("section", { class: "kort", "aria-labelledby": "pk-tittel" });
   boks.hidden = true;
@@ -335,6 +353,8 @@ export function pliktkatalogseksjon(ctx) {
   };
 
   const malKort = (m, tegn) => {
+    const siste = sisteFrist(m);
+    const tom = snartTom(m);
     const gjelder = [
       m.orgformer.length ? m.orgformer.join(", ") : t("ui.pliktkatalog.alle_former"),
       ...((m.naeringskoder || []).length
@@ -455,6 +475,10 @@ export function pliktkatalogseksjon(ctx) {
         ...gjelder.map((g) => el("li", { class: "brikke brikke-tekst", text: g }))),
       el("h4", { text: t("ui.pliktkatalog.frister").replace("{n}",
         String(m.frister.length)) }),
+      ...(tom ? [el("p", { class: "pk-tom" },
+        el("span", { class: "merke stopp", text: t("ui.pliktkatalog.tom.merke") }),
+        ` ${t("ui.pliktkatalog.tom.tekst").replace("{dato}", datoNo(siste))}`)]
+        : []),
       frister, nyFrist, slikBoks);
     endre.addEventListener("click", () => {
       sett(kort, malSkjema(m, (d, k) => (d ? tegn(d, k) : tegn())));
@@ -474,6 +498,10 @@ export function pliktkatalogseksjon(ctx) {
     sett(boks,
       el("h2", { id: "pk-tittel", text: t("ui.pliktkatalog.tittel") }),
       el("p", { text: t("ui.pliktkatalog.tekst") }),
+      ...(siste.maler.some((m) => snartTom(m)) ? [el("div",
+        { class: "banner fare" }, t("ui.pliktkatalog.tom.banner")
+          .replace("{n}", String(siste.maler.filter((m) => snartTom(m)).length)))]
+        : []),
       melding,
       el("div", { class: "pk-maler" }, ...siste.maler.map((m) => malKort(m, tegn))),
       el("div", { class: "knapperad" }, ny), nyBoks);
@@ -698,10 +726,33 @@ export function innstillingsseksjon(ctx) {
             ? "ui.innstillinger.feil.form" : "ui.plattform.feilet");
         });
     });
+    // TEST AV E-POSTVARSLENE. Senderen kan stå med et gyldig oppsett og en
+    // tom kø i ukevis — den eneste måten å vite at varslene kommer fram,
+    // er å sende ett. Til eieren selv, gjennom samme kø som kundenes.
+    const testMelding = el("p", { class: "melding", role: "status" });
+    const test = el("button", { type: "button", class: "knapp",
+      text: t("ui.innstillinger.test.knapp") });
+    test.addEventListener("click", () => {
+      test.disabled = true;
+      sendTestvarsel()
+        .then((x) => {
+          testMelding.textContent = t(x.epost
+            ? "ui.innstillinger.test.sendt" : "ui.innstillinger.test.kun_portal");
+          meldLive(testMelding.textContent);
+        })
+        .catch((e) => {
+          if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+          testMelding.textContent = t("ui.plattform.feilet");
+        })
+        .finally(() => { test.disabled = false; });
+    });
     sett(boks,
       el("h2", { id: "innst-tittel", text: t("ui.innstillinger.tittel") }),
       el("p", { text: t("ui.innstillinger.tekst") }),
-      skjema);
+      skjema,
+      el("h3", { text: t("ui.innstillinger.test.tittel") }),
+      el("p", { text: t("ui.innstillinger.test.tekst") }),
+      el("div", { class: "knapperad" }, test), testMelding);
     boks.hidden = false;
   };
   erPlattformeier()

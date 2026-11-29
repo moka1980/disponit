@@ -3714,6 +3714,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def pa_oppstartssteg_sett(request: Request) -> Response:
         return lovfristmodul.oppstart_sett_endepunkt(tjeneste, request)
 
+    def pa_plattform_testvarsel(request: Request) -> Response:
+        return innstillingsmodul.testvarsel_endepunkt(tjeneste, request)
+
     def pa_plattform_innstillinger(request: Request) -> Response:
         return innstillingsmodul.eier_endepunkt(tjeneste, request)
 
@@ -4851,6 +4854,8 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/leverandor", pa_plattform_leverandor,
               methods=["GET"]),
         Route("/v1/plattform/leverandor", pa_plattform_sett_leverandor,
+              methods=["POST"]),
+        Route("/v1/plattform/testvarsel", pa_plattform_testvarsel,
               methods=["POST"]),
         Route("/v1/plattform/innstillinger", pa_plattform_innstillinger,
               methods=["GET"]),
@@ -6580,6 +6585,7 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/plattform/leverandor"):    "policy:read",
     ("POST", "/v1/plattform/leverandor"):    "policy:read",
     ("GET",  "/v1/plattform/innstillinger"): "policy:read",
+    ("POST", "/v1/plattform/testvarsel"):    "policy:read",
     ("POST", "/v1/plattform/innstillinger"): "policy:read",
     # 237: pliktkatalogen — plattformeierens, døra dømmer.
     ("GET",  "/v1/plattform/pliktkatalog"):  "policy:read",

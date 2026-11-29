@@ -108,6 +108,9 @@ class Reapresultat:
     #: Antall velkomstmeldinger som ble køet (251).
     velkomst: int = 0
     velkomst_feilet: bool = False
+    #: Antall varsler til plattformeierne om at katalogen går tom (252).
+    katalogvarsel: int = 0
+    katalogvarsel_feilet: bool = False
 
 
 def kjor(conn, *, grense: int = BATCHGRENSE,
@@ -117,7 +120,7 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
          provegrense: int = PROVEGRENSE,
          lovfristgrense: int = LOVFRISTGRENSE,
          ukesbrev_naa=None, forfalt_naa=None,
-         velkomst_naa=None) -> Reapresultat:
+         velkomst_naa=None, katalog_naa=None) -> Reapresultat:
     """Én reaperkjøring: evidensfristene først, så kandidatdatagrensen,
     så e-postdatagrensen (088). Overlapp er trygt uten lås i alle tre:
     funksjonene bruker `FOR UPDATE SKIP LOCKED`, så to samtidige
@@ -271,4 +274,21 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.velkomst_feilet = True
+    # 252: KATALOGEN GÅR TOM FOR DATOER. Plattformeierne får ett varsel i
+    # uka så lenge en aktiv plikt har under 90 dager til sin siste frist.
+    try:
+        if katalog_naa is None:
+            n = conn.execute(
+                "SELECT plattform_koe_katalogvarsel()").fetchone()[0]
+        else:
+            n = conn.execute("SELECT plattform_koe_katalogvarsel(%s)",
+                             (katalog_naa,)).fetchone()[0]
+        conn.commit()
+        r.katalogvarsel = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.katalogvarsel_feilet = True
     return r

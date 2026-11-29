@@ -11,7 +11,8 @@ import { settI18nForTest, t } from "../static/js/i18n.js";
 import { visLovfrister, statusTekst, varsellinje, ansvarskort,
          visFristrapport, filTilB64, MAKS_VEDLEGG, varselkort, lastOppFil,
          DELSTORRELSE, firmakort } from "../static/js/flater/lovfrister.js";
-import { pliktkatalogseksjon, oppstartseksjon } from "../static/js/flater/admin.js";
+import { pliktkatalogseksjon, oppstartseksjon, snartTom, sisteFrist }
+  from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
 settI18nForTest(NB, "nb");
@@ -1023,4 +1024,27 @@ test("Frister: den som har flere firmaer, ser dem samlet", async () => {
     const brudd = await alvorligeBrudd(m);
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));
   } finally { globalThis.fetch = orig; }
+});
+
+// 252: katalogen går tom for datoer.
+//
+// MUTASJONER SOM DREPER DISSE: merk også en inaktiv plikt, regn fra den
+// FØRSTE fristen i stedet for den siste, merk en plikt uten frister.
+test("Pliktkatalog: en plikt som går tom for datoer, merkes", async () => {
+  const idag = new Date(2027, 9, 4);
+  const mal = (frister, aktiv = true) => ({ aktiv,
+    frister: frister.map((frist) => ({ periode: "x", frist })) });
+  assert.equal(sisteFrist(mal(["2027-12-10", "2027-02-10"])), "2027-12-10");
+  assert.equal(snartTom(mal(["2027-02-10", "2027-12-10"]), idag), true);
+  assert.equal(snartTom(mal(["2027-12-10", "2028-02-10"]), idag), false);
+  assert.equal(snartTom(mal(["2027-12-10"], false), idag), false);
+  assert.equal(snartTom(mal([]), idag), false);
+  // I flaten: fristen i 2027 er passert om hundre år, og merkes.
+  EIER = true;
+  const m = nyHoved();
+  const s = pliktkatalogseksjon(ctx);
+  m.append(s);
+  assert.ok(await vent(() => !s.hidden && s.querySelector(".pk-mal")));
+  assert.equal(s.querySelector(".pk-tom"), null,
+    "testens «i dag» er før 2027 — ingenting går tomt ennå");
 });

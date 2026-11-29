@@ -192,3 +192,36 @@ def test_registreringen_er_stengt_til_eieren_aapner(klient, ren_innstilling):
                        ).status_code == 200
     assert klient.get("/v1/registrering/valg").json()[
         "registrering_aapen"] is False
+
+
+# ---------------------------------------------------------------------------
+# Testvarselet: plattformeieren sender ett varsel til seg selv
+#
+# MUTASJONER SOM DREPER DENNE: la hvem som helst sende, send til en annen
+# enn kalleren, slå to trykk sammen til ett.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_plattformeieren_sender_et_testvarsel_til_seg_selv(klient, migrator):
+    from db.pg import sett_kontekst
+    c, h = _okt("innst-test-eier", True)
+    for _ in range(2):
+        r = klient.post("/v1/plattform/testvarsel", cookies=c, headers=h,
+                        json={})
+        assert r.status_code == 200, r.text
+        assert r.json()["epost"] is True
+        import time
+        time.sleep(1.1)
+    from .test_plattform_http import TEN
+    sett_kontekst(migrator, TEN, "sys", "testvarsel")
+    rader = migrator.execute(
+        "SELECT b.sub, v.epost_status, v.parametre FROM varsel v"
+        " JOIN brukeridentitet b ON b.bruker_id = v.bruker_id"
+        " WHERE v.tenant = %s AND v.tekstnokkel = 'varsel.test'"
+        "   AND b.sub LIKE %s", (TEN, "%innst-test-eier")).fetchall()
+    migrator.rollback()
+    assert len(rader) == 2, "to trykk er to tester"
+    assert all(s == "koet" and "tid" in p for _sub, s, p in rader)
+    c2, h2 = _okt("innst-test-uten", False)
+    assert klient.post("/v1/plattform/testvarsel", cookies=c2, headers=h2,
+                       json={}).status_code == 403
