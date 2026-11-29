@@ -1771,12 +1771,14 @@ def test_plattformeieren_varsles_naar_katalogen_gaar_tom(klient, ren_katalog):
     from drift import evidensreaper
 
     from .test_outbox_bestilling import _reaperkobling
-    _rydd_plattformeiere()
     ec, eh = _eier()
     _bruker("lovf-ikke-eier", plattformeier=False)
-    for _sub, _p, _h in _katalogvarsler():
-        pass
-    foer = len(_katalogvarsler())
+
+    # Andre testfiler kan ha lagt inn sine egne plattformeiere i samme
+    # base — porten måler DENNE eieren, og at ikke-eieren aldri er med.
+    def mine():
+        return [v for v in _katalogvarsler() if v[0].endswith("lovf-eier")]
+    foer = len(mine())
     # Startkatalogen går til 2027: «i dag» er satt så langt fram at
     # nettopp MVA og a-meldingen har under 90 dager igjen.
     from zoneinfo import ZoneInfo
@@ -1787,17 +1789,18 @@ def test_plattformeieren_varsles_naar_katalogen_gaar_tom(klient, ren_katalog):
         res = evidensreaper.kjor(rp, katalog_naa=naa.replace(hour=3))
         assert not res.katalogvarsel_feilet, (
             "timerrollen har EXECUTE — en nekt her er et rettighetshull")
-        assert len(_katalogvarsler()) == foer
+        assert len(mine()) == foer
         res = evidensreaper.kjor(rp, katalog_naa=naa)
-        assert res.katalogvarsel == 1, "én plattformeier, ett varsel"
+        assert res.katalogvarsel >= 1 and not res.katalogvarsel_feilet
         evidensreaper.kjor(rp, katalog_naa=naa + datetime.timedelta(hours=2))
-        assert len(_katalogvarsler()) == foer + 1, "én gang i uka"
+        assert len(mine()) == foer + 1, "én gang i uka"
         evidensreaper.kjor(rp, katalog_naa=naa + datetime.timedelta(days=7))
-        assert len(_katalogvarsler()) == foer + 2
+        assert len(mine()) == foer + 2
     finally:
         rp.close()
-    sub, p, hendelse = _katalogvarsler()[foer]
-    assert sub.endswith("lovf-eier")
+    assert not [v for v in _katalogvarsler()
+                if v[0].endswith("lovf-ikke-eier")]
+    sub, p, hendelse = mine()[foer]
     assert hendelse == "2027-W40"
     assert "MVA-melding" in p["liste"] and "10.12.2027" in p["liste"]
     assert p["antall"] >= 2
@@ -1817,7 +1820,7 @@ def test_plattformeieren_varsles_naar_katalogen_gaar_tom(klient, ren_katalog):
         evidensreaper.kjor(rp, katalog_naa=naa + datetime.timedelta(days=14))
     finally:
         rp.close()
-    assert "Ordinær generalforsamling" not in _katalogvarsler()[-1][1]["liste"]
+    assert "Ordinær generalforsamling" not in mine()[-1][1]["liste"]
 
 
 @pg
