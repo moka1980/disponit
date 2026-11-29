@@ -161,9 +161,9 @@ def register(monkeypatch):
     return r
 
 
-def _sql(tenant, sql, args=()):
+def _sql(tenant, sql, args=(), dsn=None):
     from db.pg import koble, sett_kontekst
-    m = koble(MIGRATOR_DSN)
+    m = koble(dsn or MIGRATOR_DSN)
     try:
         sett_kontekst(m, tenant, "sys", "kundevakttest")
         rader = m.execute(sql, args)
@@ -250,7 +250,7 @@ def _gjor_forfalt(tenant):
                  " now() - interval '2 days' WHERE tenant = %s", (tenant,))
     _sql(tenant, "SELECT m48_sett_krav(%s, 0, 3650, 3650, 50000000,"
                  " ARRAY['foretaksregister','manuell_gjennomgang'], 'test')",
-         (tenant,))
+         (tenant,), dsn=DSN)   # døra er runtimes, ikke migratorens
 
 
 def _varsler(tenant):
