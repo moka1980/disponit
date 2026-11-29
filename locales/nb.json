@@ -7446,7 +7446,7 @@
   "ui.lovfrister.rapport.kol.status": "Status",
   "ui.lovfrister.rapport.kol.dato": "Dato",
   "ui.lovfrister.rapport.kol.hvem": "Hvem",
-  "ui.lovfrister.rapport.kol.kvittering": "Kvittering eller begrunnelse",
+  "ui.lovfrister.rapport.kol.kvittering": "Kvittering",
   "ui.lovfrister.rapport.utfall.levert": "Levert",
   "ui.lovfrister.rapport.utfall.levert_sent": "Levert etter fristen",
   "ui.lovfrister.rapport.utfall.apen": "Ikke forfalt ennå",

@@ -7446,7 +7446,7 @@
   "ui.lovfrister.rapport.kol.status": "Status",
   "ui.lovfrister.rapport.kol.dato": "Date",
   "ui.lovfrister.rapport.kol.hvem": "Who",
-  "ui.lovfrister.rapport.kol.kvittering": "Receipt or reason",
+  "ui.lovfrister.rapport.kol.kvittering": "Receipt",
   "ui.lovfrister.rapport.utfall.levert": "Filed",
   "ui.lovfrister.rapport.utfall.levert_sent": "Filed after the deadline",
   "ui.lovfrister.rapport.utfall.apen": "Not yet due",

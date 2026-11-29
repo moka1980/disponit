@@ -2054,6 +2054,11 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .lf-rapport th[scope="row"] { text-align: left; font-weight: 600; }
 .lf-rapport-hjemmel { display: block; font-weight: 400; font-size: var(--fs-xs); }
 .lf-rapport td, .lf-rapport th { vertical-align: top; }
+/* Tittelen er prosa og får bryte, så alle seks kolonnene får plass på en
+   vanlig skjerm og på et A4-ark. */
+.lf-rapport th[scope="row"] { white-space: normal; max-width: 44ch; }
+.lf-rapport td:last-child { white-space: normal; overflow-wrap: anywhere;
+  max-width: 24ch; }
 @media print {
   body.lf-skriver * { visibility: hidden; }
   body.lf-skriver .lf-rapport, body.lf-skriver .lf-rapport * {
@@ -2062,6 +2067,7 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
     width: 100%; border: 0; box-shadow: none; }
   body.lf-skriver .ikke-print { display: none; }
   body.lf-skriver .tabellrull { overflow: visible; }
+  body.lf-skriver .tabellrull > table { width: 100%; }
 }
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }
