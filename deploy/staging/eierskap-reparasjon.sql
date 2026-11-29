@@ -1911,7 +1911,12 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'plattform_pliktveiledning()',                              'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_pliktveiledning_sett(text,text,text[],text,text)', 'disponit_plattform_eier'),
     -- 241: fristene bytter eier.
-    ('FUNCTION', 'lovfrister_overta(text,text,text)',                        'disponit_plattform_eier');
+    ('FUNCTION', 'lovfrister_overta(text,text,text)',                        'disponit_plattform_eier'),
+    -- 242: plikter etter bransje.
+    ('FUNCTION', 'plattform_pliktnaering()',                                 'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_pliktnaering_sett(text,text,text[])',            'disponit_plattform_eier'),
+    ('FUNCTION', 'firma_pliktnaering_les(text)',                             'disponit_plattform_eier'),
+    ('FUNCTION', 'firma_pliktnaering_sett(text,text,text)',                  'disponit_plattform_eier');
 
 DO $$
 DECLARE

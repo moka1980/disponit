@@ -84,6 +84,14 @@ function profilSkjema(d, ctx, etter) {
   const ansatte = el("input", { type: "checkbox", id: "lf-ansatte" });
   ansatte.checked = !!p.ansatte;
   let kilde = p.kilde || "manuell";
+  // NÆRINGSKODEN (242) avgjør hvilke bransjeplikter firmaet får. Den
+  // kommer fra Enhetsregisteret, men kan rettes — navnet følger bare med
+  // når koden er registerets.
+  let naeringNavn = p.naering_navn || null;
+  const naering = el("input", { id: "lf-naering", class: "felt-inp",
+    inputmode: "decimal", autocomplete: "off", value: p.naeringskode || "",
+    "aria-describedby": "lf-naering-h" });
+  naering.addEventListener("input", () => { naeringNavn = null; });
   const funnet = el("p", { class: "muted lf-funnet", hidden: true });
 
   let avSegSelv = false;
@@ -104,10 +112,13 @@ function profilSkjema(d, ctx, etter) {
         form.value = String(f.orgform || "").toLowerCase();
         mva.checked = !!f.mva;
         ansatte.checked = !!f.ansatte;
+        naering.value = f.naeringskode || "";
+        naeringNavn = f.naering_navn || null;
         kilde = "brreg";
         funnet.hidden = false;
         funnet.textContent = t("ui.lovfrister.funnet")
-          .replace("{navn}", f.navn || nr);
+          .replace("{navn}", f.navn || nr)
+          + (f.naering_navn ? ` · ${f.naering_navn}` : "");
         melding.textContent = t("ui.lovfrister.sjekk");
         meldLive(melding.textContent);
         // Fokus flyttes bare når HUN trykket — ikke når oppslaget gikk
@@ -148,7 +159,12 @@ function profilSkjema(d, ctx, etter) {
       el("label", { class: "avkryssing", for: "lf-mva" }, mva,
         el("span", { text: t("ui.lovfrister.mva") })),
       el("label", { class: "avkryssing", for: "lf-ansatte" }, ansatte,
-        el("span", { text: t("ui.lovfrister.ansatte") }))),
+        el("span", { text: t("ui.lovfrister.ansatte") })),
+      el("div", { class: "felt" },
+        el("label", { for: "lf-naering", text: t("ui.lovfrister.naering") }),
+        naering,
+        el("p", { id: "lf-naering-h", class: "hjelpetekst",
+          text: t("ui.lovfrister.naering_hjelp") }))),
     el("div", { class: "knapperad" }, lagre), melding);
   skjema.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -157,9 +173,18 @@ function profilSkjema(d, ctx, etter) {
       melding.textContent = t("ui.lovfrister.feil.orgnr");
       orgnr.focus(); return;
     }
+    const kode = naering.value.trim();
+    if (kode && !/^[0-9]{2}(\.[0-9]{1,3})?$/.test(kode)) {
+      melding.textContent = t("ui.lovfrister.feil.naering");
+      naering.setAttribute("aria-invalid", "true");
+      naering.focus(); return;
+    }
+    naering.removeAttribute("aria-invalid");
     lagre.disabled = true;
     lagreLovfrister({ orgnummer: nr || null, orgform: form.value.toUpperCase(),
-                      mva: mva.checked, ansatte: ansatte.checked, kilde })
+                      mva: mva.checked, ansatte: ansatte.checked, kilde,
+                      naeringskode: kode || null,
+                      naering_navn: kode ? naeringNavn : null })
       .then((svar) => etter(svar, t("ui.lovfrister.lagret")
         .replace("{n}", String(svar.nye))))
       .catch((e) => {
@@ -522,11 +547,42 @@ export function visLovfrister(hoved, ctx = {}) {
     });
 
     const p = d.profil;
+    // BRANSJEN MANGLER (242): firmaer som satte opp fristvakten før
+    // næringskoden fantes, får den med ETT trykk — og bransjepliktene med.
+    const bransjeBoks = p && !p.naeringskode && p.orgnummer ? (() => {
+      const knapp = el("button", { type: "button", class: "knapp primar liten",
+        text: t("ui.lovfrister.bransje_hent") });
+      const boks = el("div", { class: "banner info lf-nye" },
+        el("span", { text: t("ui.lovfrister.bransje_mangler") }), knapp);
+      knapp.addEventListener("click", () => {
+        knapp.disabled = true;
+        slaaOppOrgnr(p.orgnummer)
+          .then((x) => {
+            if (!x.forslag.naeringskode) {
+              boks.querySelector("span").textContent
+                = t("ui.lovfrister.bransje_ukjent");
+              return null;
+            }
+            return lagreLovfrister({ ...p,
+              naeringskode: x.forslag.naeringskode,
+              naering_navn: x.forslag.naering_navn })
+              .then((svar) => tegn(svar, t("ui.lovfrister.lagret")
+                .replace("{n}", String(svar.nye))));
+          })
+          .catch((e) => {
+            knapp.disabled = false;
+            if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+          });
+      });
+      return boks;
+    })() : null;
     const profilDel = p ? (() => {
       const linje = [p.orgnummer ? `${t("ui.lovfrister.orgnr")} ${p.orgnummer}` : null,
         t(`ui.lovfrister.orgform.${p.orgform.toLowerCase()}`, p.orgform),
         p.mva ? t("ui.lovfrister.er_mva") : t("ui.lovfrister.ikke_mva"),
         p.ansatte ? t("ui.lovfrister.har_ansatte") : t("ui.lovfrister.ingen_ansatte"),
+        p.naeringskode ? `${t("ui.lovfrister.bransje")} ${p.naeringskode}`
+          + (p.naering_navn ? ` ${p.naering_navn}` : "") : null,
         t(`ui.lovfrister.kilde.${p.kilde}`)].filter(Boolean);
       const endre = el("button", { type: "button", class: "knapp liten",
         "aria-expanded": "false", text: t("ui.lovfrister.endre") });
@@ -547,6 +603,7 @@ export function visLovfrister(hoved, ctx = {}) {
       start,
       kpi,
       nyeBoks,
+      bransjeBoks,
       el("section", { class: "kort", "aria-labelledby": "lf-frister-t" },
         el("div", { class: "lf-hode" },
           el("h2", { id: "lf-frister-t", text: t("ui.lovfrister.frister_tittel") }),
