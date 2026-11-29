@@ -1255,3 +1255,115 @@ def test_oppstartsstegene_er_plattformeierens(klient, rene_oppstartssteg):
                        cookies={sesjonmodul.C_SESJON: cookie},
                        headers={"x-disponit-csrf": csrf}, json=reg
                        ).status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# 248: kvitteringen som fil
+#
+# MUTASJONER SOM DREPER DISSE: stol på filnavnet for typen (et skript som
+# heter .pdf slipper inn), server fila med sin egen innholdstype (rendres
+# på appens origin), dropp sjekken av at fristen er firmaets (et annet
+# firmas id tas imot), la en leser laste opp.
+# ---------------------------------------------------------------------------
+
+def _b64(b: bytes) -> str:
+    import base64
+    return base64.b64encode(b).decode("ascii")
+
+
+PDF = b"%PDF-1.4\n1 0 obj\n<<>>\nendobj\ntrailer\n<<>>\n%%EOF\n"
+
+
+@pg
+def test_kvitteringen_legges_ved_og_lastes_ned(klient, ren_katalog):
+    tenant, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).json()
+    pid = d["frister"][0]["plikt_id"]
+    assert d["frister"][0]["vedlegg"] is None
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).status_code == 404
+    assert klient.post("/v1/lovfrister/levert", cookies=c, headers=_idem(h),
+                       json={"plikt_id": pid, "kvittering_ref": "AR-1"}
+                       ).status_code == 200
+    r = klient.post("/v1/lovfrister/kvittering", cookies=c, headers=_idem(h),
+                    json={"plikt_id": pid,
+                          "filnavn": "C:\\fakepath\\Kvittering æøå <1>.pdf",
+                          "innhold_b64": _b64(PDF)})
+    assert r.status_code == 200, r.text
+    v = next(f for f in r.json()["frister"] if f["plikt_id"] == pid)["vedlegg"]
+    assert v["storrelse"] == len(PDF)
+    assert "/" not in v["filnavn"] and "<" not in v["filnavn"]
+    assert v["filnavn"].endswith(".pdf")
+
+    r = klient.get(f"/v1/lovfrister/kvittering/{pid}", cookies=c)
+    assert r.status_code == 200 and r.content == PDF
+    # ALLTID nedlasting, aldri rendring.
+    assert r.headers["content-type"] == "application/octet-stream"
+    assert r.headers["content-disposition"].startswith("attachment;")
+    assert r.headers["x-content-type-options"] == "nosniff"
+    # Årsrapporten sier at vedlegget finnes.
+    rader = klient.get("/v1/lovfrister/rapport?aar="
+                       + d["frister"][0]["frist"][:4], cookies=c).json()["rader"]
+    assert next(x for x in rader if x["plikt_id"] == pid)["vedlegg"][
+        "filnavn"] == v["filnavn"]
+
+    # Typen leses av INNHOLDET.
+    for navn, innhold in (("skript.pdf", b"<script>alert(1)</script>"),
+                          ("tom.pdf", b""),
+                          ("stor.pdf", b"%PDF-" + b"x" * 190_000)):
+        r = klient.post("/v1/lovfrister/kvittering", cookies=c,
+                        headers=_idem(h), json={
+                            "plikt_id": pid, "filnavn": navn,
+                            "innhold_b64": _b64(innhold)})
+        assert r.status_code in (400, 413), (navn, r.status_code)
+    assert klient.post("/v1/lovfrister/kvittering", cookies=c,
+                       headers=_idem(h), json={
+                           "plikt_id": pid, "filnavn": "x.pdf",
+                           "innhold_b64": "ikke base64 !!"}
+                       ).status_code == 400
+    # Fila som sto, står fortsatt.
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).content == PDF
+    # PNG tas imot, og erstatter.
+    png = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40
+    assert klient.post("/v1/lovfrister/kvittering", cookies=c,
+                       headers=_idem(h), json={
+                           "plikt_id": pid, "filnavn": "skjerm.png",
+                           "innhold_b64": _b64(png)}).status_code == 200
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).content == png
+
+
+@pg
+def test_kvitteringen_er_firmaets_egen(klient, ren_katalog):
+    tenant, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).json()
+    pid = d["frister"][0]["plikt_id"]
+    assert klient.post("/v1/lovfrister/kvittering", cookies=c,
+                       headers=_idem(h), json={
+                           "plikt_id": pid, "filnavn": "k.pdf",
+                           "innhold_b64": _b64(PDF)}).status_code == 200
+    # Et ANNET firma: verken lesing eller skriving på denne id-en.
+    _annet, c2, h2 = _kunde()
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c2).status_code == 404
+    assert klient.post("/v1/lovfrister/kvittering", cookies=c2,
+                       headers=_idem(h2), json={
+                           "plikt_id": pid, "filnavn": "k.pdf",
+                           "innhold_b64": _b64(PDF)}).status_code == 404
+    # Regnskapsføreren kan legge ved og laste ned; en leser bare laste ned.
+    rc, rh = _kollega(tenant, navn="regnskap", rolle="regnskapsforer")
+    assert klient.post("/v1/lovfrister/kvittering", cookies=rc,
+                       headers=_idem(rh), json={
+                           "plikt_id": pid, "filnavn": "ny.pdf",
+                           "innhold_b64": _b64(PDF)}).status_code == 200
+    lc, lh = _kollega(tenant, navn="leser", rolle="leser")
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=lc).status_code == 200
+    assert klient.post("/v1/lovfrister/kvittering", cookies=lc,
+                       headers=_idem(lh), json={
+                           "plikt_id": pid, "filnavn": "k.pdf",
+                           "innhold_b64": _b64(PDF)}).status_code == 403
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}").status_code == 401

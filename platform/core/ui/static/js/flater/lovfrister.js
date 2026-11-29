@@ -21,7 +21,8 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          slaaOppOrgnr, leverFrist, bortfallPlikt, leggTilEgenFrist,
          lagKalenderlenke, slettKalenderlenke, overtaFrister,
-         settFristansvar, hentFristrapport } from "../api.js";
+         settFristansvar, hentFristrapport, lastOppKvittering,
+         hentKvittering } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode } from "./felles.js";
 
@@ -44,6 +45,67 @@ const NAER_DOGN = 90;
 // `bestilling:opprett`, som bare administratoren har. En knapp serveren
 // svarer 403 på, vises ikke.
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
+
+// KVITTERINGEN SOM FIL (248). Taket er serverens (190 000 byte) og sies
+// HER, ved feltet, før noe sendes. Typen dømmes av serveren på innholdet;
+// `accept` er bare en hjelp i filvelgeren.
+export const MAKS_VEDLEGG = 190000;
+const VEDLEGGSTYPER = "application/pdf,image/png,image/jpeg";
+
+// FileReader, ikke `Blob.arrayBuffer()`: den finnes i hver nettleser som
+// har en filvelger, også de eldre.
+export function filTilB64(fil) {
+  return new Promise((ja, nei) => {
+    const Leser = globalThis.FileReader
+      || (globalThis.window && globalThis.window.FileReader);
+    const leser = new Leser();
+    leser.onerror = () => nei(leser.error || new Error("fillesing"));
+    leser.onload = () => {
+      const b = new Uint8Array(leser.result);
+      let ut = "";
+      for (let i = 0; i < b.length; i += 0x8000) {
+        ut += String.fromCharCode(...b.subarray(i, i + 0x8000));
+      }
+      ja(globalThis.btoa(ut));
+    };
+    leser.readAsArrayBuffer(fil);
+  });
+}
+
+function lastNed(pliktId, ctx) {
+  return hentKvittering(pliktId).then(({ blob, filnavn }) => {
+    const url = URL.createObjectURL(blob);
+    const a = el("a", { href: url, download: filnavn, hidden: true });
+    globalThis.document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }).catch((e) => {
+    if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+  });
+}
+
+// Filvelgeren: [input, hjelpetekst]. `velg()` gir fila, eller `false` når
+// den er for stor (og sier det), eller `null` når ingen er valgt.
+function vedleggsfelt(id) {
+  const inn = el("input", { id, type: "file", class: "felt-inp",
+    accept: VEDLEGGSTYPER, "aria-describedby": `${id}-h` });
+  const hjelp = el("span", { id: `${id}-h`, class: "muted lf-vedlegg-h",
+    text: t("ui.lovfrister.vedlegg.hjelp") });
+  const velg = () => {
+    const fil = inn.files && inn.files[0];
+    if (!fil) return null;
+    if (fil.size > MAKS_VEDLEGG) {
+      hjelp.textContent = t("ui.lovfrister.vedlegg.for_stor");
+      hjelp.classList.remove("muted");
+      inn.setAttribute("aria-invalid", "true");
+      inn.focus();
+      return false;
+    }
+    return fil;
+  };
+  return { inn, hjelp, velg };
+}
 const GJENTAKELSER = ["engang", "aarlig", "kvartalsvis", "manedlig"];
 
 function dato(iso) {
@@ -244,11 +306,19 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
         text: t("ui.lovfrister.lagre_levert") });
       const nei = el("button", { type: "button", class: "knapp liten",
         text: t("ui.lovfrister.avbryt") });
+      const fil = vedleggsfelt(`lf-fil-${f.plikt_id}`);
       nei.addEventListener("click", () => { sett(handling, knapp); knapp.focus(); });
       ok.addEventListener("click", () => {
         if (!inn.value.trim()) { inn.focus(); return; }
+        const valgt = fil.velg();
+        if (valgt === false) return;
         ok.disabled = true;
+        // Kvitteringen først: en levert frist uten vedlegg er riktig; et
+        // vedlegg på en frist som ikke ble levert, er det ikke.
         leverFrist(f.plikt_id, inn.value.trim())
+          .then(() => (valgt ? filTilB64(valgt).then((b64) =>
+            lastOppKvittering({ plikt_id: f.plikt_id, filnavn: valgt.name,
+              innhold_b64: b64 })) : null))
           .then(() => oppdater(t("ui.lovfrister.markert")))
           .catch((e) => {
             ok.disabled = false;
@@ -257,11 +327,57 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
       });
       sett(handling,
         el("label", { for: id, class: "sr-only",
-          text: t("ui.lovfrister.kvittering") }), inn, ok, nei);
+          text: t("ui.lovfrister.kvittering") }), inn,
+        el("label", { for: fil.inn.id, class: "sr-only",
+          text: t("ui.lovfrister.vedlegg.felt") }), fil.inn, fil.hjelp,
+        ok, nei);
       inn.placeholder = t("ui.lovfrister.kvittering");
       inn.focus();
     });
     handling.append(knapp);
+  }
+  // LEVERT (248): kvitteringen kan lastes ned, og legges ved i etterkant
+  // av den som kan levere.
+  if (f.status === "lukket" && f.vedlegg) {
+    const ned = el("button", { type: "button", class: "knapp liten",
+      text: t("ui.lovfrister.vedlegg.last_ned"),
+      "aria-label": `${t("ui.lovfrister.vedlegg.last_ned")}: ${f.tittel}` });
+    ned.addEventListener("click", () => lastNed(f.plikt_id, ctx));
+    handling.append(ned);
+  } else if (f.status === "lukket" && kan(ctx, "frist:lever")) {
+    const legg = el("button", { type: "button", class: "knapp liten",
+      text: t("ui.lovfrister.vedlegg.legg_ved"),
+      "aria-label": `${t("ui.lovfrister.vedlegg.legg_ved")}: ${f.tittel}` });
+    legg.addEventListener("click", () => {
+      const fil = vedleggsfelt(`lf-fil-${f.plikt_id}`);
+      const send = el("button", { type: "button",
+        class: "knapp liten primar", text: t("ui.lovfrister.vedlegg.last_opp") });
+      const nei = el("button", { type: "button", class: "knapp liten",
+        text: t("ui.lovfrister.avbryt") });
+      nei.addEventListener("click", () => { sett(handling, legg); legg.focus(); });
+      send.addEventListener("click", () => {
+        const valgt = fil.velg();
+        if (valgt === null) { fil.inn.focus(); return; }
+        if (valgt === false) return;
+        send.disabled = true;
+        filTilB64(valgt)
+          .then((b64) => lastOppKvittering({ plikt_id: f.plikt_id,
+            filnavn: valgt.name, innhold_b64: b64 }))
+          .then(() => oppdater(t("ui.lovfrister.vedlegg.lagret")))
+          .catch((e) => {
+            send.disabled = false;
+            if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+            fil.hjelp.textContent = t("ui.lovfrister.vedlegg.feil");
+            fil.hjelp.classList.remove("muted");
+          });
+      });
+      sett(handling,
+        el("label", { for: fil.inn.id, class: "sr-only",
+          text: t("ui.lovfrister.vedlegg.felt") }), fil.inn, fil.hjelp,
+        send, nei);
+      fil.inn.focus();
+    });
+    handling.append(legg);
   }
   // EGNE FRISTER (239) kan fjernes — de er hennes. En lovpålagt frist kan
   // ikke: den gjelder enten hun liker det eller ei.
@@ -389,7 +505,16 @@ export function visFristrapport(kropp, ctx, tilbake, aar) {
       el("td", { text: x.levert ? dato(x.levert)
         : (x.bortfalt ? dato(x.bortfalt) : "") }),
       el("td", { text: x.levert_av || x.ansvarlig || "" }),
-      el("td", { text: x.kvittering_ref || x.begrunnelse || "" }));
+      el("td", {}, x.kvittering_ref || x.begrunnelse || "",
+        ...(x.vedlegg ? [" ", (() => {
+          const b = el("button", { type: "button",
+            class: "knapp liten ikke-print",
+            text: t("ui.lovfrister.vedlegg.last_ned"),
+            "aria-label": `${t("ui.lovfrister.vedlegg.last_ned")}: ${x.tittel}` });
+          b.addEventListener("click", () => lastNed(x.plikt_id, ctx));
+          return b;
+        })(), el("span", { class: "lf-vedlegg-merke",
+          text: ` ${t("ui.lovfrister.vedlegg.finnes")}` })] : [])));
     sett(kropp, el("section", { class: "kort lf-rapport",
       "aria-labelledby": "lf-rapport-t" },
       el("h2", { id: "lf-rapport-t", tabindex: "-1",
