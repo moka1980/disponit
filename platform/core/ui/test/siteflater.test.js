@@ -108,7 +108,12 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   assert.equal(app.querySelectorAll(".site-home-handlinger .primar").length, 1,
     "forsiden har ikke nøyaktig én visuelt primær handling i heroen");
   assert.equal(app.querySelectorAll(".site-kontrollflyt li").length, 4,
-    "kontrollflyten viser ikke hele veien handling → policy → utfall → spor");
+    "heroen viser ikke hele veien fra «hvem er dere» til «levert»");
+  // FRISTVAKTEN ER DET FORSIDEN HANDLER OM (eier 27/11 og 29/11).
+  assert.equal(app.querySelector("h1").textContent, t("site.home.tittel"));
+  assert.equal(app.querySelectorAll(
+    '[aria-labelledby="fristvakt-tittel"] .site-prinsipp').length, 6);
+  assert.ok(app.textContent.includes(t("site.frist.ansvar_tittel")));
   assert.ok(!app.textContent.includes(t("site.katalog.m42.navn")),
     "modulkatalogen ligger fortsatt som en lang liste på forsiden");
   assert.equal(app.querySelectorAll('form[action="/v1/oidc/start"]').length, 0,
