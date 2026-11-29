@@ -7423,6 +7423,8 @@
   "ui.lovfrister.bransje": "Bransje",
   "ui.lovfrister.bransje_mangler": "Nytt: plikter som gjelder bransjen deres. Hent næringskoden fra Enhetsregisteret, så legges de inn.",
   "ui.lovfrister.bransje_hent": "Hent bransjen",
+  "ui.lovfrister.bransje_uten_orgnr": "Nytt: plikter som gjelder bransjen deres. Legg inn org.nr., så henter vi bransjen og legger dem inn.",
+  "ui.lovfrister.bransje_legg_inn": "Legg inn org.nr.",
   "ui.lovfrister.bransje_ukjent": "Enhetsregisteret har ingen næringskode for firmaet. Legg den inn under «Endre» nederst på siden.",
   "ui.lovfrister.lag": "Lag fristene mine",
   "ui.lovfrister.lagre": "Lagre og oppdater fristene",

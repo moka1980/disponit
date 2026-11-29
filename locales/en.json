@@ -7423,6 +7423,8 @@
   "ui.lovfrister.bransje": "Industry",
   "ui.lovfrister.bransje_mangler": "New: duties that apply to your industry. Fetch the industry code from the business register and they are added.",
   "ui.lovfrister.bransje_hent": "Fetch the industry",
+  "ui.lovfrister.bransje_uten_orgnr": "New: duties that apply to your industry. Add the organisation number and we fetch the industry and add them.",
+  "ui.lovfrister.bransje_legg_inn": "Add organisation number",
   "ui.lovfrister.bransje_ukjent": "The business register has no industry code for the company. Add it under “Change” at the bottom of the page.",
   "ui.lovfrister.lag": "Create my deadlines",
   "ui.lovfrister.lagre": "Save and update the deadlines",

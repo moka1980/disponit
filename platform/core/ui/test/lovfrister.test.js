@@ -632,3 +632,25 @@ test("Frister: årsrapporten er en tabell som kan skrives ut", async () => {
     assert.equal(document.body.classList.contains("lf-skriver"), false);
   } finally { globalThis.fetch = orig; }
 });
+
+// Eier 29/11: «jeg finner ikke Hent bransjen» — profilen hadde ikke org.nr.
+// MUTASJON SOM DREPER DENNE: vis linjen bare når org.nr. er kjent.
+test("Frister: uten org.nr. viser bransjelinjen veien til skjemaet",
+  async () => {
+    SVAR = { profil: { orgnummer: null, orgform: "AS", mva: true,
+      ansatte: false, kilde: "manuell", naeringskode: null },
+      frister: [], nye_i_katalogen: 0,
+      kalender: { aktiv: false, opprettet: null } };
+    const m = nyHoved();
+    visLovfrister(m, ctx);
+    const knapp = () => [...m.querySelectorAll("button")]
+      .find((b) => b.textContent === t("ui.lovfrister.bransje_legg_inn"));
+    assert.ok(await vent(() => knapp()));
+    assert.equal([...m.querySelectorAll("button")].find((b) => b.textContent
+      === t("ui.lovfrister.bransje_hent")), undefined);
+    assert.equal(m.querySelector("#lf-orgnr"), null);
+    knapp().click();
+    assert.ok(m.querySelector("#lf-orgnr"), "skjemaet åpnes");
+    assert.equal(document.activeElement, m.querySelector("#lf-orgnr"));
+    assert.ok(m.querySelector("#lf-naering"));
+  });
