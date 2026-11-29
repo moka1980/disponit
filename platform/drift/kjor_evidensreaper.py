@@ -41,6 +41,10 @@ def main() -> int:
         return 1
     try:
         r = evidensreaper.kjor(conn)
+        # 253: KUNDEVAKTEN. Den eneste delen av denne timeren som går ut
+        # av huset — til Brønnøysundregistrene, gjennom M-48s dører.
+        from . import kundevakt
+        kv = kundevakt.kjor(conn)
     finally:
         try:
             conn.close()
@@ -84,12 +88,17 @@ def main() -> int:
                       "velkomst": r.velkomst,
                       "velkomst_feilet": int(r.velkomst_feilet),
                       "katalogvarsel": r.katalogvarsel,
-                      "katalogvarsel_feilet": int(r.katalogvarsel_feilet)}))
+                      "katalogvarsel_feilet": int(r.katalogvarsel_feilet),
+                      "kundevakt_sjekket": kv.sjekket,
+                      "kundevakt_endringer": kv.endringer,
+                      "kundevakt_utsatt": kv.utsatt,
+                      "kundevakt_feilet": int(kv.feilet)}))
     return 1 if (r.feilet or r.kandidatdata_feilet
                  or r.epostdata_feilet or r.partsdata_feilet
                  or r.proveutlop_feilet or r.lovfrister_feilet
                  or r.ukesbrev_feilet or r.forfalt_feilet
-                 or r.velkomst_feilet or r.katalogvarsel_feilet) else 0
+                 or r.velkomst_feilet or r.katalogvarsel_feilet
+                 or kv.feilet) else 0
 
 
 if __name__ == "__main__":       # pragma: no cover

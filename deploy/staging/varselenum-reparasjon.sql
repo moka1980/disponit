@@ -81,7 +81,8 @@ DECLARE
       'lisensutlop',
       'sveip_uteblitt',
       'fristoversikt',
-      'frist_forfalt'];
+      'frist_forfalt',
+      'motpart_endret'];
   v_ressurs TEXT[] := ARRAY[
       'policyutkast',
       'modultoken',
@@ -91,7 +92,8 @@ DECLARE
       'selvtest',
       'plikt',
       'lisens',
-      'sveipestatus'];
+      'sveipestatus',
+      'motpart'];
   r RECORD; v_def TEXT; v_onsket TEXT; v_ulovlige TEXT; v_forst TEXT;
 BEGIN
   IF to_regclass('public.varsel') IS NULL THEN
