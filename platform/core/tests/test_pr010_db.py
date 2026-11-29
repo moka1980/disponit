@@ -320,7 +320,17 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
         # `leser` som kunne det, kunne avsluttet firmaet på vei ut døra.
         # Døra går én vei (201), så scopet kan ikke brukes til å GI seg noe.
         "part:administrer", "firma:inviter", "firma:blimed",
-        "firma:avslutt"}
+        "firma:avslutt",
+        # 245: `frist:lever` — kvitteringen på en frist. Samme klasse som
+        # de andre: retten til å FØRE et register (basen krever
+        # kvitteringen), aldri en stående fullmakt. Admin hadde den fra
+        # før gjennom `bestilling:opprett`; scopet er skilt ut så
+        # regnskapsføreren kan ha det ALENE.
+        "frist:lever"}
+    # 245: regnskapsføreren er den andre rollen med et muterende scope
+    # over firmaets data — og den har nøyaktig ett.
+    assert ROLLE_TIL_SCOPES["regnskapsforer"] - LESESCOPES == {
+        "firma:blimed", "frist:lever"}
     # 27/11: `firma:eksport` er LESENDE (GET, i LESESCOPES) og står derfor
     # ikke over — men den er admins ALENE: fila samler alt firmaet har,
     # også det en `leser` ikke får se modul for modul.
