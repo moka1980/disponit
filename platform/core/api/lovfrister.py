@@ -179,6 +179,78 @@ def _registeret(conn, tenant: str) -> list[dict]:
                 " FROM m21_plikter(%s,%s)", (tenant, 500)).fetchall()]
 
 
+def aarsrapport(conn, tenant: str, aar: int | None,
+                idag: datetime.date) -> dict:
+    """Årsrapporten (punkt 4): hver frist i året, hva som skjedde med den,
+    når, av hvem og med hvilken kvittering. Til bank, revisor og styre —
+    og til eieren selv. Ren lesing av M-21; ingenting lagres."""
+    from . import medlemmer as medlemsmodul
+    navn = {m["bruker_id"]: m["navn"]
+            for m in medlemsmodul.svar_for(conn, tenant)["medlemmer"]}
+    rader = conn.execute(
+        "SELECT plikt_id, tittel, kilde, frist_ts, status, kvittering_ref,"
+        " lukket_ts, lukket_av, bortfall_begrunnelse, bortfalt_ts, eier_navn"
+        " FROM m21_plikter(%s,%s)", (tenant, 500)).fetchall()
+    alle = []
+    for (pid, tittel, kilde, frist_ts, status, kvittering, lukket_ts,
+         lukket_av, begrunnelse, bortfalt_ts, eier_navn) in rader:
+        frist = frist_ts.astimezone(OSLO).date()
+        levert = lukket_ts.astimezone(OSLO).date() if lukket_ts else None
+        if status == "lukket":
+            utfall = "levert_sent" if levert and levert > frist else "levert"
+        elif status == "bortfalt":
+            utfall = "bortfalt"
+        else:
+            utfall = "forfalt" if frist < idag else "apen"
+        alle.append({
+            "plikt_id": str(pid), "frist": frist, "tittel": tittel,
+            "hjemmel": None if kilde == EGEN_KILDE
+            else kilde.split(" — ", 1)[0],
+            "utfall": utfall,
+            "levert": levert.isoformat() if levert else None,
+            "levert_av": navn.get(lukket_av) if status == "lukket" else None,
+            "kvittering_ref": kvittering if status == "lukket" else None,
+            "begrunnelse": begrunnelse if status == "bortfalt" else None,
+            "bortfalt": bortfalt_ts.astimezone(OSLO).date().isoformat()
+            if bortfalt_ts else None,
+            "ansvarlig": eier_navn if status == "apen" else None})
+    valg = sorted({r["frist"].year for r in alle} | {idag.year},
+                  reverse=True)
+    if aar is None or aar not in valg:
+        aar = idag.year
+    utvalg = sorted((r for r in alle if r["frist"].year == aar),
+                    key=lambda r: (r["frist"], r["tittel"], r["plikt_id"]))
+    tall = {u: sum(1 for r in utvalg if r["utfall"] == u)
+            for u in ("levert", "levert_sent", "apen", "forfalt",
+                      "bortfalt")}
+    firma = None
+    try:
+        with conn.transaction():
+            f = conn.execute("SELECT navn, orgnummer FROM firma_hent(%s)",
+                             (tenant,)).fetchone()
+        if f:
+            firma = {"navn": f[0], "orgnummer": f[1]}
+    except Exception:                                       # noqa: BLE001
+        firma = None
+    return {"aar": aar, "aar_valg": valg, "firma": firma,
+            "laget": idag.isoformat(), "tall": tall,
+            "rader": [{**r, "frist": r["frist"].isoformat()}
+                      for r in utvalg]}
+
+
+def rapport_endepunkt(tjeneste, request):
+    """GET /v1/lovfrister/rapport?aar=ÅÅÅÅ (decisions:read)."""
+    from .lesing import _les, kanonisk_json
+
+    def _fn(conn, auth, rid):
+        raa = request.query_params.get("aar")
+        aar = int(raa) if raa and re.fullmatch(r"[0-9]{4}", raa) else None
+        svar = aarsrapport(conn, auth.tenant, aar, i_dag())
+        svar["request_id"] = rid
+        return kanonisk_json(svar, 200, {"x-request-id": rid})
+    return _les(tjeneste, request, "decisions:read", _fn)
+
+
 def varsler_til(conn, tenant: str, register: list[dict],
                 bid: str | None) -> dict:
     """Hvem får varslene for de åpne fristene (241)? Varselet går til

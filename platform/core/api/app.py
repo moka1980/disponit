@@ -3660,6 +3660,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def lovfrister_ansvar(request: Request) -> Response:
         return lovfristmodul.ansvar_endepunkt(tjeneste, request)
 
+    def lovfrister_rapport(request: Request) -> Response:
+        return lovfristmodul.rapport_endepunkt(tjeneste, request)
+
     def lovfrister_kalender_lag(request: Request) -> Response:
         return lovfristmodul.kalender_lag_endepunkt(tjeneste, request)
 
@@ -4831,6 +4834,7 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/lovfrister", lovfrister_lagre, methods=["POST"]),
         Route("/v1/lovfrister/oppslag", lovfrister_oppslag,
               methods=["POST"]),
+        Route("/v1/lovfrister/rapport", lovfrister_rapport, methods=["GET"]),
         Route("/v1/lovfrister/egen", lovfrister_egen, methods=["POST"]),
         Route("/v1/lovfrister/overta", lovfrister_overta, methods=["POST"]),
         Route("/v1/lovfrister/ansvar", lovfrister_ansvar, methods=["POST"]),
@@ -6540,6 +6544,7 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     # 239: egne frister og kalenderlenken. Selve kalenderfila hentes av et
     # kalenderprogram UTEN økt — lenken (256 biter, bare hashen lagret) er
     # nøkkelen.
+    ("GET",  "/v1/lovfrister/rapport"):      "decisions:read",
     ("POST", "/v1/lovfrister/egen"):         "bestilling:opprett",
     ("POST", "/v1/lovfrister/overta"):       "bestilling:opprett",
     ("POST", "/v1/lovfrister/ansvar"):       "bestilling:opprett",
