@@ -80,11 +80,14 @@ def main() -> int:
                       "ukesbrev": r.ukesbrev,
                       "ukesbrev_feilet": int(r.ukesbrev_feilet),
                       "forfalt": r.forfalt,
-                      "forfalt_feilet": int(r.forfalt_feilet)}))
+                      "forfalt_feilet": int(r.forfalt_feilet),
+                      "velkomst": r.velkomst,
+                      "velkomst_feilet": int(r.velkomst_feilet)}))
     return 1 if (r.feilet or r.kandidatdata_feilet
                  or r.epostdata_feilet or r.partsdata_feilet
                  or r.proveutlop_feilet or r.lovfrister_feilet
-                 or r.ukesbrev_feilet or r.forfalt_feilet) else 0
+                 or r.ukesbrev_feilet or r.forfalt_feilet
+                 or r.velkomst_feilet) else 0
 
 
 if __name__ == "__main__":       # pragma: no cover

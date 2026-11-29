@@ -333,7 +333,10 @@ export function visFirmaregistrering(hoved, ctx) {
       const frist = String(svar.prove_utloper || "").slice(0, 10)
         .split("-").reverse().join(".");
       const videre = ctx && ctx.providerId
-        ? firmabytteSkjema(svar.tenant, ctx.providerId, "/")
+        // RETT TIL FRISTENE (251): det er det hun kom for. `visning=` er
+        // dyplenken skallet alt forstår, og den overlever innloggingsrunden
+        // (et #-ledd gjør det ikke).
+        ? firmabytteSkjema(svar.tenant, ctx.providerId, "/?visning=lovfrister")
         : null;
       if (videre) {
         videre.append(el("button", { type: "submit", class: "knapp primar",

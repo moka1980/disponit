@@ -3660,6 +3660,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def lovfrister_ansvar(request: Request) -> Response:
         return lovfristmodul.ansvar_endepunkt(tjeneste, request)
 
+    def lovfrister_mine_firmaer(request: Request) -> Response:
+        return lovfristmodul.mine_firmaer_endepunkt(tjeneste, request)
+
     def lovfrister_rapport(request: Request) -> Response:
         return lovfristmodul.rapport_endepunkt(tjeneste, request)
 
@@ -3668,6 +3671,12 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
 
     def lovfrister_vedlegg(request: Request) -> Response:
         return lovfristmodul.vedlegg_endepunkt(tjeneste, request)
+
+    def lovfrister_vedlegg_del(request: Request) -> Response:
+        return lovfristmodul.vedlegg_del_endepunkt(tjeneste, request)
+
+    def lovfrister_vedlegg_fullfor(request: Request) -> Response:
+        return lovfristmodul.vedlegg_fullfor_endepunkt(tjeneste, request)
 
     def lovfrister_vedlegg_les(request: Request) -> Response:
         return lovfristmodul.vedlegg_les_endepunkt(tjeneste, request)
@@ -4853,9 +4862,15 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/lovfrister/oppslag", lovfrister_oppslag,
               methods=["POST"]),
         Route("/v1/lovfrister/rapport", lovfrister_rapport, methods=["GET"]),
+        Route("/v1/lovfrister/mine-firmaer", lovfrister_mine_firmaer,
+              methods=["GET"]),
         Route("/v1/lovfrister/levert", lovfrister_levert, methods=["POST"]),
         Route("/v1/lovfrister/kvittering", lovfrister_vedlegg,
               methods=["POST"]),
+        Route("/v1/lovfrister/kvittering/del", lovfrister_vedlegg_del,
+              methods=["POST"]),
+        Route("/v1/lovfrister/kvittering/fullfor",
+              lovfrister_vedlegg_fullfor, methods=["POST"]),
         Route("/v1/lovfrister/kvittering/{plikt_id:uuid}",
               lovfrister_vedlegg_les, methods=["GET"]),
         Route("/v1/lovfrister/ukesbrev", lovfrister_ukesbrev,
@@ -6584,9 +6599,12 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     # kalenderprogram UTEN økt — lenken (256 biter, bare hashen lagret) er
     # nøkkelen.
     ("GET",  "/v1/lovfrister/rapport"):      "frist:read",
+    ("GET",  "/v1/lovfrister/mine-firmaer"): "frist:read",
     ("POST", "/v1/lovfrister/levert"):       "frist:lever",
     # 248: kvitteringen som fil.
     ("POST", "/v1/lovfrister/kvittering"):   "frist:lever",
+    ("POST", "/v1/lovfrister/kvittering/del"): "frist:lever",
+    ("POST", "/v1/lovfrister/kvittering/fullfor"): "frist:lever",
     ("GET",  "/v1/lovfrister/kvittering/{plikt_id:uuid}"): "frist:read",
     ("POST", "/v1/lovfrister/egen"):         "bestilling:opprett",
     ("POST", "/v1/lovfrister/overta"):       "bestilling:opprett",

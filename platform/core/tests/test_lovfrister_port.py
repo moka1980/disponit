@@ -1508,3 +1508,237 @@ def test_forfaltvarselets_tekst_kan_rendres():
             encoding="utf-8"))["varsel.frist_forfalt"]
         for felt in ("{tittel}", "{frist}", "{ansvarlig}"):
             assert felt in tekst, (sprak, felt)
+
+
+# ---------------------------------------------------------------------------
+# 250: større kvitteringer, i deler
+#
+# MUTASJONER SOM DREPER DISSE: sett sammen delene i den rekkefølgen de kom
+# (ikke etter nr), godta en ufullstendig opplasting, la delene ligge igjen
+# etter sammensetting, stol på første del for typen uten å dømme den
+# ferdige fila.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_stor_kvittering_sendes_i_deler(klient, ren_katalog):
+    tenant, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).json()
+    pid = d["frister"][0]["plikt_id"]
+    # 400 000 byte JPEG-lignende innhold: tre deler.
+    fil = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 1562 + b"slutt"
+    deler = [fil[i:i + 150_000] for i in range(0, len(fil), 150_000)]
+    assert len(deler) == 3
+    opp = secrets.token_hex(16)
+
+    def del_(nr, innhold, opplasting=opp, plikt=pid, cc=c, hh=h):
+        return klient.post("/v1/lovfrister/kvittering/del", cookies=cc,
+                           headers=_idem(hh), json={
+                               "plikt_id": plikt, "opplasting": opplasting,
+                               "nr": nr, "innhold_b64": _b64(innhold)})
+
+    def fullfor(antall, opplasting=opp):
+        return klient.post("/v1/lovfrister/kvittering/fullfor", cookies=c,
+                           headers=_idem(h), json={
+                               "plikt_id": pid, "opplasting": opplasting,
+                               "antall": antall, "filnavn": "bilde.jpg"})
+
+    # Delene kommer i FEIL rekkefølge; nummeret avgjør.
+    for nr in (2, 0):
+        assert del_(nr, deler[nr]).status_code == 200
+    # Ufullstendig: nektes, og ingenting er lagret.
+    assert fullfor(3).status_code == 400
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).status_code == 404
+    assert del_(1, deler[1]).status_code == 200
+    # Feil antall nektes også.
+    assert fullfor(2).status_code == 400
+    r = fullfor(3)
+    assert r.status_code == 200, r.text
+    v = next(f for f in r.json()["frister"] if f["plikt_id"] == pid)["vedlegg"]
+    assert (v["filnavn"], v["storrelse"]) == ("bilde.jpg", len(fil))
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).content == fil
+    # Delene er ryddet: samme opplasting kan ikke fullføres en gang til.
+    assert fullfor(3).status_code == 400
+
+    # Feil type avvises på første del …
+    assert del_(0, b"<html>ikke en kvittering</html>",
+                opplasting=secrets.token_hex(16)).status_code == 400
+    # … og den ferdige fila dømmes også: første del mangler signaturen
+    # fordi den ble sendt som del 1.
+    lur = secrets.token_hex(16)
+    assert del_(1, b"\xff\xd8\xff" + b"x" * 50, opplasting=lur
+                ).status_code == 200
+    assert klient.post("/v1/lovfrister/kvittering/fullfor", cookies=c,
+                       headers=_idem(h), json={
+                           "plikt_id": pid, "opplasting": lur, "antall": 1,
+                           "filnavn": "x.jpg"}).status_code == 400
+    for kropp in ({"nr": 30}, {"nr": -1}, {"opplasting": "kort"},
+                  {"innhold_b64": ""}):
+        assert klient.post("/v1/lovfrister/kvittering/del", cookies=c,
+                           headers=_idem(h), json={
+                               "plikt_id": pid, "opplasting": opp, "nr": 0,
+                               "innhold_b64": _b64(deler[0]), **kropp}
+                           ).status_code == 400, kropp
+    # Et annet firma kan ikke legge deler på denne fristen, og en leser
+    # kan ikke laste opp.
+    _annet, c2, h2 = _kunde()
+    assert del_(0, deler[0], cc=c2, hh=h2).status_code == 404
+    lc, lh = _kollega(tenant, navn="leser", rolle="leser")
+    assert del_(0, deler[0], cc=lc, hh=lh).status_code == 403
+    # Fila som sto, står.
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).content == fil
+
+
+# ---------------------------------------------------------------------------
+# Alle firmaene: den samlede oversikten for den som er medlem av flere
+#
+# MUTASJONER SOM DREPER DISSE: ta med et firma hun ikke er medlem av, ta med
+# et firma der rollen ikke gir `frist:read`, la konteksten stå på det siste
+# firmaet etter kallet, ta med et firma der medlemskapet er avsluttet.
+# ---------------------------------------------------------------------------
+
+def _medlem_i(tenant, sub, rolle, aktiv=True):
+    """En EKSISTERENDE identitet blir medlem i enda et firma."""
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "lovfrister")
+        m.execute(
+            "INSERT INTO brukermedlemskap (tenant, bruker_id, roller, aktiv)"
+            " SELECT %s, bruker_id, ARRAY[%s], %s FROM brukeridentitet"
+            "  WHERE sub = %s", (tenant, rolle, aktiv, sub))
+        m.commit()
+    finally:
+        m.close()
+
+
+@pg
+def test_regnskapsforeren_ser_alle_klientene_samlet(klient):
+    idag = datetime.date.today()
+
+    def firma_med(frister):
+        tenant, c, h = _kunde()
+        for tittel, dager in frister:
+            assert klient.post(
+                "/v1/lovfrister/egen", cookies=c, headers=_idem(h),
+                json={"tittel": tittel, "frist": (
+                    idag + datetime.timedelta(days=dager)).isoformat()}
+            ).status_code == 200
+        return tenant
+
+    a = firma_med([("A forfalt", -3), ("A snart", 5)])
+    b = firma_med([("B snart", 2), ("B senere", 80)])
+    c_ = firma_med([("C hemmelig", 1)])          # ikke medlem
+    d = firma_med([("D uten rett", 1)])          # medlem, men feil rolle
+    e = firma_med([("E sluttet", 1)])            # medlemskapet er avsluttet
+    # Regnskapsføreren er hjemme i firma A …
+    rc, _rh = _kollega(a, navn="regnskap", rolle="regnskapsforer")
+    sub = f"{a}-regnskap"
+    # … og medlem i B (regnskapsfører), D (registrant-rolle uten
+    # frist:read) og E (ikke lenger aktiv).
+    _medlem_i(b, sub, "regnskapsforer")
+    _medlem_i(d, sub, "registrant")
+    _medlem_i(e, sub, "regnskapsforer", aktiv=False)
+
+    r = klient.get("/v1/lovfrister/mine-firmaer", cookies=rc)
+    assert r.status_code == 200, r.text
+    firmaer = r.json()["firmaer"]
+    assert [f["tenant"] for f in firmaer] == [a, b], firmaer
+    fa, fb = firmaer
+    assert (fa["her"], fa["forfalt"], fa["snart"]) == (True, 1, 1)
+    assert fa["neste"]["tittel"] == "A snart"
+    assert (fb["her"], fb["forfalt"], fb["snart"]) == (False, 0, 1)
+    assert fb["neste"]["tittel"] == "B snart"
+    assert c_ not in str(firmaer) and "hemmelig" not in r.text
+    assert "uten rett" not in r.text and "sluttet" not in r.text
+    # Konteksten står på hennes eget firma etterpå: neste kall ser A.
+    titler = {f["tittel"] for f in klient.get(
+        "/v1/lovfrister", cookies=rc).json()["frister"]}
+    assert titler == {"A forfalt", "A snart"}
+    assert klient.get("/v1/lovfrister/mine-firmaer").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# 251: velkomsten dagen etter
+#
+# MUTASJONER SOM DREPER DISSE: send velkomsten med én gang firmaet er
+# opprettet, send den hver kjøring, send den til et firma som er en uke
+# gammelt, send den til en som ikke er administrator.
+# ---------------------------------------------------------------------------
+
+def _opprett_firma(tenant, opprettet):
+    """Raden i `firma` for et testfirma, opprettet på et gitt tidspunkt."""
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "velkomsttest")
+        m.execute(
+            "INSERT INTO firma (tenant, navn, status, prove_utloper,"
+            " opprettet, endret_av) VALUES (%s,%s,'prove',"
+            " current_date + 30, %s, 'test')",
+            (tenant, f"Firma {tenant}", opprettet))
+        m.commit()
+    finally:
+        m.close()
+
+
+def _velkomster(tenant):
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "velkomsttest")
+        return [r[0] for r in m.execute(
+            "SELECT b.sub FROM varsel v JOIN brukeridentitet b"
+            "   ON b.bruker_id = v.bruker_id"
+            " WHERE v.tenant = %s AND v.tekstnokkel = 'varsel.velkomst'"
+            " ORDER BY v.id", (tenant,)).fetchall()]
+    finally:
+        m.rollback()
+        m.close()
+
+
+@pg
+def test_velkomsten_kommer_dagen_etter_og_bare_en_gang(klient):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    ny, _c, _h = _kunde()
+    i_gaar, c, _h2 = _kunde()
+    gammel, _c3, _h3 = _kunde()
+    # Alderen regnes fra tidspunktet sveipen blir spurt om (i dag kl. 12
+    # norsk tid), ikke fra når testen tilfeldigvis kjører.
+    naa = _klokka(12)
+    for tenant, timer in ((ny, 2), (i_gaar, 26), (gammel, 24 * 7)):
+        _opprett_firma(tenant, naa - datetime.timedelta(hours=timer))
+    _kollega(i_gaar, navn="leser", rolle="leser")
+    rp, _rolle = _reaperkobling()
+    try:
+        # Om natten: ingenting.
+        res = evidensreaper.kjor(rp, velkomst_naa=_klokka(3))
+        assert not res.velkomst_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert _velkomster(i_gaar) == []
+        res = evidensreaper.kjor(rp, velkomst_naa=naa)
+        assert not res.velkomst_feilet and res.velkomst >= 1
+        evidensreaper.kjor(rp, velkomst_naa=naa
+                           + datetime.timedelta(minutes=5))
+    finally:
+        rp.close()
+    assert _velkomster(i_gaar) == [f"{i_gaar}-admin"], "bare administratoren"
+    assert _velkomster(ny) == [] and _velkomster(gammel) == []
+    # Hun ser den som et varsel — også på Frister-siden.
+    assert klient.get("/v1/lovfrister", cookies=c).json()["mine_varsler"][0][
+        "tekstnokkel"] == "varsel.velkomst"
+
+
+def test_velkomstens_tekst_finnes_i_begge_spraak():
+    import json
+    import pathlib
+    rot = pathlib.Path(__file__).resolve().parents[3]
+    for sprak in ("nb", "en"):
+        tekst = json.loads((rot / "locales" / f"{sprak}.json").read_text(
+            encoding="utf-8"))["varsel.velkomst"]
+        assert "{" not in tekst and len(tekst) > 40

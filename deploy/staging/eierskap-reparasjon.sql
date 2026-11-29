@@ -104,6 +104,7 @@ INSERT INTO _design VALUES
     -- som reaperen over: den skal treffe hvert firmas frist, og det finnes
     -- ingen ett-tenant-kontekst som er riktig å sette.
     ('FUNCTION', 'firma_sveip_proveutlop(integer)',                   'disponit_m37_claimer'),
+    ('FUNCTION', 'firma_koe_velkomst(integer,timestamp with time zone)', 'disponit_m37_claimer'),
     ('FUNCTION', 'bruk_kvitteringskapabilitet(text,text)',           'disponit_m37_claimer'),
     ('FUNCTION', 'claim_neste_oppdrag(text,text[],text,integer,text,text,bigint)', 'disponit_m37_claimer'),
     -- 063 (#165): fornyelsesveien — claim-livssyklussteg, claimers eie.
@@ -1942,7 +1943,10 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'fristkvittering_les(text,uuid)',                           'disponit_plattform_eier'),
     -- 249: ukesbrevet av/paa per firma.
     ('FUNCTION', 'firma_fristvalg_les(text)',                                'disponit_plattform_eier'),
-    ('FUNCTION', 'firma_fristvalg_sett(text,boolean,text)',                  'disponit_plattform_eier');
+    ('FUNCTION', 'firma_fristvalg_sett(text,boolean,text)',                  'disponit_plattform_eier'),
+    -- 250: stoerre kvitteringer, i deler.
+    ('FUNCTION', 'fristkvittering_del_sett(text,uuid,text,integer,bytea)',   'disponit_plattform_eier'),
+    ('FUNCTION', 'fristkvittering_fullfor(text,uuid,text,integer,text,text)', 'disponit_plattform_eier');
 
 DO $$
 DECLARE

@@ -260,6 +260,79 @@ def aarsrapport(conn, tenant: str, aar: int | None,
                       for r in utvalg]}
 
 
+#: Hvor mange firmaer den samlede oversikten går gjennom.
+MAKS_FIRMAER = 50
+
+
+def mine_firmaer(conn, bid: str, naa_tenant: str, aktor: str, rid: str,
+                 idag: datetime.date) -> list[dict]:
+    """Fristene i ALLE firmaene innloggeren er medlem av — én linje per
+    firma. Regnskapsføreren med ti klienter slipper å bytte firma ti
+    ganger for å se hvem som har noe som haster.
+
+    AUTORITETEN ER MEDLEMSKAPET I HVERT FIRMA, ikke økten: for hvert firma
+    settes konteksten til DET firmaet, og medlemskapet leses der (RLS) —
+    aktivt, og med en rolle som gir `frist:read`. Et firma hun ikke har
+    den retten i, er ikke med. Ingenting annet enn tallene og neste frist
+    forlater firmaet sitt."""
+    from db.pg import sett_kontekst
+
+    from . import sesjon as sesjonmodul
+    from .autorisasjon import scopes_for_roller
+    ut = []
+    try:
+        for tenant in sesjonmodul._firmaene_hennes(conn, bid)[:MAKS_FIRMAER]:
+            sett_kontekst(conn, tenant, aktor, rid)
+            rad = conn.execute(
+                "SELECT roller FROM brukermedlemskap"
+                " WHERE tenant = %s AND bruker_id = %s AND aktiv",
+                (tenant, bid)).fetchone()
+            if rad is None or "frist:read" not in scopes_for_roller(rad[0]):
+                continue
+            try:
+                with conn.transaction():
+                    f = conn.execute(
+                        "SELECT navn, status FROM firma_hent(%s)",
+                        (tenant,)).fetchone()
+            except Exception:                               # noqa: BLE001
+                f = None
+            if f is not None and f[1] == "stengt":
+                continue
+            aapne = [p for p in _registeret(conn, tenant)
+                     if p["status"] == "apen"]
+            kommer = sorted((p for p in aapne if p["frist"] >= idag),
+                            key=lambda p: (p["frist"], p["tittel"]))
+            ut.append({
+                "tenant": tenant, "navn": f[0] if f else tenant,
+                "her": tenant == naa_tenant,
+                "forfalt": sum(1 for p in aapne if p["frist"] < idag),
+                "snart": sum(1 for p in kommer
+                             if (p["frist"] - idag).days <= 30),
+                "mine": sum(1 for p in aapne if p["eier"] == bid),
+                "neste": {"frist": kommer[0]["frist"].isoformat(),
+                          "tittel": kommer[0]["tittel"]} if kommer else None})
+    finally:
+        sett_kontekst(conn, naa_tenant, aktor, rid)
+    # Det som haster, øverst: forfalt først, så nærmeste frist.
+    ut.sort(key=lambda x: (-x["forfalt"],
+                           x["neste"]["frist"] if x["neste"] else "9999",
+                           x["navn"]))
+    return ut
+
+
+def mine_firmaer_endepunkt(tjeneste, request):
+    """GET /v1/lovfrister/mine-firmaer (frist:read)."""
+    from .lesing import _les, kanonisk_json
+
+    def _fn(conn, auth, rid):
+        bid = (getattr(auth, "token_id", "") or "").split("sesjon:", 1)[-1]
+        firmaer = mine_firmaer(conn, bid, auth.tenant, auth.aktor, rid,
+                               i_dag()) if bid else []
+        return kanonisk_json({"firmaer": firmaer, "request_id": rid}, 200,
+                             {"x-request-id": rid})
+    return _les(tjeneste, request, "frist:read", _fn)
+
+
 def rapport_endepunkt(tjeneste, request):
     """GET /v1/lovfrister/rapport?aar=ÅÅÅÅ (frist:read)."""
     from .lesing import _les, kanonisk_json
@@ -806,6 +879,122 @@ def vedlegg_endepunkt(tjeneste, request):
             conn.execute(
                 "SELECT fristkvittering_sett(%s,%s,%s,%s,%s,%s)",
                 (tenant, pid, navn, mediatype, innhold, bid))
+        return _ok_lagret(conn, svar_for(conn, tenant, bid), rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+#: Taket på den ferdige fila når den sendes i deler (250), og på antallet.
+MAKS_VEDLEGG_SAMLET = 4_000_000
+MAKS_DELER = 30
+_OPPLASTING = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def _filnavn(raa) -> str | None:
+    if not isinstance(raa, str) or not raa.strip():
+        return None
+    return _FILNAVN_UT.sub("_", raa.strip().replace("\\", "/")
+                           .rsplit("/", 1)[-1])[:120] or "kvittering"
+
+
+def vedlegg_del_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/kvittering/del (frist:lever, idem) —
+    {plikt_id, opplasting, nr, innhold_b64}. Én del av en større fil; se
+    `vedlegg_fullfor_endepunkt`."""
+    import base64
+    import binascii
+
+    import psycopg
+
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _krev_idem,
+                                   _kropp, _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, _bid = _browserkontekst(tjeneste, request, conn, rid,
+                                        "frist:lever")
+        _krev_idem(request, rid)
+        k = _kropp(request)
+        try:
+            pid = uuidlib.UUID(str(k.get("plikt_id")))
+        except ValueError:
+            return _feil("request_feilformet", rid, 400, detalj="plikt_id")
+        opplasting, nr = k.get("opplasting"), k.get("nr")
+        if not isinstance(opplasting, str) \
+                or not _OPPLASTING.match(opplasting):
+            return _feil("request_feilformet", rid, 400, detalj="opplasting")
+        if isinstance(nr, bool) or not isinstance(nr, int) \
+                or not 0 <= nr < MAKS_DELER:
+            return _feil("request_feilformet", rid, 400, detalj="nr")
+        raa = k.get("innhold_b64")
+        try:
+            innhold = base64.b64decode(raa, validate=True) \
+                if isinstance(raa, str) and raa else b""
+        except (binascii.Error, ValueError):
+            innhold = b""
+        if not 0 < len(innhold) <= MAKS_VEDLEGG:
+            return _feil("request_feilformet", rid, 400, detalj="innhold")
+        # Feil type avvises på FØRSTE del — ikke etter at alt er sendt.
+        if nr == 0 and not any(innhold.startswith(sig)
+                               for sig, _m in _SIGNATURER):
+            return _feil("request_feilformet", rid, 400,
+                         detalj="bare PDF, PNG eller JPEG")
+        if str(pid) not in {p["plikt_id"] for p in _registeret(conn, tenant)}:
+            return _feil("ikke_funnet", rid, 404, detalj="plikt_id")
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT fristkvittering_del_sett(%s,%s,%s,%s,%s)",
+                    (tenant, pid, opplasting, nr, innhold))
+        except psycopg.errors.CheckViolation:
+            return _feil("request_feilformet", rid, 400,
+                         detalj="for mange uferdige deler")
+        return _ok_lagret(conn, {"nr": nr}, rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def vedlegg_fullfor_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/kvittering/fullfor (frist:lever, idem) —
+    {plikt_id, opplasting, antall, filnavn}. Delene settes sammen i basen,
+    som også dømmer typen på den ferdige fila."""
+    import psycopg
+
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _krev_idem,
+                                   _kropp, _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "frist:lever")
+        _krev_idem(request, rid)
+        k = _kropp(request)
+        try:
+            pid = uuidlib.UUID(str(k.get("plikt_id")))
+        except ValueError:
+            return _feil("request_feilformet", rid, 400, detalj="plikt_id")
+        opplasting, antall = k.get("opplasting"), k.get("antall")
+        if not isinstance(opplasting, str) \
+                or not _OPPLASTING.match(opplasting):
+            return _feil("request_feilformet", rid, 400, detalj="opplasting")
+        if isinstance(antall, bool) or not isinstance(antall, int) \
+                or not 1 <= antall <= MAKS_DELER:
+            return _feil("request_feilformet", rid, 400, detalj="antall")
+        navn = _filnavn(k.get("filnavn"))
+        if navn is None:
+            return _feil("request_feilformet", rid, 400, detalj="filnavn")
+        if str(pid) not in {p["plikt_id"] for p in _registeret(conn, tenant)}:
+            return _feil("ikke_funnet", rid, 404, detalj="plikt_id")
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT fristkvittering_fullfor(%s,%s,%s,%s,%s,%s)",
+                    (tenant, pid, opplasting, antall, navn, bid))
+        except psycopg.errors.CheckViolation:
+            # Deler mangler, fila er over taket, eller typen er ikke en av
+            # de tre.
+            return _feil("request_feilformet", rid, 400,
+                         detalj="fila ble ikke godtatt")
         return _ok_lagret(conn, svar_for(conn, tenant, bid), rid)
     return _med_conn(tjeneste, rid, kjor)
 

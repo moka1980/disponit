@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
 import { visLovfrister, statusTekst, varsellinje, ansvarskort,
-         visFristrapport, filTilB64, MAKS_VEDLEGG, varselkort } from "../static/js/flater/lovfrister.js";
+         visFristrapport, filTilB64, MAKS_VEDLEGG, varselkort, lastOppFil,
+         DELSTORRELSE, firmakort } from "../static/js/flater/lovfrister.js";
 import { pliktkatalogseksjon, oppstartseksjon } from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
@@ -950,3 +951,76 @@ test("Frister: regnskapsføreren ser varslene sine, eieren slår av ukesbrevet",
     assert.ok(await vent(() => r.querySelector(".lf-rad")));
     assert.equal(r.querySelector("#lf-ukesbrev"), null);
   });
+
+// 250: større filer sendes i deler.
+//
+// MUTASJONER SOM DREPER DISSE: send en stor fil i én forespørsel (serveren
+// svarer 413), send delene med samme nr, fullfør med feil antall.
+test("Frister: en stor kvittering sendes i deler og fullføres", async () => {
+  POSTER.length = 0;
+  const innhold = "x".repeat(DELSTORRELSE * 2 + 10);
+  await lastOppFil("p1", new window.File([innhold], "bilde.jpg"));
+  assert.deepEqual(POSTER.map((p) => p.sti), [
+    "/v1/lovfrister/kvittering/del", "/v1/lovfrister/kvittering/del",
+    "/v1/lovfrister/kvittering/del", "/v1/lovfrister/kvittering/fullfor"]);
+  assert.deepEqual(POSTER.slice(0, 3).map((p) => p.kropp.nr), [0, 1, 2]);
+  const opp = POSTER[0].kropp.opplasting;
+  assert.match(opp, /^[A-Za-z0-9_-]{16,64}$/);
+  assert.ok(POSTER.every((p) => p.kropp.opplasting === opp
+    && p.kropp.plikt_id === "p1"));
+  assert.equal(POSTER.slice(0, 3)
+    .map((p) => globalThis.atob(p.kropp.innhold_b64)).join(""), innhold);
+  assert.deepEqual(POSTER[3].kropp, { plikt_id: "p1", opplasting: opp,
+    antall: 3, filnavn: "bilde.jpg" });
+  // En liten fil går fortsatt i én forespørsel.
+  POSTER.length = 0;
+  await lastOppFil("p2", new window.File(["%PDF-1.4"], "k.pdf"));
+  assert.deepEqual(POSTER.map((p) => p.sti), ["/v1/lovfrister/kvittering"]);
+  assert.ok(MAKS_VEDLEGG >= 4000000);
+});
+
+// Alle firmaene.
+//
+// MUTASJONER SOM DREPER DISSE: hent oversikten også for den som har ett
+// firma, vis «Åpne» på firmaet hun står i, vis status bare som farge.
+test("Frister: den som har flere firmaer, ser dem samlet", async () => {
+  const hentet = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    if (url.split("?")[0] === "/v1/lovfrister/mine-firmaer") {
+      hentet.push(url);
+      return { ok: true, status: 200, json: async () => ({ firmaer: [
+        { tenant: "akme", navn: "Akme", her: true, forfalt: 2, snart: 3,
+          mine: 4, neste: { frist: "2099-12-07", tittel: "A-melding" } },
+        { tenant: "bolt", navn: "Bolt", her: false, forfalt: 0, snart: 1,
+          mine: 1, neste: null }] }) };
+    }
+    return orig(url, opts);
+  };
+  try {
+    const alene = firmakort({ ...ctx, firmaer: ["akme"] });
+    await vent(() => false, 20);
+    assert.equal(hentet.length, 0, "ett firma — ingen samlet oversikt");
+    assert.equal(alene.children.length, 0);
+
+    const m = nyHoved();
+    const kort = firmakort({ ...ctx, firmaer: ["akme", "bolt"],
+      providerId: "google" });
+    m.append(kort);
+    assert.ok(await vent(() => kort.querySelectorAll("li").length === 2));
+    const [a, b] = kort.querySelectorAll("li");
+    assert.ok(a.textContent.includes(
+      t("ui.lovfrister.firmaer.forfalt").replace("{n}", "2")));
+    assert.ok(a.textContent.includes("07.12.2099"));
+    assert.ok(a.textContent.includes(t("ui.lovfrister.firmaer.her")));
+    assert.equal(a.querySelector("form"), null);
+    assert.ok(b.textContent.includes(t("ui.lovfrister.firmaer.a_jour")));
+    const form = b.querySelector("form");
+    assert.equal(form.getAttribute("action"), "/v1/oidc/start");
+    assert.equal(form.querySelector('input[name="firma"]').value, "bolt");
+    assert.equal(form.querySelector('input[name="provider_id"]').value,
+      "google");
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+  } finally { globalThis.fetch = orig; }
+});

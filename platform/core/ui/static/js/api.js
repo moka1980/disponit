@@ -457,6 +457,11 @@ export const settOppstartssteg = (steg, idem = nyIdempotensnokkel()) =>
 // liten (190 kB), og da slipper ruten en egen kroppsgrense i ingressen.
 export const lastOppKvittering = (kropp, idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/kvittering", "POST", kropp, idem);
+// 250: større filer går i deler og settes sammen på serveren.
+export const lastOppKvitteringsdel = (kropp, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/lovfrister/kvittering/del", "POST", kropp, idem);
+export const fullforKvittering = (kropp, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/lovfrister/kvittering/fullfor", "POST", kropp, idem);
 export async function hentKvittering(pliktId) {
   let r;
   try {
@@ -477,6 +482,8 @@ export async function hentKvittering(pliktId) {
 // 249: ukesbrevet av/på for firmaet.
 export const settUkesbrev = (paa, idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/ukesbrev", "POST", { paa }, idem);
+// Fristene i alle firmaene innloggeren er medlem av.
+export const hentMineFirmaer = () => hentJson("/v1/lovfrister/mine-firmaer");
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);
