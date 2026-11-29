@@ -1508,3 +1508,85 @@ def test_forfaltvarselets_tekst_kan_rendres():
             encoding="utf-8"))["varsel.frist_forfalt"]
         for felt in ("{tittel}", "{frist}", "{ansvarlig}"):
             assert felt in tekst, (sprak, felt)
+
+
+# ---------------------------------------------------------------------------
+# 250: større kvitteringer, i deler
+#
+# MUTASJONER SOM DREPER DISSE: sett sammen delene i den rekkefølgen de kom
+# (ikke etter nr), godta en ufullstendig opplasting, la delene ligge igjen
+# etter sammensetting, stol på første del for typen uten å dømme den
+# ferdige fila.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_stor_kvittering_sendes_i_deler(klient, ren_katalog):
+    tenant, c, h = _kunde()
+    d = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
+        "orgform": "AS", "mva": True, "ansatte": False}).json()
+    pid = d["frister"][0]["plikt_id"]
+    # 400 000 byte JPEG-lignende innhold: tre deler.
+    fil = b"\xff\xd8\xff\xe0" + bytes(range(256)) * 1562 + b"slutt"
+    deler = [fil[i:i + 150_000] for i in range(0, len(fil), 150_000)]
+    assert len(deler) == 3
+    opp = secrets.token_hex(16)
+
+    def del_(nr, innhold, opplasting=opp, plikt=pid, cc=c, hh=h):
+        return klient.post("/v1/lovfrister/kvittering/del", cookies=cc,
+                           headers=_idem(hh), json={
+                               "plikt_id": plikt, "opplasting": opplasting,
+                               "nr": nr, "innhold_b64": _b64(innhold)})
+
+    def fullfor(antall, opplasting=opp):
+        return klient.post("/v1/lovfrister/kvittering/fullfor", cookies=c,
+                           headers=_idem(h), json={
+                               "plikt_id": pid, "opplasting": opplasting,
+                               "antall": antall, "filnavn": "bilde.jpg"})
+
+    # Delene kommer i FEIL rekkefølge; nummeret avgjør.
+    for nr in (2, 0):
+        assert del_(nr, deler[nr]).status_code == 200
+    # Ufullstendig: nektes, og ingenting er lagret.
+    assert fullfor(3).status_code == 400
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).status_code == 404
+    assert del_(1, deler[1]).status_code == 200
+    # Feil antall nektes også.
+    assert fullfor(2).status_code == 400
+    r = fullfor(3)
+    assert r.status_code == 200, r.text
+    v = next(f for f in r.json()["frister"] if f["plikt_id"] == pid)["vedlegg"]
+    assert (v["filnavn"], v["storrelse"]) == ("bilde.jpg", len(fil))
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).content == fil
+    # Delene er ryddet: samme opplasting kan ikke fullføres en gang til.
+    assert fullfor(3).status_code == 400
+
+    # Feil type avvises på første del …
+    assert del_(0, b"<html>ikke en kvittering</html>",
+                opplasting=secrets.token_hex(16)).status_code == 400
+    # … og den ferdige fila dømmes også: første del mangler signaturen
+    # fordi den ble sendt som del 1.
+    lur = secrets.token_hex(16)
+    assert del_(1, b"\xff\xd8\xff" + b"x" * 50, opplasting=lur
+                ).status_code == 200
+    assert klient.post("/v1/lovfrister/kvittering/fullfor", cookies=c,
+                       headers=_idem(h), json={
+                           "plikt_id": pid, "opplasting": lur, "antall": 1,
+                           "filnavn": "x.jpg"}).status_code == 400
+    for kropp in ({"nr": 30}, {"nr": -1}, {"opplasting": "kort"},
+                  {"innhold_b64": ""}):
+        assert klient.post("/v1/lovfrister/kvittering/del", cookies=c,
+                           headers=_idem(h), json={
+                               "plikt_id": pid, "opplasting": opp, "nr": 0,
+                               "innhold_b64": _b64(deler[0]), **kropp}
+                           ).status_code == 400, kropp
+    # Et annet firma kan ikke legge deler på denne fristen, og en leser
+    # kan ikke laste opp.
+    _annet, c2, h2 = _kunde()
+    assert del_(0, deler[0], cc=c2, hh=h2).status_code == 404
+    lc, lh = _kollega(tenant, navn="leser", rolle="leser")
+    assert del_(0, deler[0], cc=lc, hh=lh).status_code == 403
+    # Fila som sto, står.
+    assert klient.get(f"/v1/lovfrister/kvittering/{pid}",
+                      cookies=c).content == fil

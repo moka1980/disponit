@@ -22,7 +22,8 @@ import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          slaaOppOrgnr, leverFrist, bortfallPlikt, leggTilEgenFrist,
          lagKalenderlenke, slettKalenderlenke, overtaFrister,
          settFristansvar, hentFristrapport, lastOppKvittering,
-         hentKvittering, settUkesbrev } from "../api.js";
+         hentKvittering, settUkesbrev, lastOppKvitteringsdel,
+         fullforKvittering, nyIdempotensnokkel } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode } from "./felles.js";
 
@@ -46,10 +47,13 @@ const NAER_DOGN = 90;
 // svarer 403 på, vises ikke.
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 
-// KVITTERINGEN SOM FIL (248). Taket er serverens (190 000 byte) og sies
-// HER, ved feltet, før noe sendes. Typen dømmes av serveren på innholdet;
-// `accept` er bare en hjelp i filvelgeren.
-export const MAKS_VEDLEGG = 190000;
+// KVITTERINGEN SOM FIL (248/250). En fil over DELSTORRELSE sendes i deler
+// og settes sammen på serveren — hver forespørsel er liten, så et bilde
+// fra mobilen går gjennom uten egne grenser i ingressen. Taket på hele
+// fila er serverens (4 MB) og sies HER, ved feltet, før noe sendes. Typen
+// dømmes av serveren på innholdet; `accept` er bare en hjelp i velgeren.
+export const MAKS_VEDLEGG = 4000000;
+export const DELSTORRELSE = 150000;
 const VEDLEGGSTYPER = "application/pdf,image/png,image/jpeg";
 
 // FileReader, ikke `Blob.arrayBuffer()`: den finnes i hver nettleser som
@@ -70,6 +74,30 @@ export function filTilB64(fil) {
     };
     leser.readAsArrayBuffer(fil);
   });
+}
+
+// Hele opplastingen: én forespørsel for en liten fil, deler for en stor.
+export function lastOppFil(pliktId, fil) {
+  if (fil.size <= DELSTORRELSE) {
+    return filTilB64(fil).then((b64) => lastOppKvittering({
+      plikt_id: pliktId, filnavn: fil.name, innhold_b64: b64 }));
+  }
+  const antall = Math.ceil(fil.size / DELSTORRELSE);
+  // Samme generator som idempotensnøklene (uuid, eller reserven uten
+  // `crypto`). Id-en skiller to opplastinger; den er ingen hemmelighet.
+  const opplasting = nyIdempotensnokkel().replace(/[^A-Za-z0-9_-]/g, "")
+    .padEnd(16, "0").slice(0, 64);
+  // Én del om gangen: rekkefølgen er lik på serveren uansett, men
+  // parallelle deler ville bare konkurrert om den samme linja.
+  let kjede = Promise.resolve();
+  for (let nr = 0; nr < antall; nr++) {
+    const del = fil.slice(nr * DELSTORRELSE, (nr + 1) * DELSTORRELSE);
+    kjede = kjede.then(() => filTilB64(del)).then((b64) =>
+      lastOppKvitteringsdel({ plikt_id: pliktId, opplasting, nr,
+        innhold_b64: b64 }));
+  }
+  return kjede.then(() => fullforKvittering({ plikt_id: pliktId, opplasting,
+    antall, filnavn: fil.name }));
 }
 
 function lastNed(pliktId, ctx) {
@@ -316,9 +344,7 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
         // Kvitteringen først: en levert frist uten vedlegg er riktig; et
         // vedlegg på en frist som ikke ble levert, er det ikke.
         leverFrist(f.plikt_id, inn.value.trim())
-          .then(() => (valgt ? filTilB64(valgt).then((b64) =>
-            lastOppKvittering({ plikt_id: f.plikt_id, filnavn: valgt.name,
-              innhold_b64: b64 })) : null))
+          .then(() => (valgt ? lastOppFil(f.plikt_id, valgt) : null))
           .then(() => oppdater(t("ui.lovfrister.markert")))
           .catch((e) => {
             ok.disabled = false;
@@ -360,9 +386,7 @@ function fristRad(f, ctx, oppdater, idag, veiledning, meg) {
         if (valgt === null) { fil.inn.focus(); return; }
         if (valgt === false) return;
         send.disabled = true;
-        filTilB64(valgt)
-          .then((b64) => lastOppKvittering({ plikt_id: f.plikt_id,
-            filnavn: valgt.name, innhold_b64: b64 }))
+        lastOppFil(f.plikt_id, valgt)
           .then(() => oppdater(t("ui.lovfrister.vedlegg.lagret")))
           .catch((e) => {
             send.disabled = false;

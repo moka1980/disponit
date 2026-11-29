@@ -810,6 +810,122 @@ def vedlegg_endepunkt(tjeneste, request):
     return _med_conn(tjeneste, rid, kjor)
 
 
+#: Taket på den ferdige fila når den sendes i deler (250), og på antallet.
+MAKS_VEDLEGG_SAMLET = 4_000_000
+MAKS_DELER = 30
+_OPPLASTING = re.compile(r"^[A-Za-z0-9_-]{16,64}$")
+
+
+def _filnavn(raa) -> str | None:
+    if not isinstance(raa, str) or not raa.strip():
+        return None
+    return _FILNAVN_UT.sub("_", raa.strip().replace("\\", "/")
+                           .rsplit("/", 1)[-1])[:120] or "kvittering"
+
+
+def vedlegg_del_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/kvittering/del (frist:lever, idem) —
+    {plikt_id, opplasting, nr, innhold_b64}. Én del av en større fil; se
+    `vedlegg_fullfor_endepunkt`."""
+    import base64
+    import binascii
+
+    import psycopg
+
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _krev_idem,
+                                   _kropp, _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, _bid = _browserkontekst(tjeneste, request, conn, rid,
+                                        "frist:lever")
+        _krev_idem(request, rid)
+        k = _kropp(request)
+        try:
+            pid = uuidlib.UUID(str(k.get("plikt_id")))
+        except ValueError:
+            return _feil("request_feilformet", rid, 400, detalj="plikt_id")
+        opplasting, nr = k.get("opplasting"), k.get("nr")
+        if not isinstance(opplasting, str) \
+                or not _OPPLASTING.match(opplasting):
+            return _feil("request_feilformet", rid, 400, detalj="opplasting")
+        if isinstance(nr, bool) or not isinstance(nr, int) \
+                or not 0 <= nr < MAKS_DELER:
+            return _feil("request_feilformet", rid, 400, detalj="nr")
+        raa = k.get("innhold_b64")
+        try:
+            innhold = base64.b64decode(raa, validate=True) \
+                if isinstance(raa, str) and raa else b""
+        except (binascii.Error, ValueError):
+            innhold = b""
+        if not 0 < len(innhold) <= MAKS_VEDLEGG:
+            return _feil("request_feilformet", rid, 400, detalj="innhold")
+        # Feil type avvises på FØRSTE del — ikke etter at alt er sendt.
+        if nr == 0 and not any(innhold.startswith(sig)
+                               for sig, _m in _SIGNATURER):
+            return _feil("request_feilformet", rid, 400,
+                         detalj="bare PDF, PNG eller JPEG")
+        if str(pid) not in {p["plikt_id"] for p in _registeret(conn, tenant)}:
+            return _feil("ikke_funnet", rid, 404, detalj="plikt_id")
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT fristkvittering_del_sett(%s,%s,%s,%s,%s)",
+                    (tenant, pid, opplasting, nr, innhold))
+        except psycopg.errors.CheckViolation:
+            return _feil("request_feilformet", rid, 400,
+                         detalj="for mange uferdige deler")
+        return _ok_lagret(conn, {"nr": nr}, rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def vedlegg_fullfor_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/kvittering/fullfor (frist:lever, idem) —
+    {plikt_id, opplasting, antall, filnavn}. Delene settes sammen i basen,
+    som også dømmer typen på den ferdige fila."""
+    import psycopg
+
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _krev_idem,
+                                   _kropp, _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "frist:lever")
+        _krev_idem(request, rid)
+        k = _kropp(request)
+        try:
+            pid = uuidlib.UUID(str(k.get("plikt_id")))
+        except ValueError:
+            return _feil("request_feilformet", rid, 400, detalj="plikt_id")
+        opplasting, antall = k.get("opplasting"), k.get("antall")
+        if not isinstance(opplasting, str) \
+                or not _OPPLASTING.match(opplasting):
+            return _feil("request_feilformet", rid, 400, detalj="opplasting")
+        if isinstance(antall, bool) or not isinstance(antall, int) \
+                or not 1 <= antall <= MAKS_DELER:
+            return _feil("request_feilformet", rid, 400, detalj="antall")
+        navn = _filnavn(k.get("filnavn"))
+        if navn is None:
+            return _feil("request_feilformet", rid, 400, detalj="filnavn")
+        if str(pid) not in {p["plikt_id"] for p in _registeret(conn, tenant)}:
+            return _feil("ikke_funnet", rid, 404, detalj="plikt_id")
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT fristkvittering_fullfor(%s,%s,%s,%s,%s,%s)",
+                    (tenant, pid, opplasting, antall, navn, bid))
+        except psycopg.errors.CheckViolation:
+            # Deler mangler, fila er over taket, eller typen er ikke en av
+            # de tre.
+            return _feil("request_feilformet", rid, 400,
+                         detalj="fila ble ikke godtatt")
+        return _ok_lagret(conn, svar_for(conn, tenant, bid), rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
 def vedlegg_les_endepunkt(tjeneste, request):
     """GET /v1/lovfrister/kvittering/{plikt_id} (frist:read).
 
