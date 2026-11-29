@@ -475,25 +475,48 @@ test("Frister: bransjen hentes med ett trykk når den mangler", async () => {
   } finally { globalThis.fetch = orig; }
 });
 
-test("Frister: en næringskode som ikke er en kode, sendes ikke", async () => {
+// Eier 29/11: «jeg har ennå ikke org nr». Bransjen VELGES — uten oppslag.
+// MUTASJONER SOM DREPER DENNE: krev org.nr. for å lagre, send valget uten
+// navnet, la Enhetsregisterets kode forsvinne når den ikke står i listen.
+test("Frister: bransjen velges fra en liste, uten org.nr.", async () => {
   SVAR = { profil: null, frister: [], nye_i_katalogen: 0 };
   POSTER.length = 0;
   const m = nyHoved();
   visLovfrister(m, ctx);
   assert.ok(await vent(() => m.querySelector("#lf-naering")));
-  m.querySelector("#lf-naering").value = "bygg";
-  m.querySelector("form.lf-oppsett").requestSubmit();
-  await vent(() => false, 20);
-  assert.equal(POSTER.filter((p) => p.sti === "/v1/lovfrister").length, 0);
-  assert.equal(m.querySelector("form.lf-oppsett .melding").textContent,
-    t("ui.lovfrister.feil.naering"));
-  m.querySelector("#lf-naering").value = "56.101";
+  const valg = m.querySelector("#lf-naering");
+  assert.equal(valg.tagName, "SELECT");
+  assert.equal(valg.value, "");
+  valg.value = "56";
+  valg.dispatchEvent(new window.Event("change"));
   m.querySelector("form.lf-oppsett").requestSubmit();
   assert.ok(await vent(() => POSTER.some((p) => p.sti === "/v1/lovfrister")));
   const kropp = POSTER.find((p) => p.sti === "/v1/lovfrister").kropp;
-  assert.equal(kropp.naeringskode, "56.101");
-  assert.equal(kropp.naering_navn, null);
+  assert.equal(kropp.orgnummer, null);
+  assert.equal(kropp.naeringskode, "56");
+  assert.equal(kropp.naering_navn, t("ui.lovfrister.bransjevalg.56"));
+  // Hver bransje i listen har et navn, og koden er en gyldig næringskode.
+  for (const o of [...valg.options].slice(1)) {
+    assert.match(o.value, /^[0-9]{2}(\.[0-9]{1,3})?$/);
+    assert.ok(!o.textContent.startsWith("ui."), o.value);
+  }
 });
+
+test("Frister: registerets kode står som eget valg når den ikke er i listen",
+  async () => {
+    SVAR = { profil: { orgnummer: "923609016", orgform: "AS", mva: true,
+      ansatte: false, kilde: "brreg", naeringskode: "43.210",
+      naering_navn: "Elektrisk installasjonsarbeid" }, frister: [],
+      nye_i_katalogen: 0, kalender: { aktiv: false, opprettet: null } };
+    const m = nyHoved();
+    visLovfrister(m, ctx);
+    assert.ok(await vent(() => m.querySelector("#lf-profil-endre")));
+    m.querySelector("#lf-profil-endre").click();
+    const valg = m.querySelector("#lf-naering");
+    assert.equal(valg.value, "43.210");
+    assert.ok(valg.options[valg.selectedIndex].textContent
+      .includes("Elektrisk installasjonsarbeid"));
+  });
 
 // 244: hvem gjør hva.
 //
@@ -648,9 +671,8 @@ test("Frister: uten org.nr. viser bransjelinjen veien til skjemaet",
     assert.ok(await vent(() => knapp()));
     assert.equal([...m.querySelectorAll("button")].find((b) => b.textContent
       === t("ui.lovfrister.bransje_hent")), undefined);
-    assert.equal(m.querySelector("#lf-orgnr"), null);
+    assert.equal(m.querySelector("#lf-naering"), null);
     knapp().click();
-    assert.ok(m.querySelector("#lf-orgnr"), "skjemaet åpnes");
-    assert.equal(document.activeElement, m.querySelector("#lf-orgnr"));
-    assert.ok(m.querySelector("#lf-naering"));
+    assert.ok(m.querySelector("#lf-naering"), "skjemaet åpnes");
+    assert.equal(document.activeElement, m.querySelector("#lf-naering"));
   });

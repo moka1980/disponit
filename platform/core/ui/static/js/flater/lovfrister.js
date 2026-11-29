@@ -31,6 +31,12 @@ import { flateHode } from "./felles.js";
 //: selskapsformer ute av den. Serveren tar imot og svarer med store.
 //: Enhetsregisteret kan si andre; da står koden som et eget valg.
 export const ORGFORMER = ["as", "enk", "asa", "nuf", "da", "ans", "sa"];
+//: Bransjene kunden kan velge uten org.nr. — næringshovedgrupper (SN), og
+//: frisør for seg fordi personallisten gjelder nettopp den. Plattformeieren
+//: bestemmer hvilke PLIKTER som følger av en kode (Pliktkatalog); listen
+//: her er bare standardens egne grupper, med navn i språkfilene.
+export const BRANSJER = ["41", "43", "42", "45", "47", "49", "55", "56",
+  "10", "62", "68", "69", "70", "71", "81", "85", "86", "96.02", "96"];
 const NAER_DOGN = 90;
 const GJENTAKELSER = ["engang", "aarlig", "kvartalsvis", "manedlig"];
 
@@ -88,11 +94,29 @@ function profilSkjema(d, ctx, etter) {
   // NÆRINGSKODEN (242) avgjør hvilke bransjeplikter firmaet får. Den
   // kommer fra Enhetsregisteret, men kan rettes — navnet følger bare med
   // når koden er registerets.
+  // BRANSJEN VELGES, den tastes ikke (eier 29/11: «jeg har ennå ikke org
+  // nr»). Et firma som ikke er registrert ennå, har ingenting å slå opp og
+  // kjenner ikke næringskoden sin — men det vet hva det driver med.
+  // Enhetsregisterets kode legges til som eget valg når den finnes.
   let naeringNavn = p.naering_navn || null;
-  const naering = el("input", { id: "lf-naering", class: "felt-inp",
-    inputmode: "decimal", autocomplete: "off", value: p.naeringskode || "",
-    "aria-describedby": "lf-naering-h" });
-  naering.addEventListener("input", () => { naeringNavn = null; });
+  const naering = el("select", { id: "lf-naering", class: "felt-inp",
+    "aria-describedby": "lf-naering-h" },
+    el("option", { value: "", text: t("ui.lovfrister.naering_ingen") }),
+    ...BRANSJER.map((k) => el("option", { value: k,
+      text: t(`ui.lovfrister.bransjevalg.${k.replace(".", "_")}`) })));
+  const velgNaering = (kode, navn) => {
+    if (kode && ![...naering.options].some((o) => o.value === kode)) {
+      naering.append(el("option", { value: kode,
+        text: navn ? `${navn} (${kode})` : kode }));
+    }
+    naering.value = kode || "";
+    naeringNavn = navn || null;
+  };
+  velgNaering(p.naeringskode, p.naering_navn);
+  naering.addEventListener("change", () => {
+    const valgt = naering.options[naering.selectedIndex];
+    naeringNavn = naering.value ? valgt.textContent : null;
+  });
   const funnet = el("p", { class: "muted lf-funnet", hidden: true });
 
   let avSegSelv = false;
@@ -113,8 +137,7 @@ function profilSkjema(d, ctx, etter) {
         form.value = String(f.orgform || "").toLowerCase();
         mva.checked = !!f.mva;
         ansatte.checked = !!f.ansatte;
-        naering.value = f.naeringskode || "";
-        naeringNavn = f.naering_navn || null;
+        velgNaering(f.naeringskode, f.naering_navn);
         kilde = "brreg";
         funnet.hidden = false;
         funnet.textContent = t("ui.lovfrister.funnet")
@@ -174,13 +197,7 @@ function profilSkjema(d, ctx, etter) {
       melding.textContent = t("ui.lovfrister.feil.orgnr");
       orgnr.focus(); return;
     }
-    const kode = naering.value.trim();
-    if (kode && !/^[0-9]{2}(\.[0-9]{1,3})?$/.test(kode)) {
-      melding.textContent = t("ui.lovfrister.feil.naering");
-      naering.setAttribute("aria-invalid", "true");
-      naering.focus(); return;
-    }
-    naering.removeAttribute("aria-invalid");
+    const kode = naering.value;
     lagre.disabled = true;
     lagreLovfrister({ orgnummer: nr || null, orgform: form.value.toUpperCase(),
                       mva: mva.checked, ansatte: ansatte.checked, kilde,
@@ -746,7 +763,7 @@ export function visLovfrister(hoved, ctx = {}) {
       knapp.addEventListener("click", () => {
         const endre = kropp.querySelector("#lf-profil-endre");
         if (endre && endre.getAttribute("aria-expanded") !== "true") endre.click();
-        const felt = kropp.querySelector("#lf-orgnr");
+        const felt = kropp.querySelector("#lf-naering");
         felt?.scrollIntoView?.({ block: "center" });
         felt?.focus();
       });

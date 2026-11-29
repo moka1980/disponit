@@ -2041,7 +2041,7 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .lf-varsler { display: flex; flex-wrap: wrap; gap: var(--sp-2);
   align-items: center; margin: var(--sp-2) 0 var(--sp-3); }
 .lf-varsler p { margin: 0; flex: 1 1 16rem; }
-#lf-naering { max-width: 12rem; }
+#lf-naering { max-width: 26rem; }
 .lf-ansvar { list-style: none; margin: var(--sp-3) 0 0; padding: 0;
   display: grid; gap: var(--sp-2); }
 .lf-ansvar[hidden] { display: none; }
