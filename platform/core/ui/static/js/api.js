@@ -449,6 +449,10 @@ export const hentFristrapport = (aar) => hentJson(
 export const leverFrist = (pliktId, kvittering, idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/levert", "POST",
          { plikt_id: pliktId, kvittering_ref: kvittering }, idem);
+// 247: oppstartsstegene (plattformeieren).
+export const hentOppstartssteg = () => hentJson("/v1/plattform/oppstartssteg");
+export const settOppstartssteg = (steg, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/oppstartssteg", "POST", steg, idem);
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);
