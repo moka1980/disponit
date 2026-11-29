@@ -453,6 +453,27 @@ export const leverFrist = (pliktId, kvittering, idem = nyIdempotensnokkel()) =>
 export const hentOppstartssteg = () => hentJson("/v1/plattform/oppstartssteg");
 export const settOppstartssteg = (steg, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/oppstartssteg", "POST", steg, idem);
+// 248: kvitteringen som fil. Opplastingen er JSON med base64 — fila er
+// liten (190 kB), og da slipper ruten en egen kroppsgrense i ingressen.
+export const lastOppKvittering = (kropp, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/lovfrister/kvittering", "POST", kropp, idem);
+export async function hentKvittering(pliktId) {
+  let r;
+  try {
+    r = await fetch(`/v1/lovfrister/kvittering/${encodeURIComponent(pliktId)}`,
+      { credentials: "same-origin", redirect: "error" });
+  } catch (e) {
+    throw new ApiFeil(0, "nettverk");
+  }
+  if (!r.ok) {
+    let kropp = null;
+    try { kropp = await r.json(); } catch { kropp = null; }
+    _kast(r.status, kropp && kropp.feil);
+  }
+  const m = /filename="([^"]+)"/.exec(
+    r.headers.get("content-disposition") || "");
+  return { blob: await r.blob(), filnavn: m ? m[1] : "kvittering" };
+}
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);

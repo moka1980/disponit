@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
 import { visLovfrister, statusTekst, varsellinje, ansvarskort,
-         visFristrapport } from "../static/js/flater/lovfrister.js";
+         visFristrapport, filTilB64, MAKS_VEDLEGG } from "../static/js/flater/lovfrister.js";
 import { pliktkatalogseksjon, oppstartseksjon } from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
@@ -844,3 +844,64 @@ test("Oppstart i plattformadmin: eieren retter et steg, grensene sies ved feltet
         t("ui.oppstart.dag").replace("{n}", "28"))));
     } finally { globalThis.fetch = orig; }
   });
+
+// 248: kvitteringen som fil.
+//
+// MUTASJONER SOM DREPER DISSE: send en for stor fil (serveren svarer 400
+// uten at hun vet hvorfor), last opp vedlegget FØR fristen er levert,
+// vis «Legg ved» for en som bare kan lese.
+test("Frister: kvitteringen legges ved når fristen leveres", async () => {
+  assert.equal(await filTilB64(new window.File(["%PDF-1.4 hei"], "k.pdf")),
+    globalThis.btoa("%PDF-1.4 hei"));
+  SVAR = { profil: { orgform: "AS", mva: true, ansatte: true, kilde: "brreg",
+    naeringskode: "43" }, nye_i_katalogen: 0, meg: "u1",
+    kalender: { aktiv: false, opprettet: null },
+    frister: [
+      { ...F("a_melding", "A-melding", "Nov 2099", "2099-12-07"), eier: "u1" },
+      { ...F("mva_termin", "MVA-melding", "1. termin", "2099-04-12", "lukket"),
+        eier: "u1", vedlegg: null },
+      { ...F("arsregnskap", "Årsregnskap", "2098", "2099-07-31", "lukket"),
+        eier: "u1", vedlegg: { filnavn: "ar.pdf", storrelse: 1200 } }] };
+  POSTER.length = 0;
+  const m = nyHoved();
+  visLovfrister(m, ctx);
+  assert.ok(await vent(() => m.querySelectorAll(".lf-rad").length === 3));
+  const rad = (n) => [...m.querySelectorAll(".lf-rad")]
+    .find((r) => r.textContent.includes(n));
+  const knapp = (r, nokkel) => [...r.querySelectorAll("button")]
+    .find((b) => b.textContent === t(nokkel));
+  assert.ok(knapp(rad("Årsregnskap"), "ui.lovfrister.vedlegg.last_ned"));
+  assert.ok(knapp(rad("MVA-melding"), "ui.lovfrister.vedlegg.legg_ved"));
+  // Leveringen: referanse + fil.
+  const a = rad("A-melding");
+  knapp(a, "ui.lovfrister.levert").click();
+  const fil = a.querySelector('input[type="file"]');
+  assert.ok(fil, "filfeltet mangler i leveringen");
+  const brudd = await alvorligeBrudd(m);
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+  a.querySelector('.lf-handling input:not([type="file"])').value = "AR-5";
+  const settFil = (innhold, navn) => Object.defineProperty(fil, "files", {
+    configurable: true,
+    value: [new window.File([innhold], navn, { type: "application/pdf" })] });
+  settFil("x".repeat(MAKS_VEDLEGG + 1), "stor.pdf");
+  knapp(a, "ui.lovfrister.lagre_levert").click();
+  await vent(() => false, 20);
+  assert.equal(POSTER.length, 0, "en for stor fil skal ikke sendes");
+  assert.ok(a.textContent.includes(t("ui.lovfrister.vedlegg.for_stor")));
+  settFil("%PDF-1.4 kvittering", "kvittering.pdf");
+  knapp(a, "ui.lovfrister.lagre_levert").click();
+  assert.ok(await vent(() => POSTER.length === 2));
+  assert.deepEqual(POSTER.map((p) => p.sti),
+    ["/v1/lovfrister/levert", "/v1/lovfrister/kvittering"]);
+  assert.deepEqual(POSTER[1].kropp, {
+    plikt_id: POSTER[0].kropp.plikt_id, filnavn: "kvittering.pdf",
+    innhold_b64: globalThis.btoa("%PDF-1.4 kvittering") });
+
+  // En som bare kan lese: laster ned, legger ikke ved.
+  const leser = nyHoved();
+  visLovfrister(leser, { ...ctx, scopes: ["frist:read"] });
+  assert.ok(await vent(() => leser.querySelectorAll(".lf-rad").length === 3));
+  const alle = [...leser.querySelectorAll("button")].map((b) => b.textContent);
+  assert.ok(alle.includes(t("ui.lovfrister.vedlegg.last_ned")));
+  assert.ok(!alle.includes(t("ui.lovfrister.vedlegg.legg_ved")));
+});

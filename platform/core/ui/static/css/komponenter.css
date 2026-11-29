@@ -2069,5 +2069,9 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   body.lf-skriver .tabellrull { overflow: visible; }
   body.lf-skriver .tabellrull > table { width: 100%; }
 }
+.lf-vedlegg-h { font-size: var(--fs-xs); flex: 1 1 100%; }
+.lf-handling input[type="file"] { flex: 1 1 14rem; }
+.lf-vedlegg-merke { display: none; }
+@media print { .lf-vedlegg-merke { display: inline; } }
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }
