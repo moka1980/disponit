@@ -2089,5 +2089,6 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   border: 1px solid var(--line); border-radius: var(--radius-sm); }
 .lf-firmanavn { display: grid; gap: 0.125rem; flex: 1 1 14rem; min-width: 0; }
 .lf-firmanavn span { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.pk-tom { margin: 0; font-size: var(--fs-sm); }
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }

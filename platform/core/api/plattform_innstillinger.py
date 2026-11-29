@@ -116,3 +116,39 @@ def sett_endepunkt(tjeneste, request):
             return _feil("request_feilformet", rid, 400)
         return _ok_lagret(conn, {"innstillinger": les(conn)}, rid)
     return _med_conn(tjeneste, rid, kjor)
+
+
+def testvarsel_endepunkt(tjeneste, request):
+    """POST /v1/plattform/testvarsel — plattformeieren sender ETT varsel
+    til seg selv, gjennom den samme køen og senderen som kundenes varsler.
+
+    Det er den eneste måten å vite at e-postvarslene faktisk kommer fram:
+    senderen kan stå med et gyldig oppsett og en tom kø i ukevis. Svaret
+    sier om meldingen ble køet for e-post, eller om eieren selv har valgt
+    «kun portal» (da kommer den bare i innboksen)."""
+    import datetime
+    from zoneinfo import ZoneInfo
+
+    from . import varsel as varselmodul
+    from .app import _rid
+    from .plattform_http import _bid
+    from .policyadmin_http import _feil, _med_conn, _ok_lagret
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, bid = _bid(tjeneste, request, conn, rid)
+        if not conn.execute("SELECT plattform_er_eier(%s)",
+                            (bid,)).fetchone()[0]:
+            return _feil("ikke_plattformeier", rid, 403)
+        naa = datetime.datetime.now(ZoneInfo("Europe/Oslo"))
+        with conn.transaction():
+            # Hendelsen er sekundet: to trykk er to tester, ikke én dublett.
+            varselmodul.opprett(
+                conn, tenant=tenant, bruker_id=bid, art="fristoversikt",
+                ressurs_type="plikt", ressurs_id="test",
+                hendelse=naa.strftime("%Y-%m-%dT%H:%M:%S"),
+                tekstnokkel="varsel.test",
+                parametre={"tid": naa.strftime("%d.%m.%Y kl. %H:%M")})
+            epost = varselmodul._kanal(conn, tenant, bid) == "epost_og_portal"
+        return _ok_lagret(conn, {"epost": epost}, rid)
+    return _med_conn(tjeneste, rid, kjor)

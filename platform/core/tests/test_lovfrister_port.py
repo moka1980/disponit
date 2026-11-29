@@ -1742,3 +1742,106 @@ def test_velkomstens_tekst_finnes_i_begge_spraak():
         tekst = json.loads((rot / "locales" / f"{sprak}.json").read_text(
             encoding="utf-8"))["varsel.velkomst"]
         assert "{" not in tekst and len(tekst) > 40
+
+
+# ---------------------------------------------------------------------------
+# 252: katalogen går tom for datoer
+#
+# MUTASJONER SOM DREPER DISSE: tell også inaktive plikter, varsle hver
+# kjøring (ikke én gang i uka), varsle når ingenting går tomt, varsle
+# en som ikke er plattformeier.
+# ---------------------------------------------------------------------------
+
+def _katalogvarsler():
+    """Varslene i firmaet testens plattformeiere hører til (RLS: raden
+    leses med firmaets kontekst)."""
+    from db.pg import koble, sett_kontekst
+
+    from .test_plattform_http import TEN
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, TEN, "sys", "katalogtest")
+        return m.execute(
+            "SELECT b.sub, v.parametre, v.hendelse FROM varsel v"
+            " JOIN brukeridentitet b ON b.bruker_id = v.bruker_id"
+            " WHERE v.tekstnokkel = 'varsel.katalog_tom' ORDER BY v.id"
+        ).fetchall()
+    finally:
+        m.rollback()
+        m.close()
+
+
+@pg
+def test_plattformeieren_varsles_naar_katalogen_gaar_tom(klient, ren_katalog):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    ec, eh = _eier()
+    _bruker("lovf-ikke-eier", plattformeier=False)
+
+    # Andre testfiler kan ha lagt inn sine egne plattformeiere i samme
+    # base — porten måler DENNE eieren, og at ikke-eieren aldri er med.
+    def mine():
+        return [v for v in _katalogvarsler() if v[0].endswith("lovf-eier")]
+    foer = len(mine())
+    # Startkatalogen går til 2027: «i dag» er satt så langt fram at
+    # nettopp MVA og a-meldingen har under 90 dager igjen.
+    from zoneinfo import ZoneInfo
+    naa = datetime.datetime(2027, 10, 4, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
+    rp, _rolle = _reaperkobling()
+    try:
+        # Om natten: ingenting.
+        res = evidensreaper.kjor(rp, katalog_naa=naa.replace(hour=3))
+        assert not res.katalogvarsel_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert len(mine()) == foer
+        res = evidensreaper.kjor(rp, katalog_naa=naa)
+        assert res.katalogvarsel >= 1 and not res.katalogvarsel_feilet
+        evidensreaper.kjor(rp, katalog_naa=naa + datetime.timedelta(hours=2))
+        assert len(mine()) == foer + 1, "én gang i uka"
+        evidensreaper.kjor(rp, katalog_naa=naa + datetime.timedelta(days=7))
+        assert len(mine()) == foer + 2
+    finally:
+        rp.close()
+    assert not [v for v in _katalogvarsler()
+                if v[0].endswith("lovf-ikke-eier")]
+    sub, p, hendelse = mine()[foer]
+    assert hendelse == "2027-W40"
+    assert "MVA-melding" in p["liste"] and "10.12.2027" in p["liste"]
+    assert p["antall"] >= 2
+    # En inaktiv plikt teller ikke.
+    kropp = next(m for m in klient.get("/v1/plattform/pliktkatalog",
+                                       cookies=ec).json()["maler"]
+                 if m["nokkel"] == "generalforsamling")
+    assert "Ordinær generalforsamling" in p["liste"]
+    assert klient.post("/v1/plattform/pliktkatalog/mal", cookies=ec,
+                       headers=eh, json={**{k: kropp[k] for k in (
+                           "nokkel", "tittel", "myndighet", "hjemmel",
+                           "kilde_url", "orgformer", "krever_mva",
+                           "krever_ansatte", "naeringskoder")},
+                           "aktiv": False}).status_code == 200
+    rp, _rolle = _reaperkobling()
+    try:
+        evidensreaper.kjor(rp, katalog_naa=naa + datetime.timedelta(days=14))
+    finally:
+        rp.close()
+    assert "Ordinær generalforsamling" not in mine()[-1][1]["liste"]
+
+
+@pg
+def test_katalogen_som_har_datoer_gir_ingen_varsler(klient, ren_katalog):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    foer = len(_katalogvarsler())
+    from zoneinfo import ZoneInfo
+    # Oktober 2026: hver plikt i startkatalogen har over 90 dager igjen
+    # (den første som går tom, er personallisten 15.01.2027).
+    naa = datetime.datetime(2026, 10, 1, 10, 0, tzinfo=ZoneInfo("Europe/Oslo"))
+    rp, _rolle = _reaperkobling()
+    try:
+        res = evidensreaper.kjor(rp, katalog_naa=naa)
+        assert res.katalogvarsel == 0 and not res.katalogvarsel_feilet
+    finally:
+        rp.close()
+    assert len(_katalogvarsler()) == foer

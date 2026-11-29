@@ -484,6 +484,9 @@ export const settUkesbrev = (paa, idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/ukesbrev", "POST", { paa }, idem);
 // Fristene i alle firmaene innloggeren er medlem av.
 export const hentMineFirmaer = () => hentJson("/v1/lovfrister/mine-firmaer");
+// Plattformeieren sender ett testvarsel til seg selv.
+export const sendTestvarsel = (idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/testvarsel", "POST", {}, idem);
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);
