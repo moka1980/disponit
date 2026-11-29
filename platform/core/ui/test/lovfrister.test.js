@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
 import { visLovfrister, statusTekst, varsellinje, ansvarskort,
-         visFristrapport, filTilB64, MAKS_VEDLEGG } from "../static/js/flater/lovfrister.js";
+         visFristrapport, filTilB64, MAKS_VEDLEGG, varselkort } from "../static/js/flater/lovfrister.js";
 import { pliktkatalogseksjon, oppstartseksjon } from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
@@ -905,3 +905,48 @@ test("Frister: kvitteringen legges ved når fristen leveres", async () => {
   assert.ok(alle.includes(t("ui.lovfrister.vedlegg.last_ned")));
   assert.ok(!alle.includes(t("ui.lovfrister.vedlegg.legg_ved")));
 });
+
+// 249: varslene på Frister-siden, og ukesbrevet av/på.
+//
+// MUTASJONER SOM DREPER DISSE: vis kortet også for den som har innboksen,
+// vis nøkkelen i stedet for teksten, lagre ukesbrevvalget uten å sende det.
+test("Frister: regnskapsføreren ser varslene sine, eieren slår av ukesbrevet",
+  async () => {
+    const d = { mine_varsler: [{ art: "frist_forfalt",
+      tekstnokkel: "varsel.frist_forfalt", opprettet: "2026-11-30T08:00:00+00:00",
+      parametre: { tittel: "A-melding", frist: "29.11.2026",
+        ansvarlig: "Kari" } }] };
+    assert.equal(varselkort(d, { scopes: ["frist:read", "policy:read"] }), null);
+    assert.equal(varselkort({ mine_varsler: [] }, { scopes: ["frist:read"] }),
+      null);
+    const kort = varselkort(d, { scopes: ["frist:read", "frist:lever"] });
+    assert.ok(kort.textContent.includes("A-melding"));
+    assert.ok(kort.textContent.includes("29.11.2026"));
+    assert.ok(kort.textContent.includes("30.11.2026"));
+    assert.ok(!kort.textContent.includes("{"), kort.textContent);
+    assert.ok(!kort.textContent.includes("varsel.frist_forfalt"));
+
+    SVAR = { profil: { orgform: "AS", mva: true, ansatte: true, kilde: "brreg",
+      naeringskode: "43" }, nye_i_katalogen: 0, meg: "u1", ukesbrev: true,
+      kalender: { aktiv: false, opprettet: null },
+      frister: [{ ...F("a_melding", "A-melding", "Nov 2099", "2099-12-07"),
+        eier: "u1" }] };
+    POSTER.length = 0;
+    const m = nyHoved();
+    visLovfrister(m, ctx);
+    assert.ok(await vent(() => m.querySelector("#lf-ukesbrev")));
+    const kryss = m.querySelector("#lf-ukesbrev");
+    assert.equal(kryss.checked, true);
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    kryss.checked = false;
+    kryss.dispatchEvent(new window.Event("change"));
+    assert.ok(await vent(() => POSTER.length === 1));
+    assert.deepEqual(POSTER[0], { sti: "/v1/lovfrister/ukesbrev",
+      kropp: { paa: false } });
+    // Regnskapsføreren får ikke krysset.
+    const r = nyHoved();
+    visLovfrister(r, { ...ctx, scopes: ["frist:read", "frist:lever"] });
+    assert.ok(await vent(() => r.querySelector(".lf-rad")));
+    assert.equal(r.querySelector("#lf-ukesbrev"), null);
+  });

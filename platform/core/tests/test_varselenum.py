@@ -56,7 +56,9 @@ KANONISK = {
         # finnes for å lage.
         "sveip_uteblitt",
         # 243: ukesbrevet (M-21). Fjerde gang, samme arbeidsflyt.
-        "fristoversikt"),
+        "fristoversikt",
+        # 249: forfalt uten å være levert (M-21).
+        "frist_forfalt"),
     "varsel_ressurs_type_chk": (
         "policyutkast", "modultoken", "domene", "plan",
         "backupverifisering", "selvtest",

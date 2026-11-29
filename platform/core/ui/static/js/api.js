@@ -474,6 +474,9 @@ export async function hentKvittering(pliktId) {
     r.headers.get("content-disposition") || "");
   return { blob: await r.blob(), filnavn: m ? m[1] : "kvittering" };
 }
+// 249: ukesbrevet av/på for firmaet.
+export const settUkesbrev = (paa, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/lovfrister/ukesbrev", "POST", { paa }, idem);
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);

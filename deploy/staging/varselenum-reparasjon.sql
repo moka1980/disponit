@@ -80,7 +80,8 @@ DECLARE
       'pliktfrist',
       'lisensutlop',
       'sveip_uteblitt',
-      'fristoversikt'];
+      'fristoversikt',
+      'frist_forfalt'];
   v_ressurs TEXT[] := ARRAY[
       'policyutkast',
       'modultoken',

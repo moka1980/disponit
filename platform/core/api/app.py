@@ -3672,6 +3672,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def lovfrister_vedlegg_les(request: Request) -> Response:
         return lovfristmodul.vedlegg_les_endepunkt(tjeneste, request)
 
+    def lovfrister_ukesbrev(request: Request) -> Response:
+        return lovfristmodul.ukesbrev_endepunkt(tjeneste, request)
+
     def lovfrister_kalender_lag(request: Request) -> Response:
         return lovfristmodul.kalender_lag_endepunkt(tjeneste, request)
 
@@ -4855,6 +4858,8 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
               methods=["POST"]),
         Route("/v1/lovfrister/kvittering/{plikt_id:uuid}",
               lovfrister_vedlegg_les, methods=["GET"]),
+        Route("/v1/lovfrister/ukesbrev", lovfrister_ukesbrev,
+              methods=["POST"]),
         Route("/v1/lovfrister/egen", lovfrister_egen, methods=["POST"]),
         Route("/v1/lovfrister/overta", lovfrister_overta, methods=["POST"]),
         Route("/v1/lovfrister/ansvar", lovfrister_ansvar, methods=["POST"]),
@@ -6586,6 +6591,7 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/lovfrister/egen"):         "bestilling:opprett",
     ("POST", "/v1/lovfrister/overta"):       "bestilling:opprett",
     ("POST", "/v1/lovfrister/ansvar"):       "bestilling:opprett",
+    ("POST", "/v1/lovfrister/ukesbrev"):     "bestilling:opprett",
     ("POST", "/v1/lovfrister/kalender"):     "bestilling:opprett",
     ("POST", "/v1/lovfrister/kalender/slett"): "bestilling:opprett",
     ("GET",  "/kalender/{fil:str}"):         None,

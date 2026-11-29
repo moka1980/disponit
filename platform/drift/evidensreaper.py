@@ -102,6 +102,9 @@ class Reapresultat:
     #: Antall ukesbrev som ble køet (243). Null utenom mandag morgen.
     ukesbrev: int = 0
     ukesbrev_feilet: bool = False
+    #: Antall varsler om forfalte frister som ble køet (249).
+    forfalt: int = 0
+    forfalt_feilet: bool = False
 
 
 def kjor(conn, *, grense: int = BATCHGRENSE,
@@ -110,7 +113,7 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
          partsgrense: int = PARTSGRENSE,
          provegrense: int = PROVEGRENSE,
          lovfristgrense: int = LOVFRISTGRENSE,
-         ukesbrev_naa=None) -> Reapresultat:
+         ukesbrev_naa=None, forfalt_naa=None) -> Reapresultat:
     """Én reaperkjøring: evidensfristene først, så kandidatdatagrensen,
     så e-postdatagrensen (088). Overlapp er trygt uten lås i alle tre:
     funksjonene bruker `FOR UPDATE SKIP LOCKED`, så to samtidige
@@ -231,4 +234,21 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.ukesbrev_feilet = True
+    # 249: FORFALT UTEN Å VÆRE LEVERT. Administratorene og den ansvarlige
+    # får ett varsel per frist, dagen etter. Døra køer bare på dagtid, og
+    # hendelsen er fristen selv — et gjenspill er en no-op.
+    try:
+        if forfalt_naa is None:
+            n = conn.execute("SELECT m21_koe_forfalt()").fetchone()[0]
+        else:
+            n = conn.execute("SELECT m21_koe_forfalt(500, %s)",
+                             (forfalt_naa,)).fetchone()[0]
+        conn.commit()
+        r.forfalt = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.forfalt_feilet = True
     return r

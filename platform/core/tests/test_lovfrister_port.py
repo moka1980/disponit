@@ -1367,3 +1367,144 @@ def test_kvitteringen_er_firmaets_egen(klient, ren_katalog):
                            "plikt_id": pid, "filnavn": "k.pdf",
                            "innhold_b64": _b64(PDF)}).status_code == 403
     assert klient.get(f"/v1/lovfrister/kvittering/{pid}").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# 249: forfalt uten å være levert, og ukesbrevet av/på
+#
+# MUTASJONER SOM DREPER DISSE: varsle bare den ansvarlige (eieren får ikke
+# vite det), varsle om en frist som er levert, dropp `ON CONFLICT` (ett
+# varsel per kjøring), la sveipen gå om natten, les ikke firmaets valg i
+# ukesbrevsveipen.
+# ---------------------------------------------------------------------------
+
+def _varsler(tenant, art):
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "varseltest")
+        return m.execute(
+            "SELECT v.bruker_id, v.parametre, b.sub FROM varsel v"
+            " JOIN brukeridentitet b ON b.bruker_id = v.bruker_id"
+            " WHERE v.tenant = %s AND v.art = %s ORDER BY v.id",
+            (tenant, art)).fetchall()
+    finally:
+        m.rollback()
+        m.close()
+
+
+def _klokka(time, dager=0):
+    from zoneinfo import ZoneInfo
+    idag = datetime.datetime.now(ZoneInfo("Europe/Oslo")).date()
+    return datetime.datetime.combine(
+        idag + datetime.timedelta(days=dager), datetime.time(time, 0),
+        tzinfo=ZoneInfo("Europe/Oslo"))
+
+
+@pg
+def test_forfalt_frist_varsler_eieren_og_den_ansvarlige(klient):
+    """DRIFTSVEIEN: `evidensreaper.kjor`, samme funksjon timeren kaller."""
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    idag = datetime.date.today()
+    tenant, c, h = _kunde()
+
+    def egen(tittel, dager):
+        r = klient.post("/v1/lovfrister/egen", cookies=c, headers=_idem(h),
+                        json={"tittel": tittel, "frist": (
+                            idag + datetime.timedelta(days=dager)).isoformat()})
+        assert r.status_code == 200, r.text
+        return next(f["plikt_id"] for f in r.json()["frister"]
+                    if f["tittel"] == tittel)
+
+    glemt = egen("Glemt i går", -1)
+    levert = egen("Levert i tide", -2)
+    egen("Gammel", -30)
+    egen("Kommer", 3)
+    assert klient.post("/v1/lovfrister/levert", cookies=c, headers=_idem(h),
+                       json={"plikt_id": levert, "kvittering_ref": "AR-1"}
+                       ).status_code == 200
+    # Regnskapsføreren har ansvaret for den glemte.
+    rc, rh = _kollega(tenant, navn="regnskap", rolle="regnskapsforer")
+    kari = next(m["bruker_id"] for m in klient.get(
+        "/v1/lovfrister", cookies=c).json()["medlemmer"]
+        if m["navn"] == "Kari Kollega")
+    assert klient.post("/v1/lovfrister/ansvar", cookies=c, headers=_idem(h),
+                       json={"plikt_id": glemt, "bruker_id": kari}
+                       ).status_code == 200
+
+    rp, _rolle = _reaperkobling()
+    try:
+        # Om natten: ingenting.
+        res = evidensreaper.kjor(rp, forfalt_naa=_klokka(3))
+        assert not res.forfalt_feilet
+        assert _varsler(tenant, "frist_forfalt") == []
+        res = evidensreaper.kjor(rp, forfalt_naa=_klokka(9))
+        assert not res.forfalt_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert res.forfalt >= 2
+        evidensreaper.kjor(rp, forfalt_naa=_klokka(10))
+    finally:
+        rp.close()
+    v = _varsler(tenant, "frist_forfalt")
+    # Én frist, to mottakere: eieren (admin) og den ansvarlige. Ikke den
+    # leverte, ikke den som er en måned gammel, ikke den som kommer.
+    assert {p["tittel"] for _b, p, _s in v} == {"Glemt i går"}
+    assert sorted(s for _b, _p, s in v) == sorted(
+        [f"{tenant}-admin", f"{tenant}-regnskap"])
+    assert v[0][1]["ansvarlig"] == "Kari Kollega"
+    assert v[0][1]["frist"] == (
+        idag - datetime.timedelta(days=1)).strftime("%d.%m.%Y")
+
+    # Regnskapsføreren ser varselet sitt på Frister-siden.
+    mine = klient.get("/v1/lovfrister", cookies=rc).json()["mine_varsler"]
+    assert [m["art"] for m in mine] == ["frist_forfalt"]
+    assert mine[0]["tekstnokkel"] == "varsel.frist_forfalt"
+    assert mine[0]["parametre"]["tittel"] == "Glemt i går"
+
+
+@pg
+def test_firmaet_slaar_av_ukesbrevet(klient):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    mandag = _mandag_morgen(3)
+    tenant, c, h = _kunde()
+    assert klient.post("/v1/lovfrister/egen", cookies=c, headers=_idem(h),
+                       json={"tittel": "Forsikring", "frist": (
+                           mandag.date() + datetime.timedelta(days=2)
+                       ).isoformat()}).status_code == 200
+    assert klient.get("/v1/lovfrister", cookies=c).json()["ukesbrev"] is True
+    r = klient.post("/v1/lovfrister/ukesbrev", cookies=c, headers=_idem(h),
+                    json={"paa": False})
+    assert r.status_code == 200 and r.json()["ukesbrev"] is False, r.text
+    assert klient.post("/v1/lovfrister/ukesbrev", cookies=c,
+                       headers=_idem(h), json={"paa": "nei"}
+                       ).status_code == 400
+    rc, rh = _kollega(tenant, navn="regnskap", rolle="regnskapsforer")
+    assert klient.post("/v1/lovfrister/ukesbrev", cookies=rc,
+                       headers=_idem(rh), json={"paa": True}
+                       ).status_code == 403
+    rp, _rolle = _reaperkobling()
+    try:
+        evidensreaper.kjor(rp, ukesbrev_naa=mandag)
+        assert _brev(tenant) == []
+        assert klient.post("/v1/lovfrister/ukesbrev", cookies=c,
+                           headers=_idem(h), json={"paa": True}
+                           ).status_code == 200
+        evidensreaper.kjor(rp, ukesbrev_naa=mandag)
+        assert len(_brev(tenant)) == 1
+    finally:
+        rp.close()
+
+
+def test_forfaltvarselets_tekst_kan_rendres():
+    import json
+    import pathlib
+    rot = pathlib.Path(__file__).resolve().parents[3]
+    for sprak in ("nb", "en"):
+        tekst = json.loads((rot / "locales" / f"{sprak}.json").read_text(
+            encoding="utf-8"))["varsel.frist_forfalt"]
+        for felt in ("{tittel}", "{frist}", "{ansvarlig}"):
+            assert felt in tekst, (sprak, felt)
