@@ -3724,6 +3724,18 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def pa_oppstartssteg_sett(request: Request) -> Response:
         return lovfristmodul.oppstart_sett_endepunkt(tjeneste, request)
 
+    def pa_regelendringer(request: Request) -> Response:
+        from . import regelvakt
+        return regelvakt.les_endepunkt(tjeneste, request)
+
+    def pa_regelendringer_sett(request: Request) -> Response:
+        from . import regelvakt
+        return regelvakt.sett_endepunkt(tjeneste, request)
+
+    def pa_regelendringer_slett(request: Request) -> Response:
+        from . import regelvakt
+        return regelvakt.slett_endepunkt(tjeneste, request)
+
     def pa_plattform_testvarsel(request: Request) -> Response:
         return innstillingsmodul.testvarsel_endepunkt(tjeneste, request)
 
@@ -4911,6 +4923,12 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
               pa_pliktkatalog_frist_slett, methods=["POST"]),
         Route("/v1/plattform/pliktkatalog/veiledning",
               pa_pliktkatalog_veiledning, methods=["POST"]),
+        Route("/v1/plattform/regelendringer", pa_regelendringer,
+              methods=["GET"]),
+        Route("/v1/plattform/regelendringer", pa_regelendringer_sett,
+              methods=["POST"]),
+        Route("/v1/plattform/regelendringer/slett", pa_regelendringer_slett,
+              methods=["POST"]),
         Route("/v1/plattform/oppstartssteg", pa_oppstartssteg,
               methods=["GET"]),
         Route("/v1/plattform/oppstartssteg", pa_oppstartssteg_sett,
@@ -6606,6 +6624,10 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/plattform/pliktkatalog/frist"): "policy:read",
     ("POST", "/v1/plattform/pliktkatalog/frist/slett"): "policy:read",
     ("POST", "/v1/plattform/pliktkatalog/veiledning"): "policy:read",
+    # 254: regelendringene — plattformeierens, døra dømmer.
+    ("GET",  "/v1/plattform/regelendringer"): "policy:read",
+    ("POST", "/v1/plattform/regelendringer"): "policy:read",
+    ("POST", "/v1/plattform/regelendringer/slett"): "policy:read",
     # 247: oppstartsstegene — plattformeierens, døra dømmer.
     ("GET",  "/v1/plattform/oppstartssteg"): "policy:read",
     ("POST", "/v1/plattform/oppstartssteg"): "policy:read",

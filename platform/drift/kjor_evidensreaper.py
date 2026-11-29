@@ -89,6 +89,8 @@ def main() -> int:
                       "velkomst_feilet": int(r.velkomst_feilet),
                       "katalogvarsel": r.katalogvarsel,
                       "katalogvarsel_feilet": int(r.katalogvarsel_feilet),
+                      "regelvarsel": r.regelvarsel,
+                      "regelvarsel_feilet": int(r.regelvarsel_feilet),
                       "kundevakt_sjekket": kv.sjekket,
                       "kundevakt_endringer": kv.endringer,
                       "kundevakt_utsatt": kv.utsatt,
@@ -98,6 +100,7 @@ def main() -> int:
                  or r.proveutlop_feilet or r.lovfrister_feilet
                  or r.ukesbrev_feilet or r.forfalt_feilet
                  or r.velkomst_feilet or r.katalogvarsel_feilet
+                 or r.regelvarsel_feilet
                  or kv.feilet) else 0
 
 
