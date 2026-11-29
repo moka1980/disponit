@@ -158,6 +158,10 @@ test("Registrering: «Gå til bedriften» går rett inn i det nye firmaet",
   assert.equal(verdi("provider_id"), "google");
   const knapp = form.querySelector("button[type=submit]");
   assert.equal(knapp.textContent, t("ui.firmareg.ga_til_bedriften"));
+  // 251: rett til fristene — dyplenken skallet forstår, ikke et #-ledd
+  // (det overlever ikke innloggingsrunden).
+  assert.equal(form.querySelector('input[name="retursti"]').value,
+    "/?visning=lovfrister");
   assert.equal(h.ownerDocument.activeElement, knapp, "fokus står på knappen");
   const brudd = await alvorligeBrudd(h);
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));

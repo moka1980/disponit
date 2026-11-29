@@ -104,6 +104,7 @@ INSERT INTO _design VALUES
     -- som reaperen over: den skal treffe hvert firmas frist, og det finnes
     -- ingen ett-tenant-kontekst som er riktig å sette.
     ('FUNCTION', 'firma_sveip_proveutlop(integer)',                   'disponit_m37_claimer'),
+    ('FUNCTION', 'firma_koe_velkomst(integer,timestamp with time zone)', 'disponit_m37_claimer'),
     ('FUNCTION', 'bruk_kvitteringskapabilitet(text,text)',           'disponit_m37_claimer'),
     ('FUNCTION', 'claim_neste_oppdrag(text,text[],text,integer,text,text,bigint)', 'disponit_m37_claimer'),
     -- 063 (#165): fornyelsesveien — claim-livssyklussteg, claimers eie.
