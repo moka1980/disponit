@@ -23,8 +23,8 @@ import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          lagKalenderlenke, slettKalenderlenke, overtaFrister,
          settFristansvar, hentFristrapport, lastOppKvittering,
          hentKvittering, settUkesbrev, lastOppKvitteringsdel,
-         fullforKvittering, nyIdempotensnokkel } from "../api.js";
-import { meldLive } from "../komponenter.js";
+         fullforKvittering, nyIdempotensnokkel, hentMineFirmaer } from "../api.js";
+import { meldLive, firmabytteSkjema } from "../komponenter.js";
 import { flateHode } from "./felles.js";
 
 //: Organisasjonsformene et lite firma oftest har, som Enhetsregisterets
@@ -568,6 +568,56 @@ export function visFristrapport(kropp, ctx, tilbake, aar) {
   });
 }
 
+// ALLE FIRMAENE DINE. Regnskapsføreren med ti klienter ser hvem som har
+// noe som haster, uten å bytte firma ti ganger. Bare for den som er medlem
+// av mer enn ett firma — for alle andre er dette et kall og et kort for
+// ingenting. «Åpne» er firmabyttet skallet alt har (en vanlig POST gjennom
+// innloggingen), ikke en ny vei inn.
+export function firmakort(ctx) {
+  const rot = el("div", { class: "lf-firmaer" });
+  if ((ctx.firmaer || []).length < 2) return rot;
+  hentMineFirmaer().then((d) => {
+    const firmaer = d.firmaer || [];
+    if (firmaer.length < 2) return;
+    sett(rot, el("section", { class: "kort", "aria-labelledby": "lf-firmaer-t" },
+      el("h2", { id: "lf-firmaer-t", text: t("ui.lovfrister.firmaer.tittel") }),
+      el("ul", { class: "lf-firmaliste" }, ...firmaer.map((f) => {
+        const status = f.forfalt
+          ? el("span", { class: "merke stopp",
+            text: t("ui.lovfrister.firmaer.forfalt")
+              .replace("{n}", String(f.forfalt)) })
+          : el("span", { class: "merke tillat",
+            text: t("ui.lovfrister.firmaer.a_jour") });
+        const neste = f.neste
+          ? `${dato(f.neste.frist)} · ${f.neste.tittel}`
+          : t("ui.lovfrister.ingen_neste");
+        let handling;
+        if (f.her) {
+          handling = el("span", { class: "muted",
+            text: t("ui.lovfrister.firmaer.her") });
+        } else if (ctx.providerId) {
+          handling = firmabytteSkjema(f.tenant, ctx.providerId, "/");
+          handling.append(el("button", { type: "submit", class: "knapp liten",
+            text: t("ui.lovfrister.firmaer.apne"),
+            "aria-label": `${t("ui.lovfrister.firmaer.apne")}: ${f.navn}` }));
+        } else {
+          handling = el("span");
+        }
+        return el("li", {},
+          el("div", { class: "lf-firmanavn" },
+            el("strong", { text: f.navn }),
+            el("span", { class: "muted", text: neste })),
+          status,
+          el("span", { class: "muted", text: t("ui.lovfrister.firmaer.snart")
+            .replace("{n}", String(f.snart)) }),
+          handling);
+      }))));
+  }).catch((e) => {
+    if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+  });
+  return rot;
+}
+
 // MINE VARSLER (249). Varselinnboksen i skallet krever en fullmakt
 // regnskapsføreren ikke har, så hun fikk varslene bare på e-post. Her står
 // de siste fristvarslene hennes på siden hun bruker. Den som HAR innboksen,
@@ -849,6 +899,8 @@ export function visLovfrister(hoved, ctx = {}) {
   sett(hoved, ...flateHode(t("ui.lovfrister.tittel"),
                            t("ui.lovfrister.undertittel")), melding, kropp);
 
+  // Hentes ÉN gang per sidevisning, ikke for hver omtegning av listen.
+  const firmaer = firmakort(ctx);
   const tegn = (d, kvittering, sti) => {
     const idag = new Date();
     const etter = (s, k, nySti) => tegn(s, k, nySti);
@@ -1006,6 +1058,7 @@ export function visLovfrister(hoved, ctx = {}) {
     })() : null;
 
     sett(kropp,
+      firmaer,
       start,
       varselkort(d, ctx),
       kpi,

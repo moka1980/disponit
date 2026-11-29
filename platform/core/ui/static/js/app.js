@@ -362,6 +362,9 @@ function visApp(sesjon, utrulling = {}, opsjoner = {}) {
   const ctx = {
     sprak: sprak(), scopes: sesjon.scopes || [], tenant: sesjon.tenant,
     providerId: sesjon.provider_id || null,
+    // Firmaene hun er medlem av — Frister-siden viser en samlet oversikt
+    // når det er mer enn ett.
+    firmaer: Array.isArray(sesjon.firmaer) ? sesjon.firmaer : [],
     // ØKTENS EGEN IDENTITET (eiervedtak 1/9). Den sto før BARE i skallet,
     // som fikk den som egne parametre — så da profilkortet flyttet til
     // Admin, hadde flaten ingen kilde til den i det hele tatt og ville

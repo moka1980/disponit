@@ -482,6 +482,8 @@ export async function hentKvittering(pliktId) {
 // 249: ukesbrevet av/på for firmaet.
 export const settUkesbrev = (paa, idem = nyIdempotensnokkel()) =>
   _muter("/v1/lovfrister/ukesbrev", "POST", { paa }, idem);
+// Fristene i alle firmaene innloggeren er medlem av.
+export const hentMineFirmaer = () => hentJson("/v1/lovfrister/mine-firmaer");
 export const hentPliktkatalog = () => hentJson("/v1/plattform/pliktkatalog");
 export const settPliktmal = (mal, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/pliktkatalog/mal", "POST", mal, idem);
