@@ -2090,5 +2090,25 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .lf-firmanavn { display: grid; gap: 0.125rem; flex: 1 1 14rem; min-width: 0; }
 .lf-firmanavn span { font-size: var(--fs-sm); overflow-wrap: anywhere; }
 .pk-tom { margin: 0; font-size: var(--fs-sm); }
+/* KUNDEVAKTEN (253). */
+.kvakt-sjekk { display: flex; flex-wrap: wrap; gap: var(--sp-2);
+  align-items: flex-end; margin-bottom: var(--sp-3); }
+.kvakt-sjekk .felt { flex: 0 1 16rem; display: grid; gap: var(--sp-1);
+  min-width: 0; }
+.kvakt-svar { display: grid; gap: var(--sp-2); padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--flate); }
+.kvakt-svar h3, .kvakt-svar p { margin: 0; }
+.kvakt-flagg { margin: 0; padding-left: 1.25rem; display: grid;
+  gap: var(--sp-1); font-weight: 600; }
+.kvakt-liste { list-style: none; margin: 0; padding: 0; display: grid;
+  gap: var(--sp-2); }
+.kvakt-rad { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-3);
+  align-items: center; padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--card); }
+.kvakt-hvem { display: grid; gap: 0.125rem; flex: 1 1 14rem; min-width: 0; }
+.kvakt-hvem span { font-size: var(--fs-sm); overflow-wrap: anywhere; }
+.kvakt-hvem .tag { line-height: 1.3rem; font-size: var(--fs-xs); }
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }

@@ -91,6 +91,10 @@ const BASISRUTER = [
   // lesing. 245: eget scope (`GET /v1/lovfrister` = `frist:read`), så
   // regnskapsføreren når siden uten `decisions:read`.
   { nokkel: "lovfrister", scope: "frist:read" },
+  // 253: KUNDEVAKTEN — følger med på kundene og leverandørene i
+  // Brønnøysundregistrene. Ved siden av fristene: begge er vakter som går
+  // av seg selv. `GET /v1/kundevakt` = `decisions:read`.
+  { nokkel: "kundevakt", scope: "decisions:read" },
   // M-16: nøkkeltall regnet fra faktiske beslutninger — ren leseflate
   // over samme scope som oversikten (tallene ER beslutningsdataene).
   //
