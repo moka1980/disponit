@@ -1753,9 +1753,14 @@ def test_velkomstens_tekst_finnes_i_begge_spraak():
 # ---------------------------------------------------------------------------
 
 def _katalogvarsler():
-    from db.pg import koble
+    """Varslene i firmaet testens plattformeiere hører til (RLS: raden
+    leses med firmaets kontekst)."""
+    from db.pg import koble, sett_kontekst
+
+    from .test_plattform_http import TEN
     m = koble(MIGRATOR_DSN)
     try:
+        sett_kontekst(m, TEN, "sys", "katalogtest")
         return m.execute(
             "SELECT b.sub, v.parametre, v.hendelse FROM varsel v"
             " JOIN brukeridentitet b ON b.bruker_id = v.bruker_id"
