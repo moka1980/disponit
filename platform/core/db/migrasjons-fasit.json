@@ -243,5 +243,6 @@
   "242_plikter_etter_bransje.sql": "ae657d3919dbaaf2cd55556a11a1b019e309ca3a7d14d7f9b893a95ce62a9333",
   "243_ukesbrev.sql": "8cc32c4b890a1a879d1eb91d8cf592c96d2dae40dfba16ff78e64d05883341fb",
   "244_hvem_gjor_hva.sql": "d15378c623c8a6679c6a4ce534abc922889b3fb6b61f5f35aa25dea406be4d8f",
-  "245_regnskapsforer.sql": "5cb5c0a14c6bd1e6f90c005a486803d13368f5bc49e74a2ba58bc9190868a393"
+  "245_regnskapsforer.sql": "5cb5c0a14c6bd1e6f90c005a486803d13368f5bc49e74a2ba58bc9190868a393",
+  "246_registrering_aapen.sql": "4d6ee2446920fe82f370afaaf5a1a3ee8e91c500e131bdca143a408153081018"
 }

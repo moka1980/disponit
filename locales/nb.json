@@ -7416,6 +7416,8 @@
   "ui.innstillinger.feil.bransjer": "Velg minst én bransje.",
   "ui.innstillinger.feil.dogn": "Prøveperioden må være et helt tall mellom 1 og 365.",
   "ui.innstillinger.feil.form": "Noe i skjemaet ble ikke godtatt. Sjekk feltene og prøv igjen.",
+  "ui.innstillinger.aapen": "Vis registrering på forsiden",
+  "ui.innstillinger.aapen_hjelp": "Av: forsiden inviterer ingen nye kunder, men de som alt er kunder, logger inn som før. På: forsiden viser «Prøv gratis» og registreringen.",
   "ui.innstillinger.lagre": "Lagre innstillingene",
   "ui.innstillinger.lagret": "Innstillingene er lagret.",
   "ui.innstillinger.tekst": "Det som gjelder for nye kunder når de registrerer seg selv.",

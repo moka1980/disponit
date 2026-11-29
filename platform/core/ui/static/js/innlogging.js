@@ -52,9 +52,15 @@ function offentligUrl(side, ekstra = {}) {
 // Innloggingssiden finnes (`?side=innlogging`) og de som alt er kunder
 // logger inn som før; menyen og forsiden peker ikke dit, og «ny
 // bedrift»-kortet (selvregistreringen) står ikke i flaten før dette
-// flippes. Én konstant, pinnet av `siteflater.test.js` — flippen er en
-// synlig endring, ikke en glemt linje.
-export const REGISTRERING_AAPEN = false;
+// flippes.
+//
+// 246: BRYTEREN ER EIERENS, I PLATTFORMADMIN (eiers ordre 27/11: «alt må
+// betjenes via dashboard … ikke gjennom koden»). Den var en konstant her,
+// så å åpne registreringen var en kodeendring og en deploy. Nå leses den
+// fra `GET /v1/registrering/valg` før forsiden tegnes. FAIL-CLOSED: svarer
+// ikke serveren, eller sier den noe annet enn nøyaktig `true`, er
+// registreringen skjult — testperioden er standarden.
+export let REGISTRERING_AAPEN = false;
 const OFFENTLIGE_LENKER = ["hjem", "tjenester", "produkt", "sikkerhet"];
 
 function offentligTopp(side) {
@@ -608,6 +614,9 @@ export async function visInnlogging(opsjoner = {}) {
   // koster et løfte i stedet for å gi et. Svaret bæres som LOKAL variabel her
   // og skrives til modulglobalen først nedenfor — se der for hvorfor.
   let iProduksjon = false;
+  // Hentes SAMTIDIG med oppsettet, så forsiden ikke venter en runde til.
+  const aapen = hentJson("/v1/registrering/valg")
+    .then((d) => !!d && d.registrering_aapen === true).catch(() => false);
   try {
     const o = await hentJson("/ui/oppsett.json");
     // `providere` er den nye kontrakten; `provider_id` beholdes for en eldre
@@ -622,9 +631,11 @@ export async function visInnlogging(opsjoner = {}) {
     provider = [];
     iProduksjon = false;
   }
+  const registreringAapen = await aapen;
   // Sjekken står FØR treet bygges, ikke bare før `sett`: er kallet forbigått,
   // er også dette oppsett-svaret gammelt, og ingenting av det skal på skjermen.
   if (!gjelderFortsatt()) return;
+  REGISTRERING_AAPEN = registreringAapen;
 
   // Nå — og ikke tidligere — er alt til stede for å bytte flaten. `null` fra
   // `taIBruk` betyr at et nyere valg eier språket; da tegner vi ikke.
