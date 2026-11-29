@@ -22,7 +22,7 @@ import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          slaaOppOrgnr, leverFrist, bortfallPlikt, leggTilEgenFrist,
          lagKalenderlenke, slettKalenderlenke, overtaFrister,
          settFristansvar, hentFristrapport, lastOppKvittering,
-         hentKvittering } from "../api.js";
+         hentKvittering, settUkesbrev } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode } from "./felles.js";
 
@@ -544,6 +544,43 @@ export function visFristrapport(kropp, ctx, tilbake, aar) {
   });
 }
 
+// MINE VARSLER (249). Varselinnboksen i skallet krever en fullmakt
+// regnskapsføreren ikke har, så hun fikk varslene bare på e-post. Her står
+// de siste fristvarslene hennes på siden hun bruker. Den som HAR innboksen,
+// får ikke kortet — to steder for det samme er ett for mye.
+export function varselkort(d, ctx) {
+  const varsler = d.mine_varsler || [];
+  if (!varsler.length || kan(ctx, "policy:read")) return null;
+  const tekst = (v) => Object.entries(v.parametre || {}).reduce(
+    (s, [k, x]) => s.replaceAll(`{${k}}`, String(x)), t(v.tekstnokkel));
+  return el("section", { class: "kort", "aria-labelledby": "lf-varsler-t" },
+    el("h2", { id: "lf-varsler-t", text: t("ui.lovfrister.mine_varsler") }),
+    el("ul", { class: "lf-varselliste" },
+      ...varsler.map((v) => el("li", {},
+        el("span", { class: "muted", text: `${dato(v.opprettet)} ` }),
+        tekst(v)))));
+}
+
+// UKESBREVET AV/PÅ (249). Firmaets valg, lagret med én gang — et kryss,
+// ikke et skjema.
+function ukesbrevvalg(d, ctx, etter) {
+  const kryss = el("input", { type: "checkbox", id: "lf-ukesbrev" });
+  kryss.checked = d.ukesbrev !== false;
+  kryss.addEventListener("change", () => {
+    kryss.disabled = true;
+    settUkesbrev(kryss.checked)
+      .then((svar) => etter(svar, t(kryss.checked
+        ? "ui.lovfrister.ukesbrev.paa" : "ui.lovfrister.ukesbrev.av")))
+      .catch((e) => {
+        kryss.disabled = false;
+        kryss.checked = !kryss.checked;
+        if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+      });
+  });
+  return el("label", { class: "avkryssing lf-ukesbrev", for: "lf-ukesbrev" },
+    kryss, el("span", { text: t("ui.lovfrister.ukesbrev.valg") }));
+}
+
 // HVEM GJØR HVA (244): fristene fordeles per plikt — «Kari tar
 // a-meldingen» gjelder alle årets a-meldinger, også dem som kommer. Egne
 // frister fordeles én og én. Sammenklappet: dette er oppsett, ikke
@@ -946,6 +983,7 @@ export function visLovfrister(hoved, ctx = {}) {
 
     sett(kropp,
       start,
+      varselkort(d, ctx),
       kpi,
       styr ? nyeBoks : null,
       styr ? bransjeBoks : null,
@@ -958,6 +996,7 @@ export function visLovfrister(hoved, ctx = {}) {
             ...(styr ? [egenKnapp] : []))),
         egenBoks,
         varsellinje(d, ctx, etter),
+        styr && frister.length ? ukesbrevvalg(d, ctx, etter) : null,
         naer.length ? liste(naer)
           : el("p", { text: t(frister.length ? "ui.lovfrister.ingen_naer"
             : "ui.lovfrister.ingen_ennaa") }),

@@ -273,6 +273,29 @@ def rapport_endepunkt(tjeneste, request):
     return _les(tjeneste, request, "frist:read", _fn)
 
 
+#: Varslene fristvakten selv lager — de som vises på Frister-siden.
+FRISTARTER = ("pliktfrist", "fristoversikt", "frist_forfalt")
+
+
+def mine_varsler(conn, tenant: str, bid: str | None) -> list[dict]:
+    """Innloggerens egne fristvarsler de siste 14 dagene (249).
+
+    Varselinnboksen i skallet krever `policy:read`, og det har ikke
+    regnskapsføreren. Hun fikk varslene bare på e-post. Her står de på
+    siden hun faktisk bruker — nøkkel og parametre, som innboksen, så
+    flaten rendrer teksten på hennes språk."""
+    if not bid:
+        return []
+    return [{"art": r[0], "tekstnokkel": r[1], "parametre": r[2],
+             "opprettet": r[3].isoformat()}
+            for r in conn.execute(
+                "SELECT art, tekstnokkel, parametre, opprettet FROM varsel"
+                " WHERE tenant = %s AND bruker_id = %s AND art = ANY(%s)"
+                "   AND opprettet > now() - interval '14 days'"
+                " ORDER BY opprettet DESC, id DESC LIMIT 5",
+                (tenant, bid, list(FRISTARTER))).fetchall()]
+
+
 def varsler_til(conn, tenant: str, register: list[dict],
                 bid: str | None) -> dict:
     """Hvem får varslene for de åpne fristene (241)? Varselet går til
@@ -395,6 +418,9 @@ def svar_for(conn, tenant: str, bid: str | None = None) -> dict:
             "veiledning": veiledning,
             "varsler": varsler_til(conn, tenant, register, bid),
             "medlemmer": medlemmer, "meg": bid,
+            "mine_varsler": mine_varsler(conn, tenant, bid),
+            "ukesbrev": bool(conn.execute(
+                "SELECT firma_fristvalg_les(%s)", (tenant,)).fetchone()[0]),
             "ansvar": {r[0]: r[1] for r in conn.execute(
                 "SELECT * FROM firma_pliktansvar_les(%s)",
                 (tenant,)).fetchall()},
@@ -811,6 +837,27 @@ def vedlegg_les_endepunkt(tjeneste, request):
                                  "content-disposition":
                                      f'attachment; filename="{r[0]}"'})
     return _les(tjeneste, request, "frist:read", _fn)
+
+
+def ukesbrev_endepunkt(tjeneste, request):
+    """POST /v1/lovfrister/ukesbrev (bestilling:opprett) — {paa: ja/nei}.
+    Firmaets valg; den enkeltes «kun portal» er noe annet."""
+    from .app import _rid
+    from .policyadmin_http import (_browserkontekst, _feil, _kropp,
+                                   _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "bestilling:opprett")
+        paa = _kropp(request).get("paa")
+        if not isinstance(paa, bool):
+            return _feil("request_feilformet", rid, 400, detalj="paa")
+        with conn.transaction():
+            conn.execute("SELECT firma_fristvalg_sett(%s,%s,%s)",
+                         (tenant, paa, bid))
+        return _ok_lagret(conn, svar_for(conn, tenant, bid), rid)
+    return _med_conn(tjeneste, rid, kjor)
 
 
 def ansvar_endepunkt(tjeneste, request):

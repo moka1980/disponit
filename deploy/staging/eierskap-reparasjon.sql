@@ -295,6 +295,8 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'm21_ukesbrev_for_tenant(text,text,date)',            'disponit_plikt_eier'),
     ('FUNCTION', 'm21_koe_ukesbrev(integer,timestamp with time zone)', 'disponit_plikt_eier'),
     ('FUNCTION', 'm21_sett_eier(text,uuid[],text,text)',               'disponit_plikt_eier'),
+    ('FUNCTION', 'm21_forfalt_for_tenant(text,date)',                  'disponit_plikt_eier'),
+    ('FUNCTION', 'm21_koe_forfalt(integer,timestamp with time zone)',  'disponit_plikt_eier'),
     -- 097 (M-12): tilgangsregisterets doerer og gjennomgangssveipen.
     -- Samme form som 096-blokken over: NOLOGIN-eieren
     -- `disponit_tilgang_eier` eier funksjonene, ikke tabellene -- de tre
@@ -1937,7 +1939,10 @@ INSERT INTO _design VALUES
     -- 248: kvitteringen som fil.
     ('FUNCTION', 'fristkvittering_sett(text,uuid,text,text,bytea,text)',     'disponit_plattform_eier'),
     ('FUNCTION', 'fristkvittering_liste(text)',                              'disponit_plattform_eier'),
-    ('FUNCTION', 'fristkvittering_les(text,uuid)',                           'disponit_plattform_eier');
+    ('FUNCTION', 'fristkvittering_les(text,uuid)',                           'disponit_plattform_eier'),
+    -- 249: ukesbrevet av/paa per firma.
+    ('FUNCTION', 'firma_fristvalg_les(text)',                                'disponit_plattform_eier'),
+    ('FUNCTION', 'firma_fristvalg_sett(text,boolean,text)',                  'disponit_plattform_eier');
 
 DO $$
 DECLARE
