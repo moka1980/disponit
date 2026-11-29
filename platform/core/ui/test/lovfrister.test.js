@@ -10,7 +10,7 @@ import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
 import { visLovfrister, statusTekst, varsellinje, ansvarskort,
          visFristrapport } from "../static/js/flater/lovfrister.js";
-import { pliktkatalogseksjon } from "../static/js/flater/admin.js";
+import { pliktkatalogseksjon, oppstartseksjon } from "../static/js/flater/admin.js";
 import { fristkort } from "../static/js/flater/oversikt.js";
 
 settI18nForTest(NB, "nb");
@@ -109,7 +109,8 @@ test("Frister: første gang — org.nr., oppslag fyller valgene, ett trykk lager
     assert.ok(await vent(() => POSTER.some((p) => p.sti === "/v1/lovfrister")));
     assert.deepEqual(POSTER.find((p) => p.sti === "/v1/lovfrister").kropp, {
       orgnummer: "923609016", orgform: "AS", mva: true, ansatte: false,
-      kilde: "brreg", naeringskode: null, naering_navn: null });
+      kilde: "brreg", naeringskode: null, naering_navn: null,
+      oppstart: false });
     assert.ok(await vent(() => m.querySelector(".lf-rad")));
     const brudd = await alvorligeBrudd(m);
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));
@@ -737,4 +738,109 @@ test("Frister: regnskapsføreren ser fristene og kan levere — ikke styre",
     visLovfrister(leser, { ...ctx, scopes: ["frist:read"] });
     assert.ok(await vent(() => leser.querySelectorAll(".lf-rad").length === 2));
     assert.ok(!knapper(leser).includes(t("ui.lovfrister.levert")));
+  });
+
+// 247: firma under oppstart.
+//
+// MUTASJONER SOM DREPER DISSE: send skjemaet uten `oppstart`, vis et
+// oppstartssteg uten «Slik gjør du det», fordel et oppstartssteg per
+// nøkkel (serveren kjenner bare katalognøkler), nekt å fjerne et steg.
+test("Frister: under oppstart — krysset sendes, og stegene har forklaring",
+  async () => {
+    SVAR = { profil: null, frister: [], nye_i_katalogen: 0 };
+    POSTER.length = 0;
+    let m = nyHoved();
+    visLovfrister(m, ctx);
+    assert.ok(await vent(() => m.querySelector("#lf-oppstart")));
+    assert.equal(m.querySelector("#lf-oppstart").checked, false);
+    m.querySelector("#lf-oppstart").checked = true;
+    m.querySelector("form.lf-oppsett").requestSubmit();
+    assert.ok(await vent(() => POSTER.some((p) => p.sti === "/v1/lovfrister")));
+    assert.equal(POSTER.find((p) => p.sti === "/v1/lovfrister").kropp.oppstart,
+      true);
+
+    SVAR = { profil: { orgnummer: null, orgform: "AS", mva: false,
+      ansatte: false, kilde: "manuell", naeringskode: "43", oppstart: true },
+      nye_i_katalogen: 0, meg: "u1",
+      kalender: { aktiv: false, opprettet: null },
+      medlemmer: [{ bruker_id: "u1", navn: "Ola" },
+                  { bruker_id: "u2", navn: "Kari" }],
+      veiledning: { "oppstart.registrering": { steg: ["Fyll ut meldingen."],
+        skjema_navn: "Altinn: registrering",
+        skjema_url: "https://info.altinn.no/x" } },
+      frister: [{ nokkel: "oppstart.registrering",
+        tittel: "Registrer bedriften i Brønnøysundregistrene", periode: null,
+        frist: "2099-12-20", myndighet: null, hjemmel: "Aksjeloven § 2-18",
+        kilde_url: "https://info.altinn.no/x", plikt_id: "o1",
+        registrert: true, egen: false, oppstart: true, status: "apen",
+        eier: "u1" }] };
+    POSTER.length = 0;
+    m = nyHoved();
+    visLovfrister(m, ctx);
+    assert.ok(await vent(() => m.querySelector(".lf-rad")));
+    const rad = m.querySelector(".lf-rad");
+    assert.ok(rad.textContent.includes(t("ui.lovfrister.oppstart_tag")));
+    assert.ok(!rad.textContent.includes("null"), rad.textContent);
+    assert.ok(rad.querySelector(".lf-slikknapp"), "steget mangler forklaring");
+    assert.ok([...rad.querySelectorAll("button")].some((b) => b.textContent
+      === t("ui.lovfrister.fjern")), "et steg som ikke gjelder, kan fjernes");
+    assert.ok(m.textContent.includes(t("ui.lovfrister.oppstart_brikke")));
+    const brudd = await alvorligeBrudd(m);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    // Fordelingen går per plikt-id — serveren kjenner ikke nøkkelen.
+    const velg = m.querySelector(".lf-ansvar select");
+    velg.value = "u2";
+    velg.dispatchEvent(new window.Event("change"));
+    assert.ok(await vent(() => POSTER.length === 1));
+    assert.deepEqual(POSTER[0].kropp, { plikt_id: "o1", bruker_id: "u2" });
+  });
+
+test("Oppstart i plattformadmin: eieren retter et steg, grensene sies ved feltet",
+  async () => {
+    const STEG = { nokkel: "registrering", tittel: "Registrer bedriften",
+      hjemmel: "Aksjeloven § 2-18", orgformer: [], dager: 21,
+      steg: ["Fyll ut meldingen."], skjema_navn: "Altinn",
+      skjema_url: "https://info.altinn.no/x", aktiv: true };
+    const sendt = [];
+    const orig = globalThis.fetch;
+    globalThis.fetch = async (url, opts = {}) => {
+      if (url.split("?")[0] === "/v1/plattform/oppstartssteg") {
+        if (opts.method === "POST") {
+          const kropp = JSON.parse(opts.body);
+          sendt.push(kropp);
+          return { ok: true, status: 200, json: async () => ({ steg: [kropp] }) };
+        }
+        return { ok: true, status: 200, json: async () => ({ steg: [STEG] }) };
+      }
+      return orig(url, opts);
+    };
+    try {
+      EIER = false;
+      const skjult = oppstartseksjon(ctx);
+      await vent(() => false, 20);
+      assert.equal(skjult.hidden, true);
+      EIER = true;
+      const m = nyHoved();
+      const s = oppstartseksjon(ctx);
+      m.append(s);
+      assert.ok(await vent(() => !s.hidden && s.querySelector(".pk-mal")));
+      assert.ok(s.textContent.includes(t("ui.oppstart.dag").replace("{n}", "21")));
+      s.querySelector(".pk-mal button").click();
+      const dager = s.querySelector("#os-registrering-dager");
+      assert.equal(s.querySelector("#os-registrering-nokkel").readOnly, true);
+      const brudd = await alvorligeBrudd(m);
+      assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+      dager.value = "0";
+      s.querySelector("form").requestSubmit();
+      assert.equal(sendt.length, 0, "0 dager skal ikke sendes");
+      assert.equal(s.querySelector(".melding").textContent,
+        t("ui.oppstart.feil.dager"));
+      dager.value = "28";
+      s.querySelector("#os-registrering-steg").value = " Ett.\n\nTo. ";
+      s.querySelector("form").requestSubmit();
+      assert.ok(await vent(() => sendt.length === 1));
+      assert.deepEqual(sendt[0], { ...STEG, dager: 28, steg: ["Ett.", "To."] });
+      assert.ok(await vent(() => s.textContent.includes(
+        t("ui.oppstart.dag").replace("{n}", "28"))));
+    } finally { globalThis.fetch = orig; }
   });
