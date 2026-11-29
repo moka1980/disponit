@@ -105,6 +105,9 @@ class Reapresultat:
     #: Antall varsler om forfalte frister som ble køet (249).
     forfalt: int = 0
     forfalt_feilet: bool = False
+    #: Antall velkomstmeldinger som ble køet (251).
+    velkomst: int = 0
+    velkomst_feilet: bool = False
 
 
 def kjor(conn, *, grense: int = BATCHGRENSE,
@@ -113,7 +116,8 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
          partsgrense: int = PARTSGRENSE,
          provegrense: int = PROVEGRENSE,
          lovfristgrense: int = LOVFRISTGRENSE,
-         ukesbrev_naa=None, forfalt_naa=None) -> Reapresultat:
+         ukesbrev_naa=None, forfalt_naa=None,
+         velkomst_naa=None) -> Reapresultat:
     """Én reaperkjøring: evidensfristene først, så kandidatdatagrensen,
     så e-postdatagrensen (088). Overlapp er trygt uten lås i alle tre:
     funksjonene bruker `FOR UPDATE SKIP LOCKED`, så to samtidige
@@ -251,4 +255,20 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.forfalt_feilet = True
+    # 251: VELKOMSTEN, dagen etter at firmaet ble opprettet. Én gang per
+    # firma og administrator; resten av tiden svarer kallet 0.
+    try:
+        if velkomst_naa is None:
+            n = conn.execute("SELECT firma_koe_velkomst()").fetchone()[0]
+        else:
+            n = conn.execute("SELECT firma_koe_velkomst(200, %s)",
+                             (velkomst_naa,)).fetchone()[0]
+        conn.commit()
+        r.velkomst = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.velkomst_feilet = True
     return r

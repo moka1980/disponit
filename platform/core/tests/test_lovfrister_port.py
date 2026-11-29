@@ -1659,3 +1659,86 @@ def test_regnskapsforeren_ser_alle_klientene_samlet(klient):
         "/v1/lovfrister", cookies=rc).json()["frister"]}
     assert titler == {"A forfalt", "A snart"}
     assert klient.get("/v1/lovfrister/mine-firmaer").status_code == 401
+
+
+# ---------------------------------------------------------------------------
+# 251: velkomsten dagen etter
+#
+# MUTASJONER SOM DREPER DISSE: send velkomsten med én gang firmaet er
+# opprettet, send den hver kjøring, send den til et firma som er en uke
+# gammelt, send den til en som ikke er administrator.
+# ---------------------------------------------------------------------------
+
+def _opprett_firma(tenant, opprettet):
+    """Raden i `firma` for et testfirma, opprettet på et gitt tidspunkt."""
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "velkomsttest")
+        m.execute(
+            "INSERT INTO firma (tenant, navn, status, prove_utloper,"
+            " opprettet, endret_av) VALUES (%s,%s,'prove',"
+            " current_date + 30, %s, 'test')",
+            (tenant, f"Firma {tenant}", opprettet))
+        m.commit()
+    finally:
+        m.close()
+
+
+def _velkomster(tenant):
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "velkomsttest")
+        return [r[0] for r in m.execute(
+            "SELECT b.sub FROM varsel v JOIN brukeridentitet b"
+            "   ON b.bruker_id = v.bruker_id"
+            " WHERE v.tenant = %s AND v.tekstnokkel = 'varsel.velkomst'"
+            " ORDER BY v.id", (tenant,)).fetchall()]
+    finally:
+        m.rollback()
+        m.close()
+
+
+@pg
+def test_velkomsten_kommer_dagen_etter_og_bare_en_gang(klient):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    ny, _c, _h = _kunde()
+    i_gaar, c, _h2 = _kunde()
+    gammel, _c3, _h3 = _kunde()
+    # Alderen regnes fra tidspunktet sveipen blir spurt om (i dag kl. 12
+    # norsk tid), ikke fra når testen tilfeldigvis kjører.
+    naa = _klokka(12)
+    for tenant, timer in ((ny, 2), (i_gaar, 26), (gammel, 24 * 7)):
+        _opprett_firma(tenant, naa - datetime.timedelta(hours=timer))
+    _kollega(i_gaar, navn="leser", rolle="leser")
+    rp, _rolle = _reaperkobling()
+    try:
+        # Om natten: ingenting.
+        res = evidensreaper.kjor(rp, velkomst_naa=_klokka(3))
+        assert not res.velkomst_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert _velkomster(i_gaar) == []
+        res = evidensreaper.kjor(rp, velkomst_naa=naa)
+        assert not res.velkomst_feilet and res.velkomst >= 1
+        evidensreaper.kjor(rp, velkomst_naa=naa
+                           + datetime.timedelta(minutes=5))
+    finally:
+        rp.close()
+    assert _velkomster(i_gaar) == [f"{i_gaar}-admin"], "bare administratoren"
+    assert _velkomster(ny) == [] and _velkomster(gammel) == []
+    # Hun ser den som et varsel — også på Frister-siden.
+    assert klient.get("/v1/lovfrister", cookies=c).json()["mine_varsler"][0][
+        "tekstnokkel"] == "varsel.velkomst"
+
+
+def test_velkomstens_tekst_finnes_i_begge_spraak():
+    import json
+    import pathlib
+    rot = pathlib.Path(__file__).resolve().parents[3]
+    for sprak in ("nb", "en"):
+        tekst = json.loads((rot / "locales" / f"{sprak}.json").read_text(
+            encoding="utf-8"))["varsel.velkomst"]
+        assert "{" not in tekst and len(tekst) > 40
