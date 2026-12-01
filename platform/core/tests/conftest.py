@@ -53,9 +53,6 @@ def _migratorkobling():
         return None
 
 
-_KATALOGKOBLING = [None]
-
-
 import pytest  # noqa: E402
 
 
@@ -63,29 +60,22 @@ import pytest  # noqa: E402
 def _aapen_tjenestekatalog():
     """FØR HVER TEST, ikke én gang per kjøring: `test_kjorer_og_kryptering`
     kjører migrasjonene på nytt midt i suiten, og da er katalogen sådd
-    stengt igjen. Én tilkobling for hele kjøringen; setningen treffer
-    null rader når katalogen alt er åpen."""
-    for _forsok in (1, 2):
-        m = _KATALOGKOBLING[0]
-        if m is None:
-            m = _KATALOGKOBLING[0] = _migratorkobling()
-        if m is None:
-            break
+    stengt igjen.
+
+    TILKOBLINGEN LUKKES HVER GANG. En tilkobling som sto åpen gjennom
+    hele kjøringen veltet testene som bygger basen om (de krever at
+    ingen andre er koblet til) — og etterlot en halv base for resten."""
+    m = _migratorkobling()
+    if m is not None:
         try:
             aapne_katalogen(m)
             m.commit()
-            break
         except Exception:                                 # noqa: BLE001
-            # Tabellen finnes ikke (basen bygges opp), eller tilkoblingen
-            # er brutt. Ny tilkobling neste gang; testen går uansett.
+            # Tabellen finnes ikke akkurat nå (basen bygges opp).
+            pass
+        finally:
             try:
-                m.rollback()
-                m.execute("SELECT 1")
-                break
+                m.close()
             except Exception:                             # noqa: BLE001
-                try:
-                    m.close()
-                except Exception:                         # noqa: BLE001
-                    pass
-                _KATALOGKOBLING[0] = None
+                pass
     yield
