@@ -252,5 +252,6 @@
   "251_velkomst.sql": "8d8241092d5ac81828b8d964e13dcc25df99e8527598c3a8918965c71668bd00",
   "252_katalogvarsel.sql": "3adb6a2bcf6a2932ee65d576786192bfb2d5903e49fd5ac9dea4dbfe84be192b",
   "253_kundevakt.sql": "8c505ac672bdcafd3285898ebd0b48144484b4beed26458a06ab0cd6272aabd9",
-  "254_regelvakt.sql": "dc6aa5fc73b341cfef902eef556d7a27fc6156bc683677b24a4c4e2c5137c395"
+  "254_regelvakt.sql": "dc6aa5fc73b341cfef902eef556d7a27fc6156bc683677b24a4c4e2c5137c395",
+  "255_sveipvarsel_mot_observasjonen.sql": "492c9be26985d932c99d89069102140d2d2340add8ba4908fb3394bf41d873e0"
 }

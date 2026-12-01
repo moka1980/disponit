@@ -605,6 +605,73 @@ def test_en_frisk_flaate_varsler_ingenting(migrator):
     assert n == 0
 
 
+def _eldre_bilde(migrator, sveip, *, observert_timer, kjort_min_foer):
+    """Flytter raden bakover: observert for N timer siden, og sist kjørt
+    M minutter FØR den observasjonen. Som migrator — eieren av dørene
+    fører bare `observert = now()`."""
+    migrator.execute("RESET ROLE")
+    migrator.execute(
+        "UPDATE sveipestatus SET"
+        " observert = now() - make_interval(hours => %s),"
+        " sist_kjort = now() - make_interval(hours => %s, mins => %s)"
+        " WHERE sveip = %s",
+        (observert_timer, observert_timer, kjort_min_foer, sveip))
+    migrator.commit()
+
+
+@pg
+def test_et_gammelt_bilde_gjor_ikke_en_frisk_kvartersjobb_taus(migrator):
+    """255: FALSK ALARM HVER NATT (funnet 1.12.2026).
+
+    Observatøren går én gang i døgnet. `artefaktrydding` har et vindu
+    på 3 timer og går hvert kvarter — målt mot `now()` så den død ut
+    fra tre timer etter hver observasjon, og plattformadmin fikk
+    varselet hvert eneste døgn om en jobb som gikk feilfritt.
+
+    Tausheten måles mot DA VI SÅ ETTER. Negativkontrollen står ved
+    siden av: en jobb som alt var fire timer gammel da vi så etter, ER
+    taus — også når bildet er ferskt nok.
+
+    MUTASJONEN SOM DREPER DENNE: bytt `s.observert` tilbake til `now()`
+    i `sveipeflaaten` eller `varsle_sveip_uteblitt`.
+    """
+    _rens(migrator)
+    _admin(migrator)
+    _sett_kontekst(migrator, TENANT)
+    migrator.execute("DELETE FROM varsel WHERE tenant=%s"
+                     " AND art='sveip_uteblitt'", (TENANT,))
+    migrator.commit()
+    _for(migrator, "artefaktrydding", timer_siden=0, vindu=3)
+    # Bildet er 16 timer gammelt; jobben gikk 10 minutter før det.
+    _eldre_bilde(migrator, "artefaktrydding",
+                 observert_timer=16, kjort_min_foer=10)
+
+    _sett_kontekst(migrator, TENANT)
+    _somEier(migrator)
+    taus = migrator.execute(
+        "SELECT taus FROM sveipeflaaten(%s) WHERE sveip='artefaktrydding'",
+        (TENANT,)).fetchone()[0]
+    n = migrator.execute("SELECT varsle_sveip_uteblitt(%s)",
+                         (TENANT,)).fetchone()[0]
+    migrator.commit()
+    assert taus is False, "frisk kvartersjobb meldt taus av et gammelt bilde"
+    assert n == 0, "varsel om en jobb som går feilfritt"
+
+    # NEGATIVKONTROLLEN: fire timer gammel DA vi så etter.
+    _eldre_bilde(migrator, "artefaktrydding",
+                 observert_timer=16, kjort_min_foer=240)
+    _sett_kontekst(migrator, TENANT)
+    _somEier(migrator)
+    taus = migrator.execute(
+        "SELECT taus FROM sveipeflaaten(%s) WHERE sveip='artefaktrydding'",
+        (TENANT,)).fetchone()[0]
+    n = migrator.execute("SELECT varsle_sveip_uteblitt(%s)",
+                         (TENANT,)).fetchone()[0]
+    migrator.commit()
+    assert taus is True
+    assert n >= 1, "en jobb som faktisk sto, ga ikke varsel"
+
+
 def test_varselsenderen_kaller_den():
     """TAUSHETSSVEIPENE BOR HOS SENDEREN — den ene timerdrevne prosessen
     som allerede eier varselkøens rytme (035/090s begrunnelse).
