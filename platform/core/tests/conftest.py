@@ -53,16 +53,39 @@ def _migratorkobling():
         return None
 
 
-def pytest_sessionstart(session):
-    m = _migratorkobling()
-    if m is None:
-        return
-    try:
-        if m.execute("SELECT to_regclass('public.plattform_tjeneste')"
-                     ).fetchone()[0] is not None:
+_KATALOGKOBLING = [None]
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _aapen_tjenestekatalog():
+    """FØR HVER TEST, ikke én gang per kjøring: `test_kjorer_og_kryptering`
+    kjører migrasjonene på nytt midt i suiten, og da er katalogen sådd
+    stengt igjen. Én tilkobling for hele kjøringen; setningen treffer
+    null rader når katalogen alt er åpen."""
+    for _forsok in (1, 2):
+        m = _KATALOGKOBLING[0]
+        if m is None:
+            m = _KATALOGKOBLING[0] = _migratorkobling()
+        if m is None:
+            break
+        try:
             aapne_katalogen(m)
             m.commit()
-    except Exception:                                     # noqa: BLE001
-        pass
-    finally:
-        m.close()
+            break
+        except Exception:                                 # noqa: BLE001
+            # Tabellen finnes ikke (basen bygges opp), eller tilkoblingen
+            # er brutt. Ny tilkobling neste gang; testen går uansett.
+            try:
+                m.rollback()
+                m.execute("SELECT 1")
+                break
+            except Exception:                             # noqa: BLE001
+                try:
+                    m.close()
+                except Exception:                         # noqa: BLE001
+                    pass
+                _KATALOGKOBLING[0] = None
+    yield
