@@ -629,6 +629,9 @@ export const kobleImapKilde = (postboks, passord, idempotensnokkel) =>
          { postboks, passord, tjeneste: "gmail" }, idempotensnokkel);
 export const deaktiverEpostKilde = (kildeId) =>
   _muter(`/v1/epost/kilder/${kildeId}/deaktiver`, "POST", {});
+// 257: kunden ber om eldre e-post — "30d" eller "alt".
+export const hentEldreEpost = (kildeId, omfang) =>
+  _muter(`/v1/epost/kilder/${kildeId}/historikk`, "POST", { omfang });
 // M-6 PR-D a: meldingene innhenteren la i registeret — lesende.
 export const hentEpostMeldinger = (kildeId) =>
   hentJson(`/v1/epost/meldinger?kilde=${encodeURIComponent(kildeId)}`);

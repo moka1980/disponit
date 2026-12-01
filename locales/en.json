@@ -1724,7 +1724,7 @@
   "ui.epost.tittel": "Email",
   "ui.epost.tom": "No sources connected",
   "ui.epost.tom_tekst": "Connect a mailbox below — Microsoft 365 or ordinary Gmail — to get started.",
-  "ui.epost.undertittel": "Connected mailboxes behind the email agent",
+  "ui.epost.undertittel": "The company's mailboxes, in one place.",
   "ui.esg.apne_periode": "Open period",
   "ui.esg.avklar": "Resolve",
   "ui.esg.avklar_om": "“We know, and it is stated in the report” is a resolution with a name on it.",
@@ -7830,5 +7830,14 @@
   "ui.nav.firma": "Company",
   "ui.firma.tittel": "Company",
   "ui.firma.undertittel": "Who has access, your data and the subscription.",
-  "ui.firma.brukere": "Users"
+  "ui.firma.brukere": "Users",
+  "ui.epost.eldre.tekst": "We fetch email that arrives from now on. Do you also want what was already in the mailbox? Older email also comes in as enquiries in Customer service.",
+  "ui.epost.eldre.tretti": "Fetch the last 30 days",
+  "ui.epost.eldre.alt": "Fetch the whole mailbox",
+  "ui.epost.eldre.alt_tittel": "Fetch the whole mailbox?",
+  "ui.epost.eldre.alt_tekst": "All email in the inbox of {postboks} is fetched, oldest first, about 300 messages an hour. Each becomes an open enquiry in Customer service.",
+  "ui.epost.eldre.venter_30d": "Email from the last 30 days is fetched on the next round, within five minutes.",
+  "ui.epost.eldre.venter_alt": "The whole mailbox is fetched from the next round, within five minutes, about 300 messages an hour.",
+  "ui.epost.eldre.bedt_om": "Older email is fetched on the next round.",
+  "ui.epost.eldre.feilet": "Could not request older email. Try again."
 }
