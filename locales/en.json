@@ -7826,5 +7826,9 @@
   "ui.start.lovfrister": "All statutory deadlines for the company, with a reminder before each one and proof that it was filed.",
   "ui.start.kundevakt": "Check a company before you sign, and get told when something happens to customers and suppliers.",
   "ui.start.epost": "The company's shared inbox, in one place.",
-  "ui.start.kundeservice": "Enquiries from customers, with status and who is responsible."
+  "ui.start.kundeservice": "Enquiries from customers, with status and who is responsible.",
+  "ui.nav.firma": "Company",
+  "ui.firma.tittel": "Company",
+  "ui.firma.undertittel": "Who has access, your data and the subscription.",
+  "ui.firma.brukere": "Users"
 }

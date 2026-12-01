@@ -10,6 +10,7 @@ import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
 import { byggRuter, harRenMeny } from "../static/js/sitekart.js";
 import { AppShell } from "../static/js/komponenter.js";
+import { visKundeadmin } from "../static/js/flater/kundeadmin.js";
 import { tjenesteseksjon, firmatjenesteseksjon }
   from "../static/js/flater/admin.js";
 
@@ -191,5 +192,49 @@ test("kundens forside er tjenestene hennes, ikke beslutningstall", async () => {
   assert.equal(m.querySelector(".dash-kpi"), null);
   assert.equal(m.querySelector(".dash-grid"), null);
   const brudd = await alvorligeBrudd(m);
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+});
+
+// Eiers bilde 1/12: en konto UTEN firma så «Kundeflate» med «57 planlagte
+// moduler». Før firmaet finnes, er registreringen den eneste siden.
+test("den som ikke har registrert firma, ser bare registreringen", () => {
+  const ruter = byggRuter({ tenant: "_registrering",
+    scopes: ["firma:opprett"], tjenester: [], plattformeier: false });
+  assert.deepEqual(ruter.map((r) => r.nokkel), ["firmaregistrering"]);
+});
+
+test("kundens side heter «Firma» i menyen, eierens heter som før", () => {
+  const kunde = byggRuter({ scopes: ADMINSCOPES, tjenester: STANDARD,
+    plattformeier: false }).find((r) => r.nokkel === "kundeadmin");
+  assert.equal(kunde.navn, "ui.nav.firma");
+  const eier = byggRuter({ scopes: ADMINSCOPES, tjenester: STANDARD,
+    plattformeier: true }).find((r) => r.nokkel === "kundeadmin");
+  assert.equal(eier.navn, undefined);
+  const brett = nyttBrett();
+  const skall = AppShell({ tenant: "acme", sprak: "nb", aktiv: "oversikt",
+    renMeny: true, ruter: byggRuter({ scopes: ADMINSCOPES,
+      tjenester: STANDARD, plattformeier: false }) });
+  brett.append(skall.rot);
+  const lenke = skall.rot.querySelector('.skall-nav a[href="#/kundeadmin"]');
+  assert.equal(lenke.textContent, "Firma");
+});
+
+test("kundens firmaside er faner uten modulprat", async () => {
+  const brett = nyttBrett();
+  const hoved = document.createElement("main");
+  brett.append(hoved);
+  visKundeadmin(hoved, { tenant: "acme", scopes: ["firma:inviter",
+    "firma:eksport", "firma:avslutt"], tjenester: STANDARD,
+    plattformeier: false, moduler: [] });
+  const faner = [...hoved.querySelectorAll(
+    ".kpi-kort-liste.en-kolonne > section > h2")].map((h) => h.textContent);
+  assert.deepEqual(faner, [t("ui.firma.brukere"),
+    t("ui.kundeadmin.eksport.tittel"), t("ui.kundeadmin.abonnement")]);
+  for (const ord of [t("ui.kundeadmin.kpi.planlagt"),
+    t("ui.kundeadmin.plattform_tittel"), t("ui.kundeadmin.moduler_tittel"),
+    t("ui.kundeadmin.integrasjoner_tittel"), t("ui.kundeadmin.neste_tittel")]) {
+    assert.ok(!hoved.textContent.includes(ord), ord);
+  }
+  const brudd = await alvorligeBrudd(hoved, { fragment: true });
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));
 });

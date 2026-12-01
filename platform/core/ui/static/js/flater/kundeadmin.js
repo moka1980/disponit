@@ -7,7 +7,7 @@ import { ApiFeil, UautorisertFeil, loggUt, opprettInvitasjon,
          hentInvitasjoner, siOppAbonnement, hentEksport,
          nyIdempotensnokkel } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { byggRuter, kanForvaltePolicy } from "../sitekart.js";
+import { byggRuter, harRenMeny, kanForvaltePolicy } from "../sitekart.js";
 import { siteModuleKort, siteStatusMerke } from "../sitekomponenter.js";
 
 // Snarveiene er ett kort per rute økten har — aldri én lenke mer. Rekkefølgen
@@ -379,7 +379,30 @@ function abonnementsdel(ctx) {
   return boks;
 }
 
+// KUNDENS «FIRMA» (eier 1/12: «ryddig dashboard for kunden … enkel å
+// bruke»). Den gamle flaten under forteller om moduler, plattformløfter og
+// planlagte integrasjoner — vårt språk, og ingenting kunden kan GJØRE noe
+// med. Her står bare det firmaet selv styrer, som faner: hvem som har
+// tilgang, godkjenningen, dataene og abonnementet. Hver del skjuler seg
+// selv for den som mangler fullmakten.
+function visFirma(hoved, ctx) {
+  sett(hoved,
+    ...flateHode(t("ui.firma.tittel"), t("ui.firma.undertittel")),
+    el("div", { class: "kpi-kort-liste en-kolonne" },
+      el("section", { class: "kort", "aria-labelledby": "firma-brukere-t" },
+        el("h2", { id: "firma-brukere-t", text: t("ui.firma.brukere") }),
+        el("ul", { class: "site-list" },
+          KUNDEROLLER.map((rolle) =>
+            el("li", {}, el("strong", { text: t(rolle.navn_nokkel) }), " ",
+              t(rolle.tekst_nokkel)))),
+        invitasjonsdel(ctx)),
+      godkjenningsregelDel(ctx),
+      eksportdel(ctx),
+      abonnementsdel(ctx)));
+}
+
 export function visKundeadmin(hoved, ctx = {}) {
+  if (harRenMeny(ctx)) return visFirma(hoved, ctx);
   // Flaten er åpen for hele kundeøkten, men policyADMINISTRASJONEN er det
   // ikke: uten `policy:write`/`policy:activate` peker snarveien på en flate
   // ruteren nekter, med aktiveringsknapper som uansett gir 403. Leseren får

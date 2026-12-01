@@ -697,6 +697,10 @@ export function arvetMaal(rute, mal) {
 // egne innstillinger og veiene inn (registrering, invitasjon). Alt annet i
 // `BASISRUTER` er en TJENESTE: kunden ser den bare når serveren sier at
 // firmaet har den (`sesjon.tjenester`).
+// Serverens reserverte kontekst for den som ikke har firma ennå
+// (`api/sesjon.py`, `REGISTRERING`).
+const REGISTRERINGSKONTEKST = "_registrering";
+
 const ALLTID = new Set(["oversikt", "kundeadmin", "firmaregistrering",
   "blimed"]);
 
@@ -724,6 +728,12 @@ export function byggRuter(sesjon) {
   const ruter = BASISRUTER
     .filter((r) => !r.scope || harScope(sesjon, r.scope))
     .filter((r) => harTjeneste(sesjon, r.nokkel))
+    // FØR FIRMAET FINNES er det ingenting å stelle med: den som bare har
+    // registrert seg (`_registrering`), ser registreringen og ikke noe
+    // annet. Eiers bilde 1/12 viste «Kundeflate» med «57 planlagte
+    // moduler» for en konto uten firma.
+    .filter((r) => r.nokkel !== "kundeadmin"
+      || sesjon.tenant !== REGISTRERINGSKONTEKST)
     // I den rene menyen finnes ingen venstremeny å bo i: tjenestene
     // kunden har, står i toppmenyen.
     .map(({ scope, modulflate, ...rute }) =>
@@ -732,7 +742,10 @@ export function byggRuter(sesjon) {
   // innstillinger sist — det hun kom for, før det hun sjelden rører.
   if (ren) {
     const i = ruter.findIndex((r) => r.nokkel === "kundeadmin");
-    if (i >= 0) ruter.push(...ruter.splice(i, 1));
+    // ...og den heter «Firma» her: «Kundeflate» er vårt ord, ikke hennes.
+    if (i >= 0) {
+      ruter.push({ ...ruter.splice(i, 1)[0], navn: "ui.nav.firma" });
+    }
   }
   if (kanForvaltePolicy(sesjon) && harTjeneste(sesjon, "policyadmin")) {
     ruter.push({ nokkel: "policyadmin" });
