@@ -37,12 +37,22 @@ def _katalog():
         m.close()
 
 
-@pytest.fixture
+@pytest.fixture(autouse=True)
 def ren_katalog():
-    """Katalogen og kryssene settes tilbake — de er delt tilstand."""
+    """SÅINGEN, ikke testbasens åpne katalog (se conftest): bare de fire
+    standardtjenestene er klare mens denne porten måler. Etterpå settes
+    alt tilbake — katalogen er delt tilstand."""
+    from db.pg import koble
+
+    from .conftest import aapne_katalogen, lukk_katalogen
+    m = koble(MIGRATOR_DSN)
+    try:
+        lukk_katalogen(m)
+        m.commit()
+    finally:
+        m.close()
     foer = _katalog()
     yield
-    from db.pg import koble
     m = koble(MIGRATOR_DSN)
     try:
         m.execute("DELETE FROM firma_tjeneste WHERE tenant LIKE 't-lovf-%'")
@@ -50,6 +60,7 @@ def ren_katalog():
             m.execute("UPDATE plattform_tjeneste SET klar=%s, standard=%s,"
                       " begrunnelse=%s WHERE nokkel=%s",
                       (klar, standard, tekst, nokkel))
+        aapne_katalogen(m)
         m.commit()
     finally:
         m.close()
@@ -92,7 +103,7 @@ def test_standardpakken_er_klar_og_begrunnet():
 
 
 @pg
-def test_katalogen_er_plattformeierens(klient, ren_katalog):
+def test_katalogen_er_plattformeierens(klient):
     _t, c, h = _kunde()
     assert klient.get("/v1/plattform/tjenester",
                       cookies=c).status_code == 403
@@ -106,7 +117,7 @@ def test_katalogen_er_plattformeierens(klient, ren_katalog):
 
 
 @pg
-def test_ingen_tjeneste_blir_klar_uten_begrunnelse(klient, ren_katalog):
+def test_ingen_tjeneste_blir_klar_uten_begrunnelse(klient):
     ec, eh = _eier()
     for tekst in ("", "for kort", " " * 40):
         r = _sett(klient, ec, eh, nokkel="kunnskap", klar=True,
@@ -125,7 +136,7 @@ def test_ingen_tjeneste_blir_klar_uten_begrunnelse(klient, ren_katalog):
 
 
 @pg
-def test_sperren_staar_i_serveren(klient, ren_katalog):
+def test_sperren_staar_i_serveren(klient):
     tenant, c, h = _kunde()
     ec, eh = _eier()
     # Standardpakken er der uten at noen har krysset noe.
@@ -167,7 +178,7 @@ def test_sperren_staar_i_serveren(klient, ren_katalog):
 
 
 @pg
-def test_plattformeieren_ser_alt(klient, ren_katalog):
+def test_plattformeieren_ser_alt(klient):
     ec, _eh = _eier()
     s = klient.get("/v1/sesjon", cookies=ec).json()
     assert s["plattformeier"] is True

@@ -12,3 +12,57 @@ sys.path.insert(0, str(CORE))
 # holde arbeid ute av request-veien. Å legge dem under `core/api` ville gjort
 # den grensen uleselig.
 sys.path.insert(0, str(REPO_ROOT / "platform"))
+
+
+# ---------------------------------------------------------------------------
+# 256: TJENESTESTYRINGEN I TESTBASEN.
+#
+# Migrasjonen sår katalogen med fire klare tjenester; resten er stengt
+# for kunder. Modulportene (m5 … m57) tester MODULENE gjennom en vanlig
+# kundeøkt, og de skal ikke måtte kjenne tjenestesperren: her åpnes
+# resten av katalogen, merket så den kan skilles fra såingen.
+#
+# Sperren selv har sin egen port (`test_tjenestestyring_port`), som
+# setter katalogen tilbake til såingen mens den måler.
+# ---------------------------------------------------------------------------
+TESTAAPNET = "test: åpnet av conftest for modulportene"
+
+
+def aapne_katalogen(conn) -> None:
+    conn.execute(
+        "UPDATE plattform_tjeneste SET klar = true, standard = true,"
+        " begrunnelse = %s WHERE NOT klar", (TESTAAPNET,))
+
+
+def lukk_katalogen(conn) -> None:
+    conn.execute(
+        "UPDATE plattform_tjeneste SET klar = false, standard = false,"
+        " begrunnelse = '' WHERE begrunnelse = %s", (TESTAAPNET,))
+
+
+def _migratorkobling():
+    import os
+    dsn = (os.environ.get("DISPONIT_TEST_MIGRATOR_DSN")
+           or os.environ.get("DISPONIT_TEST_DSN"))
+    if not dsn:
+        return None
+    try:
+        from db.pg import koble
+        return koble(dsn)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+def pytest_sessionstart(session):
+    m = _migratorkobling()
+    if m is None:
+        return
+    try:
+        if m.execute("SELECT to_regclass('public.plattform_tjeneste')"
+                     ).fetchone()[0] is not None:
+            aapne_katalogen(m)
+            m.commit()
+    except Exception:                                     # noqa: BLE001
+        pass
+    finally:
+        m.close()
