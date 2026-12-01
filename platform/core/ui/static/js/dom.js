@@ -51,6 +51,9 @@ export const IKONSTIER = {
   moduler: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   varsler: "M12 3a6 6 0 0 0-6 6v4l-2 3h16l-2-3V9a6 6 0 0 0-6-6zM9 19a3 3 0 0 0 6 0",
   mer: "M5 12h.01M12 12h.01M19 12h.01",
+  // 256: kundens rene meny har tjenestene sine nederst på telefonen.
+  frister: "M5 5h14v15H5zM5 10h14M9 3v4M15 3v4",
+  vakt: "M12 3l8 3v6c0 4.5-3.4 7.7-8 9-4.6-1.3-8-4.5-8-9V6z",
 };
 
 // `aria-hidden` fordi ikonet ALDRI står alene: hver oppføring bærer sin

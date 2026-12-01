@@ -12,3 +12,70 @@ sys.path.insert(0, str(CORE))
 # holde arbeid ute av request-veien. Å legge dem under `core/api` ville gjort
 # den grensen uleselig.
 sys.path.insert(0, str(REPO_ROOT / "platform"))
+
+
+# ---------------------------------------------------------------------------
+# 256: TJENESTESTYRINGEN I TESTBASEN.
+#
+# Migrasjonen sår katalogen med fire klare tjenester; resten er stengt
+# for kunder. Modulportene (m5 … m57) tester MODULENE gjennom en vanlig
+# kundeøkt, og de skal ikke måtte kjenne tjenestesperren: her åpnes
+# resten av katalogen, merket så den kan skilles fra såingen.
+#
+# Sperren selv har sin egen port (`test_tjenestestyring_port`), som
+# setter katalogen tilbake til såingen mens den måler.
+# ---------------------------------------------------------------------------
+TESTAAPNET = "test: åpnet av conftest for modulportene"
+
+
+def aapne_katalogen(conn) -> None:
+    conn.execute(
+        "UPDATE plattform_tjeneste SET klar = true, standard = true,"
+        " begrunnelse = %s WHERE NOT klar", (TESTAAPNET,))
+
+
+def lukk_katalogen(conn) -> None:
+    conn.execute(
+        "UPDATE plattform_tjeneste SET klar = false, standard = false,"
+        " begrunnelse = '' WHERE begrunnelse = %s", (TESTAAPNET,))
+
+
+def _migratorkobling():
+    import os
+    dsn = (os.environ.get("DISPONIT_TEST_MIGRATOR_DSN")
+           or os.environ.get("DISPONIT_TEST_DSN"))
+    if not dsn:
+        return None
+    try:
+        from db.pg import koble
+        return koble(dsn)
+    except Exception:                                     # noqa: BLE001
+        return None
+
+
+import pytest  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def _aapen_tjenestekatalog():
+    """FØR HVER TEST, ikke én gang per kjøring: `test_kjorer_og_kryptering`
+    kjører migrasjonene på nytt midt i suiten, og da er katalogen sådd
+    stengt igjen.
+
+    TILKOBLINGEN LUKKES HVER GANG. En tilkobling som sto åpen gjennom
+    hele kjøringen veltet testene som bygger basen om (de krever at
+    ingen andre er koblet til) — og etterlot en halv base for resten."""
+    m = _migratorkobling()
+    if m is not None:
+        try:
+            aapne_katalogen(m)
+            m.commit()
+        except Exception:                                 # noqa: BLE001
+            # Tabellen finnes ikke akkurat nå (basen bygges opp).
+            pass
+        finally:
+            try:
+                m.close()
+            except Exception:                             # noqa: BLE001
+                pass
+    yield

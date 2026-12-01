@@ -253,5 +253,6 @@
   "252_katalogvarsel.sql": "3adb6a2bcf6a2932ee65d576786192bfb2d5903e49fd5ac9dea4dbfe84be192b",
   "253_kundevakt.sql": "8c505ac672bdcafd3285898ebd0b48144484b4beed26458a06ab0cd6272aabd9",
   "254_regelvakt.sql": "dc6aa5fc73b341cfef902eef556d7a27fc6156bc683677b24a4c4e2c5137c395",
-  "255_sveipvarsel_mot_observasjonen.sql": "492c9be26985d932c99d89069102140d2d2340add8ba4908fb3394bf41d873e0"
+  "255_sveipvarsel_mot_observasjonen.sql": "492c9be26985d932c99d89069102140d2d2340add8ba4908fb3394bf41d873e0",
+  "256_tjenestestyring.sql": "7477dc9f907f98a10f42c98d5d35369089261065943dba28f8076fae39e929fd"
 }

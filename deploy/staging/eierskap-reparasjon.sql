@@ -119,6 +119,13 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'regelendring_gjelder(text[],text[],boolean,boolean,text,boolean,boolean,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'regelvakt_for(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'regelvakt_koe(integer,timestamp with time zone)', 'disponit_m37_claimer'),
+    -- 256: tjenestestyringen. Katalogen og kryssene er plattformeierens.
+    ('FUNCTION', 'tjenester_for(text,text)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'tjeneste_ser_alt(text)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_tjenester(text)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_tjeneste_sett(text,text,boolean,boolean,text)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_firma_tjenester(text,text)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_firma_tjeneste_sett(text,text,text,boolean)', 'disponit_plattform_eier'),
     ('FUNCTION', 'bruk_kvitteringskapabilitet(text,text)',           'disponit_m37_claimer'),
     ('FUNCTION', 'claim_neste_oppdrag(text,text[],text,integer,text,text,bigint)', 'disponit_m37_claimer'),
     -- 063 (#165): fornyelsesveien — claim-livssyklussteg, claimers eie.

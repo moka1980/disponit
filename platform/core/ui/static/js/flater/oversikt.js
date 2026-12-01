@@ -22,7 +22,8 @@ import { Tidspunkt, Feiltilstand, TomTilstand, TilgangsVakt,
 import { flateHode } from "./felles.js";
 import { frakobletVarsel } from "./epost.js";
 import { visningsToken, erGjeldendeVisning } from "../ruter.js";
-import { byggRuter, kanForvaltePolicy } from "../sitekart.js";
+import { byggRuter, harRenMeny, harTjeneste, kanForvaltePolicy }
+  from "../sitekart.js";
 
 function stat(klasse, tall, tekst) {
   return el("div", { class: `stat ${klasse}`.trim() },
@@ -482,6 +483,8 @@ function oppsettBlokk(ctx) {
 function postboksvarsel(hoved, ctx) {
   const rot = el("div", { class: "dash-postboks" });
   if (!(ctx.scopes || []).includes("epost:read")) return rot;
+  // 256: firmaet har ikke E-post — da finnes det ingen postboks å melde om.
+  if (!harTjeneste(ctx, "epost")) return rot;
   const minRute = visningsToken(hoved);
   const eier = () => erGjeldendeVisning(hoved, minRute);
   hentJson("/v1/epost/kilder").then((d) => {
@@ -504,6 +507,7 @@ function postboksvarsel(hoved, ctx) {
 export function fristkort(hoved, ctx) {
   const rot = el("div", { class: "dash-frist" });
   if (!(ctx.scopes || []).includes("decisions:read")) return rot;
+  if (!harTjeneste(ctx, "lovfrister")) return rot;
   const minRute = visningsToken(hoved);
   hentJson("/v1/lovfrister").then((d) => {
     if (!erGjeldendeVisning(hoved, minRute)) return;
@@ -552,7 +556,32 @@ export function fristkort(hoved, ctx) {
   return rot;
 }
 
+// 256: KUNDENS FORSIDE. Tjenestene firmaet har, som store valg — ett
+// trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
+// tjenester hun ikke har, og en forside full av nuller er ingen forside.
+const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice"];
+
+function tjenestekort(ctx) {
+  const ruter = new Set(byggRuter(ctx).map((r) => r.nokkel));
+  const kort = SNARVEIER.filter((n) => ruter.has(n)).map((n) =>
+    el("article", { class: "kort start-kort" },
+      el("h2", { text: t(`ui.nav.${n}`) }),
+      el("p", { text: t(`ui.start.${n}`) }),
+      el("a", { class: "lenkeknapp", href: `#/${n}`,
+        text: t("ui.start.aapne"),
+        "aria-label": `${t("ui.start.aapne")}: ${t(`ui.nav.${n}`)}` })));
+  return el("div", { class: "start-kortliste" }, ...kort);
+}
+
 export function visOversikt(hoved, ctx) {
+  if (harRenMeny(ctx) && !harTjeneste(ctx, "beslutninger")) {
+    sett(hoved,
+      ...flateHode(t("ui.oversikt.tittel"), t("ui.start.undertittel")),
+      fristkort(hoved, ctx),
+      postboksvarsel(hoved, ctx),
+      tjenestekort(ctx));
+    return;
+  }
   // KPI-kortene beholder heltside-semantikken de alltid har hatt: feiler
   // selve helsebildet, feiler siden — det er dashbordets rygg. De to
   // listene under er blokker med egne løp.

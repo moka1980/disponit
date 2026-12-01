@@ -488,6 +488,14 @@ export const hentMineFirmaer = () => hentJson("/v1/lovfrister/mine-firmaer");
 export const sendTestvarsel = (idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/testvarsel", "POST", {}, idem);
 // 254: regelendringene (plattformeieren).
+// 256: tjenestestyringen — katalogen, og kryssene for ett firma.
+export const hentTjenester = (tenant = null) => hentJson(tenant
+  ? `/v1/plattform/tjenester?tenant=${encodeURIComponent(tenant)}`
+  : "/v1/plattform/tjenester");
+export const settTjeneste = (tjeneste, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/tjenester", "POST", tjeneste, idem);
+export const settFirmatjeneste = (kropp, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/tjenester/firma", "POST", kropp, idem);
 export const hentRegelendringer = () => hentJson("/v1/plattform/regelendringer");
 export const settRegelendring = (endring, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/regelendringer", "POST", endring, idem);

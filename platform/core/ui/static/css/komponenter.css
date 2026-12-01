@@ -2119,3 +2119,12 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .kvakt-hvem .tag { line-height: 1.3rem; font-size: var(--fs-xs); }
 #lf-kal-velg { margin: var(--sp-3) 0 var(--sp-2); }
 .lf-hva .tag { line-height: 1.3rem; font-size: var(--fs-xs); }
+
+/* 256: kundens forside — tjenestene som store valg. */
+.start-kortliste { display: grid; gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  margin-top: var(--sp-4); }
+.start-kort { display: grid; gap: var(--sp-2); align-content: start; }
+.start-kort h2 { margin: 0; font-size: var(--fs-lg); }
+.start-kort p { margin: 0; }
+.start-kort .lenkeknapp { justify-self: start; margin-top: var(--sp-2); }
