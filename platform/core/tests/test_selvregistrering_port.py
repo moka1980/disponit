@@ -793,3 +793,132 @@ def test_gjenvalget_nekter_saa_snart_policyen_har_historikk(
     finally:
         rt.close()
     assert _koens_svar_fullmakt(tenant) is False
+
+
+# ---------------------------------------------------------------------------
+# ADR-013 (258): bransjemalen er gyldig policy fra registreringen.
+# ---------------------------------------------------------------------------
+
+def _policyrad(migrator, tenant):
+    _sett_kontekst(migrator, tenant)
+    r = migrator.execute(
+        "SELECT status, innhold, innholds_hash, aktiveringskilde"
+        " FROM policyer WHERE tenant=%s AND aktiv", (tenant,)).fetchone()
+    migrator.rollback()
+    return r
+
+
+def _gammelt_firma(migrator):
+    """Et firma slik registreringen laget det FØR ADR-013: urørt mal,
+    merket `utkast` i både raden og dokumentet."""
+    from api.firmaregistrering import bygg_bootstrap_policy
+    from api.policyregister import innholds_hash
+    bid, t = _bruker(migrator), _slug()
+    _registrer(migrator, t, bid)
+    p = bygg_bootstrap_policy("tjenestebedrift", [])
+    p = {**p, "meta": {**p["meta"], "status": "utkast"}}
+    _sett_kontekst(migrator, t)
+    migrator.execute(
+        "SELECT firma_bootstrap_policy(%s,%s,%s,%s,'utkast',%s::jsonb)",
+        (t, p["meta"]["policy_id"], p["meta"]["versjon"], innholds_hash(p),
+         psycopg.types.json.Json(p)))
+    migrator.commit()
+    return bid, t, p
+
+
+@pg
+def test_et_nytt_firma_faar_en_policy_som_gjelder_i_produksjon(
+        miljo, migrator, klient, monkeypatch):
+    """MUTASJONEN SOM DREPER DENNE: la `bygg_bootstrap_policy` gi malens
+    egen status videre — da er raden `utkast`, produksjon laster den ikke,
+    og klarsjekken stopper hver utrulling (funnet i drift 1.12.2026)."""
+    from api import policyregister
+    from api.policyregister import innholds_hash
+    from db.pg import koble
+
+    bid = _bruker(migrator)
+    tenant = _registrer_http(klient, migrator, bid,
+                             fullmakter=["kundeservice-svar"])
+    status, innhold, lagret_hash, kilde = _policyrad(migrator, tenant)
+    assert status == "produksjon" and kilde == "bootstrap"
+    assert innhold["meta"]["status"] == "produksjon"
+    assert innholds_hash(innhold) == lagret_hash
+    monkeypatch.setenv("DISPONIT_MILJO", "produksjon")
+    rt = koble(DSN)
+    try:
+        _sett_kontekst(rt, tenant)
+        policy, h = policyregister.hent_aktiv(rt, tenant,
+                                              innhold["meta"]["policy_id"])
+        assert h == lagret_hash and policy == innhold
+    finally:
+        rt.rollback()
+        rt.close()
+
+
+@pg
+def test_et_firma_paa_uroert_mal_loftes_naar_noen_aapner_appen(
+        miljo, migrator, klient):
+    """Firmaene fra FØR 258 står på `utkast`. Første `/v1/sesjon` løfter
+    malen — samme innhold, bare statusen — og et firma som har gått den
+    styrte veien, røres ikke. MUTASJONER: løft uansett historikk, bytt
+    noe annet enn statusen, la hashen stå igjen fra det gamle dokumentet."""
+    from api import sesjon as sesjonmodul
+    from api.policyregister import innholds_hash
+
+    bid, tenant, gammel = _gammelt_firma(migrator)
+    assert _policyrad(migrator, tenant)[0] == "utkast"
+    cookie, csrf = _tenantokt(migrator, bid, tenant)
+    c = {sesjonmodul.C_SESJON: cookie, sesjonmodul.C_CSRF: csrf}
+    r = klient.get("/v1/sesjon", cookies=c)
+    assert r.status_code == 200, r.text
+    status, innhold, lagret_hash, kilde = _policyrad(migrator, tenant)
+    assert status == "produksjon" and kilde == "bootstrap"
+    assert innhold == {**gammel,
+                       "meta": {**gammel["meta"], "status": "produksjon"}}
+    assert innholds_hash(innhold) == lagret_hash
+    # En gang til: ingenting å gjøre, ingenting endres.
+    assert klient.get("/v1/sesjon", cookies=c).status_code == 200
+    assert _policyrad(migrator, tenant)[2] == lagret_hash
+
+    # Den styrte veien er tatt i bruk: da er det den som gjelder.
+    bid2, tenant2, gammel2 = _gammelt_firma(migrator)
+    _sett_kontekst(migrator, tenant2)
+    migrator.execute(
+        "INSERT INTO policyutkast (tenant, utkast_id, policy_id, innhold,"
+        " status, opprettet_av) VALUES (%s,%s,%s,%s,'utkast',%s)",
+        (tenant2, "u-" + secrets.token_hex(8), gammel2["meta"]["policy_id"],
+         psycopg.types.json.Json(gammel2), bid2))
+    migrator.commit()
+    cookie2, csrf2 = _tenantokt(migrator, bid2, tenant2)
+    r = klient.get("/v1/sesjon", cookies={sesjonmodul.C_SESJON: cookie2,
+                                          sesjonmodul.C_CSRF: csrf2})
+    assert r.status_code == 200, r.text
+    assert _policyrad(migrator, tenant2)[0] == "utkast"
+
+
+@pg
+def test_doeren_loefter_bare_til_produksjon(miljo, migrator):
+    """Gjenvalgsdøren lar statusen følge dokumentet — men bare til
+    `produksjon`. MUTASJONEN: skriv `meta.status` rett i raden."""
+    from api.policyregister import innholds_hash
+    from db.pg import koble
+
+    _bid, tenant, gammel = _gammelt_firma(migrator)
+    pilot = {**gammel, "meta": {**gammel["meta"], "status": "validert_pilot"}}
+    rt = koble(DSN)
+    try:
+        _sett_kontekst(rt, tenant)
+        with pytest.raises(psycopg.errors.InvalidParameterValue):
+            rt.execute("SELECT firma_bootstrap_gjenvalg(%s,%s,%s::jsonb)",
+                       (tenant, innholds_hash(pilot),
+                        psycopg.types.json.Json(pilot)))
+        rt.rollback()
+        # Samme status som raden: gjenvalget fra før 258 virker fortsatt.
+        _sett_kontekst(rt, tenant)
+        rt.execute("SELECT firma_bootstrap_gjenvalg(%s,%s,%s::jsonb)",
+                   (tenant, innholds_hash(gammel),
+                    psycopg.types.json.Json(gammel)))
+        rt.commit()
+    finally:
+        rt.close()
+    assert _policyrad(migrator, tenant)[0] == "utkast"

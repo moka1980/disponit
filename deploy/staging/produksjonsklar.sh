@@ -31,6 +31,34 @@ done < <(sql "
   SELECT p.tenant, p.policy_id, p.versjon, p.status
     FROM policyer p
    WHERE p.aktiv AND p.status <> 'produksjon' AND p.tenant NOT LIKE 't-%'
+     AND NOT (p.aktiveringskilde = 'bootstrap'
+              AND NOT EXISTS (SELECT 1 FROM policyutkast u
+                               WHERE u.tenant = p.tenant)
+              AND NOT EXISTS (SELECT 1 FROM aktiveringsattestasjon a
+                               WHERE a.tenant = p.tenant))
+     AND (EXISTS (SELECT 1 FROM brukermedlemskap m
+                   WHERE m.tenant = p.tenant AND m.aktiv)
+          OR EXISTS (SELECT 1 FROM revisjonslogg r
+                      WHERE r.tenant = p.tenant
+                        AND r.ts > now() - interval '30 days'))
+   ORDER BY 1, 2")
+
+# 1b. URØRT BRANSJEMAL (ADR-013). Malen er plattformens egen og blir
+#     `produksjon` første gang noen i firmaet åpner appen (258). Et firma
+#     som bare venter på det, stopper ikke utrullingen — ellers ville hver
+#     kunde som registrerte seg selv, stanset alle utrullinger.
+while IFS='|' read -r tenant policy versjon status; do
+  [ -n "$tenant" ] || continue
+  echo "MERK: «$tenant» står på urørt bransjemal ($policy $versjon, «$status»). Den blir produksjonspolicy når firmaet åpner appen (ADR-013)."
+done < <(sql "
+  SELECT p.tenant, p.policy_id, p.versjon, p.status
+    FROM policyer p
+   WHERE p.aktiv AND p.status <> 'produksjon' AND p.tenant NOT LIKE 't-%'
+     AND (p.aktiveringskilde = 'bootstrap'
+              AND NOT EXISTS (SELECT 1 FROM policyutkast u
+                               WHERE u.tenant = p.tenant)
+              AND NOT EXISTS (SELECT 1 FROM aktiveringsattestasjon a
+                               WHERE a.tenant = p.tenant))
      AND (EXISTS (SELECT 1 FROM brukermedlemskap m
                    WHERE m.tenant = p.tenant AND m.aktiv)
           OR EXISTS (SELECT 1 FROM revisjonslogg r
