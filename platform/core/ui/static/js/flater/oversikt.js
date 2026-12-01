@@ -22,7 +22,7 @@ import { Tidspunkt, Feiltilstand, TomTilstand, TilgangsVakt,
 import { flateHode } from "./felles.js";
 import { frakobletVarsel } from "./epost.js";
 import { visningsToken, erGjeldendeVisning } from "../ruter.js";
-import { byggRuter, kanForvaltePolicy } from "../sitekart.js";
+import { byggRuter, harTjeneste, kanForvaltePolicy } from "../sitekart.js";
 
 function stat(klasse, tall, tekst) {
   return el("div", { class: `stat ${klasse}`.trim() },
@@ -482,6 +482,8 @@ function oppsettBlokk(ctx) {
 function postboksvarsel(hoved, ctx) {
   const rot = el("div", { class: "dash-postboks" });
   if (!(ctx.scopes || []).includes("epost:read")) return rot;
+  // 256: firmaet har ikke E-post — da finnes det ingen postboks å melde om.
+  if (!harTjeneste(ctx, "epost")) return rot;
   const minRute = visningsToken(hoved);
   const eier = () => erGjeldendeVisning(hoved, minRute);
   hentJson("/v1/epost/kilder").then((d) => {
@@ -504,6 +506,7 @@ function postboksvarsel(hoved, ctx) {
 export function fristkort(hoved, ctx) {
   const rot = el("div", { class: "dash-frist" });
   if (!(ctx.scopes || []).includes("decisions:read")) return rot;
+  if (!harTjeneste(ctx, "lovfrister")) return rot;
   const minRute = visningsToken(hoved);
   hentJson("/v1/lovfrister").then((d) => {
     if (!erGjeldendeVisning(hoved, minRute)) return;

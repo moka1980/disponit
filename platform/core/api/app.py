@@ -3724,6 +3724,18 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def pa_oppstartssteg_sett(request: Request) -> Response:
         return lovfristmodul.oppstart_sett_endepunkt(tjeneste, request)
 
+    def pa_tjenester(request: Request) -> Response:
+        from . import tjenester as tjenestemodul
+        return tjenestemodul.les_endepunkt(tjeneste, request)
+
+    def pa_tjenester_sett(request: Request) -> Response:
+        from . import tjenester as tjenestemodul
+        return tjenestemodul.sett_endepunkt(tjeneste, request)
+
+    def pa_tjenester_firma(request: Request) -> Response:
+        from . import tjenester as tjenestemodul
+        return tjenestemodul.firma_sett_endepunkt(tjeneste, request)
+
     def pa_regelendringer(request: Request) -> Response:
         from . import regelvakt
         return regelvakt.les_endepunkt(tjeneste, request)
@@ -4923,6 +4935,11 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
               pa_pliktkatalog_frist_slett, methods=["POST"]),
         Route("/v1/plattform/pliktkatalog/veiledning",
               pa_pliktkatalog_veiledning, methods=["POST"]),
+        Route("/v1/plattform/tjenester", pa_tjenester, methods=["GET"]),
+        Route("/v1/plattform/tjenester", pa_tjenester_sett,
+              methods=["POST"]),
+        Route("/v1/plattform/tjenester/firma", pa_tjenester_firma,
+              methods=["POST"]),
         Route("/v1/plattform/regelendringer", pa_regelendringer,
               methods=["GET"]),
         Route("/v1/plattform/regelendringer", pa_regelendringer_sett,
@@ -5142,6 +5159,15 @@ def _autentiser(tjeneste: Tjeneste, request: Request, conn, rid: str,
             # selv verner med dobbel-innsending.
             tjeneste.logg.hendelse("scope_mangler", rid, tenant,
                                    scope=paakrevd_scope, rolle="bruker")
+            raise kjerne.Feilsvar("scope_mangler")
+        # 256: TJENESTESPERREN. Firmaet må ha tjenesten bak denne adressen.
+        # Svaret er samme kode som et manglende scope: for brukeren er de
+        # to det samme — «dette har du ikke» — og en egen kode ville
+        # fortalt hvilke tjenester som finnes.
+        from . import tjenester as tjenestemodul
+        if not tjenestemodul.tillatt(conn, request.url.path, tenant, bid):
+            tjeneste.logg.hendelse("tjeneste_ikke_aktiv", rid, tenant,
+                                   sti=request.url.path, rolle="bruker")
             raise kjerne.Feilsvar("scope_mangler")
         return auth
 
@@ -6625,6 +6651,9 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/plattform/pliktkatalog/frist/slett"): "policy:read",
     ("POST", "/v1/plattform/pliktkatalog/veiledning"): "policy:read",
     # 254: regelendringene — plattformeierens, døra dømmer.
+    ("GET",  "/v1/plattform/tjenester"): "policy:read",
+    ("POST", "/v1/plattform/tjenester"): "policy:read",
+    ("POST", "/v1/plattform/tjenester/firma"): "policy:read",
     ("GET",  "/v1/plattform/regelendringer"): "policy:read",
     ("POST", "/v1/plattform/regelendringer"): "policy:read",
     ("POST", "/v1/plattform/regelendringer/slett"): "policy:read",

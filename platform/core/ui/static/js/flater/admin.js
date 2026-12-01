@@ -8,7 +8,8 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          settPliktmal, settPliktfrist, slettPliktfrist,
          settPliktveiledning, hentOppstartssteg, settOppstartssteg,
          sendTestvarsel, hentRegelendringer, settRegelendring,
-         slettRegelendring }
+         slettRegelendring, hentTjenester, settTjeneste,
+         settFirmatjeneste }
   from "../api.js";
 import { tekstTilNoder } from "./juridisk.js";
 import { meldLive } from "../komponenter.js";
@@ -819,6 +820,206 @@ export function regelseksjon(ctx) {
   return boks;
 }
 
+// TJENESTER (256). Eier 1.12: «dashboard til kunder kun de tingene som har
+// verdi … krysse hvilken tjeneste hver kunde kan få … vi må alltid sjekke
+// hvorfor skal kunden betale for denne tjenesten».
+//
+// KATALOGEN: en tjeneste blir «klar for kunder» først når eieren har
+// skrevet hvorfor kunden skal betale for den. De som ikke er klare står
+// som små knapper nederst — 56 kort ville vært en liste, ikke et valg.
+export function tjenesteseksjon(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "tj-tittel" });
+  boks.hidden = true;
+  const melding = el("p", { class: "melding", role: "status" });
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    melding.textContent = t(e instanceof ApiFeil && e.status === 400
+      ? "ui.tjeneste.feil.begrunnelse" : "ui.plattform.feilet");
+    meldLive(melding.textContent);
+  };
+  const navn = (n) => t(`ui.nav.${n}`);
+  let siste = null;
+  const skjemaplass = el("div");
+  const skjema = (s) => {
+    const id = (f) => `tj-${s.nokkel}-${f}`;
+    const tekst = el("textarea", { id: id("hvorfor"), class: "felt-inp",
+      rows: "3", maxlength: "400" });
+    tekst.value = s.begrunnelse || "";
+    const kryss = (f, pa) => {
+      const b = el("input", { type: "checkbox", id: id(f) });
+      b.checked = pa;
+      return b;
+    };
+    const klar = kryss("klar", s.klar);
+    const standard = kryss("standard", s.standard);
+    // Standard uten klar finnes ikke: krysset følger med.
+    standard.addEventListener("change", () => {
+      if (standard.checked) klar.checked = true;
+    });
+    klar.addEventListener("change", () => {
+      if (!klar.checked) standard.checked = false;
+    });
+    const lagre = el("button", { type: "submit", class: "knapp primar",
+      text: t("ui.tjeneste.lagre") });
+    const avbryt = el("button", { type: "button", class: "knapp",
+      text: t("ui.plattform.avbryt") });
+    avbryt.addEventListener("click", () => sett(skjemaplass));
+    const form = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
+      el("h3", { text: navn(s.nokkel) }),
+      el("div", { class: "felt" },
+        el("label", { for: id("hvorfor"), text: t("ui.tjeneste.hvorfor") }),
+        tekst,
+        el("p", { class: "hjelpetekst", text: t("ui.tjeneste.hvorfor_hjelp") })),
+      el("label", { class: "avkryssing", for: id("klar") }, klar,
+        el("span", { text: t("ui.tjeneste.klar") })),
+      el("label", { class: "avkryssing", for: id("standard") }, standard,
+        el("span", { text: t("ui.tjeneste.standard") })),
+      ...(s.bare_meny ? [el("p", { class: "hjelpetekst",
+        text: t("ui.tjeneste.bare_meny") })] : []),
+      el("div", { class: "knapperad" }, lagre, avbryt));
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (klar.checked && tekst.value.trim().length < 20) {
+        melding.textContent = t("ui.tjeneste.feil.begrunnelse");
+        meldLive(melding.textContent);
+        tekst.focus(); return;
+      }
+      lagre.disabled = true;
+      settTjeneste({ nokkel: s.nokkel, klar: klar.checked,
+        standard: standard.checked, begrunnelse: tekst.value.trim() })
+        .then((d) => { sett(skjemaplass); tegn(d, t("ui.tjeneste.lagret")); })
+        .catch((e) => { lagre.disabled = false; feil(e); });
+    });
+    return form;
+  };
+  const aapne = (s) => {
+    sett(skjemaplass, skjema(s));
+    skjemaplass.querySelector("textarea")?.focus();
+  };
+  const tegn = (d, kvittering) => {
+    if (d) siste = d;
+    const klare = siste.tjenester.filter((s) => s.klar);
+    const andre = siste.tjenester.filter((s) => !s.klar);
+    const kort = klare.map((s) => {
+      const endre = el("button", { type: "button", class: "knapp liten",
+        text: t("ui.pliktkatalog.endre"),
+        "aria-label": `${t("ui.pliktkatalog.endre")}: ${navn(s.nokkel)}` });
+      endre.addEventListener("click", () => aapne(s));
+      const avvik = [
+        s.ekstra_paa ? t("ui.tjeneste.ekstra_paa")
+          .replace("{n}", String(s.ekstra_paa)) : null,
+        s.ekstra_av ? t("ui.tjeneste.ekstra_av")
+          .replace("{n}", String(s.ekstra_av)) : null,
+      ].filter(Boolean);
+      return el("article", { class: "pk-mal" },
+        el("div", { class: "pk-hode" }, el("h3", { text: navn(s.nokkel) }),
+          el("span", { class: `merke ${s.standard ? "tillat" : "ukjent"}`,
+            text: t(s.standard ? "ui.tjeneste.merke.standard"
+              : "ui.tjeneste.merke.utvalgte") })),
+        el("p", { text: s.begrunnelse }),
+        ...(avvik.length ? [el("ul", { class: "brikkerad" },
+          ...avvik.map((x) => el("li", { class: "brikke brikke-tekst",
+            text: x })))] : []),
+        el("div", { class: "knapperad" }, endre));
+    });
+    const knapper = andre.map((s) => {
+      const b = el("button", { type: "button", class: "knapp liten",
+        text: navn(s.nokkel) });
+      b.addEventListener("click", () => aapne(s));
+      return b;
+    });
+    sett(boks,
+      el("h2", { id: "tj-tittel", text: t("ui.tjeneste.tittel") }),
+      el("p", { text: t("ui.tjeneste.tekst") }),
+      melding, skjemaplass,
+      el("div", { class: "pk-maler" }, ...kort),
+      el("h3", { text: t("ui.tjeneste.ikke_klare")
+        .replace("{n}", String(andre.length)) }),
+      el("p", { class: "hjelpetekst", text: t("ui.tjeneste.ikke_klare_tekst") }),
+      el("div", { class: "knapperad" }, ...knapper));
+    melding.textContent = kvittering || "";
+    if (kvittering) meldLive(kvittering);
+    boks.hidden = false;
+  };
+  erPlattformeier()
+    .then((d) => {
+      if (!(d && d.eier === true)) return null;
+      return hentTjenester().then((x) => tegn(x));
+    })
+    .catch(feil);
+  return boks;
+}
+
+// KUNDENES TJENESTER (256). Velg et firma, kryss av hva det skal ha.
+// Krysset lagres med en gang — ingen «Lagre»-knapp å glemme. Et firma
+// uten egne kryss følger standardpakken.
+export function firmatjenesteseksjon(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "ftj-tittel" });
+  boks.hidden = true;
+  const melding = el("p", { class: "melding", role: "status" });
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    melding.textContent = t("ui.plattform.feilet");
+    meldLive(melding.textContent);
+  };
+  const navn = (n) => t(`ui.nav.${n}`);
+  const liste = el("div", { class: "pk-maler" });
+  const velger = el("select", { id: "ftj-firma", class: "felt-inp" });
+  const tegnFirma = (firma, kvittering) => {
+    const rader = firma.tjenester.map((s) => {
+      const id = `ftj-${s.nokkel}`;
+      const b = el("input", { type: "checkbox", id });
+      b.checked = s.paa;
+      const sett_ = (paa) => {
+        b.disabled = true;
+        settFirmatjeneste({ tenant: firma.tenant, nokkel: s.nokkel, paa })
+          .then((d) => tegnFirma(d.firma, t("ui.firmatjeneste.lagret")))
+          .catch((e) => { b.disabled = false; b.checked = s.paa; feil(e); });
+      };
+      b.addEventListener("change", () => sett_(b.checked));
+      const tilbake = el("button", { type: "button", class: "knapp liten",
+        text: t("ui.firmatjeneste.til_standard"),
+        "aria-label": `${t("ui.firmatjeneste.til_standard")}: ${navn(s.nokkel)}` });
+      tilbake.addEventListener("click", () => sett_(null));
+      return el("div", { class: "pk-hode" },
+        el("label", { class: "avkryssing", for: id }, b,
+          el("span", { text: navn(s.nokkel) })),
+        el("span", { class: `merke ${s.overstyrt ? "ukjent" : "tillat"}`,
+          text: t(s.overstyrt ? "ui.firmatjeneste.eget_valg"
+            : "ui.firmatjeneste.folger_standard") }),
+        ...(s.overstyrt ? [tilbake] : []));
+    });
+    sett(liste, ...rader);
+    melding.textContent = kvittering || "";
+    if (kvittering) meldLive(kvittering);
+  };
+  const last = () => {
+    if (!velger.value) { sett(liste); return; }
+    hentTjenester(velger.value).then((d) => tegnFirma(d.firma)).catch(feil);
+  };
+  velger.addEventListener("change", last);
+  erPlattformeier()
+    .then((d) => {
+      if (!(d && d.eier === true)) return null;
+      return hentPlattformFirmaer().then((f) => {
+        sett(velger,
+          el("option", { value: "", text: t("ui.firmatjeneste.velg") }),
+          ...f.firmaer.map((x) => el("option", { value: x.tenant,
+            text: x.navn || x.tenant })));
+        sett(boks,
+          el("h2", { id: "ftj-tittel", text: t("ui.firmatjeneste.tittel") }),
+          el("p", { text: t("ui.firmatjeneste.tekst") }),
+          el("div", { class: "felt" },
+            el("label", { for: "ftj-firma", text: t("ui.firmatjeneste.firma") }),
+            velger),
+          melding, liste);
+        boks.hidden = false;
+      });
+    })
+    .catch(feil);
+  return boks;
+}
+
 // INNSTILLINGER (236). Eier 27/11: «gjøre de siste innstillingene som
 // fortsatt ligger i koden mulig å endre i plattformadmin». Prøveperiodens
 // lengde og hvilke bransjemaler en ny kunde kan velge sto i
@@ -1346,6 +1547,8 @@ export function visAdmin(hoved, ctx = {}) {
       pliktkatalogseksjon(ctx),
       oppstartseksjon(ctx),
       regelseksjon(ctx),
+      tjenesteseksjon(ctx),
+      firmatjenesteseksjon(ctx),
       leverandorseksjon(ctx),
       juridiskseksjon(ctx),
       drift));

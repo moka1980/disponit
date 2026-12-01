@@ -699,6 +699,18 @@ def _feil_side(rid: str, kode: str = "innlogging_feilet") -> Response:
 # GET /v1/sesjon (hvem er jeg) + DELETE (logout)
 # ---------------------------------------------------------------------------
 
+def _tjenester(conn, tenant, bid):
+    from . import tjenester as tjenestemodul
+    return tjenestemodul.for_firma(conn, tenant, bid)
+
+
+def _er_plattformeier(conn, bid) -> bool:
+    """Ser eieren ALT i sine firmaer, må skallet vite det: da beholder
+    hun modulmenyen, mens kunden får den rene menyen."""
+    return bool(conn.execute("SELECT tjeneste_ser_alt(%s)",
+                             (bid,)).fetchone()[0])
+
+
 def sesjon_hvem(tjeneste, request: Request) -> Response:
     from .app import _rid, _feilsvar, kanonisk_json
     rid = _rid(request)
@@ -713,6 +725,10 @@ def sesjon_hvem(tjeneste, request: Request) -> Response:
         return kanonisk_json(
             {"tenant": tenant, "bruker_id": bid, "scopes": sorted(scopes),
              "roller": sorted(roller), "epost": epost,
+             # 256: tjenestene firmaet har. Skallet bygger menyen av
+             # dem; sperren selv står i `_autentiser`.
+             "tjenester": _tjenester(conn, tenant, bid),
+             "plattformeier": _er_plattformeier(conn, bid),
              # 196: firmaene hun HAR, så skallet kan tegne bytteren. Lista
              # leses fra det RLS-frie speilet (189) — den samme kilden
              # innloggingen bruker, så de to ikke kan komme i utakt.

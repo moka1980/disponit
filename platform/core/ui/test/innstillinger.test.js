@@ -133,6 +133,7 @@ test("Plattform: eierens seksjoner er faner, ikke én lang side", async () => {
     const forventet = [t("ui.profil.tittel"), t("ui.plattform.firmaer"),
       t("ui.plattform.nytt_firma"), t("ui.innstillinger.tittel"),
       t("ui.pliktkatalog.tittel"), t("ui.oppstart.tittel"),
+      t("ui.firmatjeneste.tittel"),
       t("ui.omdisponit.tittel"), t("ui.juridiskadmin.tittel"),
       t("ui.admin.drift_fane")];
     const faner = () => [...m.querySelectorAll('[role="tab"]')]

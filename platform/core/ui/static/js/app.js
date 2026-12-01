@@ -76,7 +76,8 @@ import { visEsg } from "./flater/esg.js";
 import { visBetaling } from "./flater/betaling.js";
 import { visKampanje } from "./flater/kampanje.js";
 import { visLonn } from "./flater/lonn.js";
-import { byggRuter, hashForDypLenke, tillatteFlater } from "./sitekart.js";
+import { byggRuter, harRenMeny, hashForDypLenke, tillatteFlater }
+  from "./sitekart.js";
 
 const FLATER = {
   oversikt: visOversikt, nokkeltall: visNokkeltall, policy: visPolicy,
@@ -309,6 +310,7 @@ function visApp(sesjon, utrulling = {}, opsjoner = {}) {
     brukerId: sesjon.bruker_id, epost: sesjon.epost, roller: sesjon.roller,
     moduler: tildelteModuler,
     firmaer: sesjon.firmaer, providerId: sesjon.provider_id,
+    renMeny: harRenMeny(sesjon),
     paaSprak: byttSprak, paaLoggUt: bekreftLoggUt,
   });
   sett(app, skall.rot);
@@ -364,6 +366,10 @@ function visApp(sesjon, utrulling = {}, opsjoner = {}) {
   const ctx = {
     sprak: sprak(), scopes: sesjon.scopes || [], tenant: sesjon.tenant,
     providerId: sesjon.provider_id || null,
+    // 256: tjenestene firmaet har. `undefined` (eldre server) = ikke
+    // tjenestestyrt, og flatene oppfører seg som før.
+    tjenester: Array.isArray(sesjon.tjenester) ? sesjon.tjenester : undefined,
+    plattformeier: sesjon.plattformeier === true,
     // Firmaene hun er medlem av — Frister-siden viser en samlet oversikt
     // når det er mer enn ett.
     firmaer: Array.isArray(sesjon.firmaer) ? sesjon.firmaer : [],

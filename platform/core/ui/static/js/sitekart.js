@@ -693,11 +693,44 @@ export function arvetMaal(rute, mal) {
 // stedet for flaten. `scope` er det ENE feltet som med vilje blir igjen: det
 // er brukt opp her, i filteret over, og en rute som bærer det videre inviterer
 // leseren til å tro at det fortsatt gates på noe.
+// 256: TJENESTESTYRINGEN. Sidene under er ALLTID der — Oversikt, firmaets
+// egne innstillinger og veiene inn (registrering, invitasjon). Alt annet i
+// `BASISRUTER` er en TJENESTE: kunden ser den bare når serveren sier at
+// firmaet har den (`sesjon.tjenester`).
+const ALLTID = new Set(["oversikt", "kundeadmin", "firmaregistrering",
+  "blimed"]);
+
+// Har serveren sagt hvilke tjenester firmaet har? En økt UTEN lista (en
+// eldre server) ser alt som før — sperren selv står i serveren.
+export function erTjenestestyrt(sesjon) {
+  return Array.isArray(sesjon.tjenester);
+}
+
+export function harTjeneste(sesjon, nokkel) {
+  return !erTjenestestyrt(sesjon) || ALLTID.has(nokkel)
+    || sesjon.tjenester.includes(nokkel);
+}
+
+// KUNDENS RENE MENY: få sider, alle i toppmenyen, ingen modulmeny.
+// Plattformeieren ser alt og beholder modulmenyen — hun må kunne prøve en
+// tjeneste før hun sier at den er klar for kunder.
+export function harRenMeny(sesjon) {
+  return erTjenestestyrt(sesjon) && !sesjon.plattformeier
+    && !erPlattformdrift(sesjon);
+}
+
 export function byggRuter(sesjon) {
+  const ren = harRenMeny(sesjon);
   const ruter = BASISRUTER
     .filter((r) => !r.scope || harScope(sesjon, r.scope))
-    .map(({ scope, ...rute }) => rute);
-  if (kanForvaltePolicy(sesjon)) ruter.push({ nokkel: "policyadmin" });
+    .filter((r) => harTjeneste(sesjon, r.nokkel))
+    // I den rene menyen finnes ingen venstremeny å bo i: tjenestene
+    // kunden har, står i toppmenyen.
+    .map(({ scope, modulflate, ...rute }) =>
+      (ren || !modulflate ? rute : { ...rute, modulflate }));
+  if (kanForvaltePolicy(sesjon) && harTjeneste(sesjon, "policyadmin")) {
+    ruter.push({ nokkel: "policyadmin" });
+  }
   // Varsler krever ikke fullmakt til å ENDRE noe — å se at noe venter på deg
   // er en leserettighet. Ruten hører derfor MOTTAKEREN til, og etter 044 er
   // det ikke bare policyforvalteren: planadministratoren varsles om pauser og
@@ -709,7 +742,9 @@ export function byggRuter(sesjon) {
   // bare `security:read`, ville en ren plattformdriftsøkt — som per definisjon
   // ikke har kundens tenant-lokale scopes — falt stille til `oversikt`, og
   // `erPlattformdrift()` inne på flaten ville aldri fått si noe.
-  if (harScope(sesjon, "security:read") || erPlattformdrift(sesjon)) {
+  // 256: i den rene menyen er «Plattform» borte — den er eierens.
+  if (!ren
+      && (harScope(sesjon, "security:read") || erPlattformdrift(sesjon))) {
     ruter.push({ nokkel: "admin" });
   }
   return ruter;

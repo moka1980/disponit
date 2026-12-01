@@ -240,7 +240,7 @@ export function byttFirma(firma, providerId, retursti = "/") {
 // --- AppShell (topplinje + global nav + main-landemerke) -------------------
 export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
                           brukerId, epost, roller, moduler, varsler, oppdatert,
-                          firmaer, providerId, paaFirma,
+                          firmaer, providerId, paaFirma, renMeny = false,
                           paaSprak, paaLoggUt } = {}) {
   // FIRMAVELGEREN vises bare for den som HAR mer enn ett firma, og bare når
   // vi vet hvilken leverandør byttet skal gjennom. Den erstatter da
@@ -834,7 +834,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   const smal = typeof window !== "undefined" && window.matchMedia
     ? window.matchMedia("(max-width: 60rem)").matches : false;
   const kropp = el("div", { class: "skall-kropp",
-    "data-meny": smal ? "skjult" : "apen",
+    "data-meny": smal || renMeny ? "skjult" : "apen",
     "data-kontekst": "tom" }, venstre, hoved, kontekst);
 
   // ------------------------------------------------------------------
@@ -886,7 +886,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     el("span", { class: "skall-bunn-tekst", text: t("ui.shell.moduler") }));
   bunnmoduler.setAttribute("aria-controls", "modulmeny");
   bunnmoduler.setAttribute("aria-expanded", "true");
-  bunnvalg.push(bunnmoduler);
+  if (!renMeny) bunnvalg.push(bunnmoduler);
 
   bunnrute("varsler", "varsler");
 
@@ -943,7 +943,15 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // BRYTERNE I TAKT MED STARTTILSTANDEN. `kropp` bærer den; de to
   // kontrollene må si det samme fra første tegning, ellers står det
   // «Skjul modulmeny» over en meny som er skjult.
-  settMeny(!smal);
+  settMeny(!smal && !renMeny);
+  // 256: KUNDENS RENE MENY. Modulmenyen, søket i den og bryteren som
+  // åpner den er borte — ikke lukket. En lukket meny med en knapp som
+  // åpner den, er fortsatt en meny med 57 moduler.
+  if (renMeny) {
+    venstre.hidden = true;
+    sok.hidden = true;
+    skjul.hidden = true;
+  }
 
   const bunn = el("nav", { class: "skall-bunn",
     "aria-label": t("ui.shell.bunnmeny") },
