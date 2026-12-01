@@ -25,8 +25,8 @@ test("kunden ser bare tjenestene firmaet har, alle i toppmenyen", () => {
     plattformeier: false };
   const ruter = byggRuter(sesjon);
   assert.deepEqual(ruter.map((r) => r.nokkel),
-    ["oversikt", "lovfrister", "kundevakt", "kundeadmin", "epost",
-      "kundeservice", "varsler"]);
+    ["oversikt", "lovfrister", "kundevakt", "epost", "kundeservice",
+      "kundeadmin", "varsler"]);
   // Ingen av dem bor i en venstremeny som ikke finnes.
   assert.ok(ruter.every((r) => !r.modulflate));
   assert.equal(harRenMeny(sesjon), true);

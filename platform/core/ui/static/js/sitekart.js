@@ -728,6 +728,12 @@ export function byggRuter(sesjon) {
     // kunden har, står i toppmenyen.
     .map(({ scope, modulflate, ...rute }) =>
       (ren || !modulflate ? rute : { ...rute, modulflate }));
+  // I den rene menyen står tjenestene FØRST og firmaets egne
+  // innstillinger sist — det hun kom for, før det hun sjelden rører.
+  if (ren) {
+    const i = ruter.findIndex((r) => r.nokkel === "kundeadmin");
+    if (i >= 0) ruter.push(...ruter.splice(i, 1));
+  }
   if (kanForvaltePolicy(sesjon) && harTjeneste(sesjon, "policyadmin")) {
     ruter.push({ nokkel: "policyadmin" });
   }

@@ -819,8 +819,11 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   }
   // Skilletegnet hører til fugen mellom to opplysninger, ikke til den ene av
   // dem: faller en del bort, skal ikke en løs prikk bli stående igjen.
+  // 256: «57 av 57 moduler i drift» er plattformens tall, ikke kundens.
+  // I den rene menyen står bare varseltallet og klokkeslettet igjen.
+  const synlige = renMeny ? deler.slice(1) : deler;
   const statuslinje = el("footer", { class: "skall-status", role: "status" },
-    deler.flatMap((d, i) => i ? [el("span", { text: "·" }), d] : [d]));
+    synlige.flatMap((d, i) => i ? [el("span", { text: "·" }), d] : [d]));
 
   // INNHOLDET FØRST PÅ EN TELEFON (eiers ord: «mobil: ubrukelig»).
   //
@@ -887,6 +890,12 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   bunnmoduler.setAttribute("aria-controls", "modulmeny");
   bunnmoduler.setAttribute("aria-expanded", "true");
   if (!renMeny) bunnvalg.push(bunnmoduler);
+  // 256: i kundens rene meny tar de to vaktene plassen til «Moduler».
+  // De er det hun åpner oftest, og de skal ikke ligge bak «Mer».
+  if (renMeny) {
+    bunnrute("lovfrister", "frister");
+    bunnrute("kundevakt", "vakt");
+  }
 
   bunnrute("varsler", "varsler");
 

@@ -839,7 +839,7 @@ export function tjenesteseksjon(ctx) {
   };
   const navn = (n) => t(`ui.nav.${n}`);
   let siste = null;
-  const skjemaplass = el("div");
+  const skjemaplass = el("div", { class: "pk-maler" });
   const skjema = (s) => {
     const id = (f) => `tj-${s.nokkel}-${f}`;
     const tekst = el("textarea", { id: id("hvorfor"), class: "felt-inp",
@@ -984,10 +984,11 @@ export function firmatjenesteseksjon(ctx) {
       return el("div", { class: "pk-hode" },
         el("label", { class: "avkryssing", for: id }, b,
           el("span", { text: navn(s.nokkel) })),
-        el("span", { class: `merke ${s.overstyrt ? "ukjent" : "tillat"}`,
-          text: t(s.overstyrt ? "ui.firmatjeneste.eget_valg"
-            : "ui.firmatjeneste.folger_standard") }),
-        ...(s.overstyrt ? [tilbake] : []));
+        el("div", { class: "knapperad" },
+          el("span", { class: `merke ${s.overstyrt ? "ukjent" : "tillat"}`,
+            text: t(s.overstyrt ? "ui.firmatjeneste.eget_valg"
+              : "ui.firmatjeneste.folger_standard") }),
+          ...(s.overstyrt ? [tilbake] : [])));
     });
     sett(liste, ...rader);
     melding.textContent = kvittering || "";
