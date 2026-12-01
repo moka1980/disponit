@@ -348,7 +348,8 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // finnes fortsatt — dyplenker og bokmerker virker som før.
   const nav = el("nav", { class: "skall-nav", "aria-label": t("app.navn") },
     ruter.filter((r) => !r.modulflate && !r.skjult).map((r) => {
-      const attrs = { href: `#/${r.nokkel}`, text: t(`ui.nav.${r.nokkel}`) };
+      const attrs = { href: `#/${r.nokkel}`,
+        text: t(r.navn || `ui.nav.${r.nokkel}`) };
       if (r.nokkel === aktiv) attrs["aria-current"] = "page";
       const a = el("a", attrs);
       lenker.set(r.nokkel, a);
@@ -912,7 +913,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     // eiervedtaket 24/8: `!r.modulflate`.
     if (r.modulflate || r.skjult || bunnknapper.has(r.nokkel)) continue;
     merliste.append(el("a", { class: "skall-bunn-mer-valg",
-      href: `#/${r.nokkel}`, text: t(`ui.nav.${r.nokkel}`) }));
+      href: `#/${r.nokkel}`, text: t(r.navn || `ui.nav.${r.nokkel}`) }));
   }
 
   // …OG KNAPPEN FINNES BARE HVIS DET ER NOE Å ÅPNE (CodeRabbit). En økt
