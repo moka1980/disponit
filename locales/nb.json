@@ -7820,5 +7820,11 @@
   "ui.firmatjeneste.lagret": "Lagret.",
   "ui.firmatjeneste.folger_standard": "Følger standard",
   "ui.firmatjeneste.eget_valg": "Eget valg",
-  "ui.firmatjeneste.til_standard": "Tilbake til standard"
+  "ui.firmatjeneste.til_standard": "Tilbake til standard",
+  "ui.start.undertittel": "Det firmaet har hos Disponit. Velg hva du vil åpne.",
+  "ui.start.aapne": "Åpne",
+  "ui.start.lovfrister": "Alle lovpålagte frister for firmaet, med varsel før fristen og bevis på at det er levert.",
+  "ui.start.kundevakt": "Sjekk et firma før dere inngår en avtale, og få beskjed når noe skjer med kunder og leverandører.",
+  "ui.start.epost": "Firmaets felles innboks, samlet på ett sted.",
+  "ui.start.kundeservice": "Henvendelser fra kundene, med status og hvem som har ansvaret."
 }

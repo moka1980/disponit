@@ -176,3 +176,20 @@ test("krysset for et firma lagres med en gang, og kan settes tilbake",
     const brudd = await alvorligeBrudd(boks, { fragment: true });
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));
   });
+
+test("kundens forside er tjenestene hennes, ikke beslutningstall", async () => {
+  const { visOversikt } = await import("../static/js/flater/oversikt.js");
+  const m = document.createElement("main");
+  nyttBrett().append(m);
+  visOversikt(m, { sprak: "nb", tenant: "akme", scopes: ADMINSCOPES,
+    tjenester: ["kundevakt", "lovfrister"], plattformeier: false,
+    paaUautorisert() {} });
+  const kort = [...m.querySelectorAll(".start-kort h2")]
+    .map((h) => h.textContent);
+  // Bare det firmaet HAR: E-post og Kundeservice er slått av her.
+  assert.deepEqual(kort, [t("ui.nav.lovfrister"), t("ui.nav.kundevakt")]);
+  assert.equal(m.querySelector(".dash-kpi"), null);
+  assert.equal(m.querySelector(".dash-grid"), null);
+  const brudd = await alvorligeBrudd(m);
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+});

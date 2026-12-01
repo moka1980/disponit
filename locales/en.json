@@ -7820,5 +7820,11 @@
   "ui.firmatjeneste.lagret": "Saved.",
   "ui.firmatjeneste.folger_standard": "Follows standard",
   "ui.firmatjeneste.eget_valg": "Own choice",
-  "ui.firmatjeneste.til_standard": "Back to standard"
+  "ui.firmatjeneste.til_standard": "Back to standard",
+  "ui.start.undertittel": "What your company has with Disponit. Choose what to open.",
+  "ui.start.aapne": "Open",
+  "ui.start.lovfrister": "All statutory deadlines for the company, with a reminder before each one and proof that it was filed.",
+  "ui.start.kundevakt": "Check a company before you sign, and get told when something happens to customers and suppliers.",
+  "ui.start.epost": "The company's shared inbox, in one place.",
+  "ui.start.kundeservice": "Enquiries from customers, with status and who is responsible."
 }
