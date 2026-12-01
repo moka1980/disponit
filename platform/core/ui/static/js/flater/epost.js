@@ -13,7 +13,7 @@
 // serveren håndhever begge uansett hva flaten viser.
 import { el, sett } from "../dom.js";
 import { t } from "../i18n.js";
-import { kobleImapKilde, startGoogleKilde, hentEpostKilder, startEpostKilde, deaktiverEpostKilde,
+import { kobleImapKilde, startGoogleKilde, hentEpostKilder, startEpostKilde, deaktiverEpostKilde, hentEldreEpost,
          hentEpostMeldinger, hentEpostMelding, slettEpostMelding,
          skrivSvarutkast, avgjorSvarutkast, settSvarIKo,
          nyIdempotensnokkel, UautorisertFeil, ApiFeil } from "../api.js";
@@ -592,6 +592,11 @@ export function visEpost(hoved, ctx) {
         deler.push(meldingsliste(ctx, k, (svar && svar.meldinger) || [],
                                  !!(svar && svar.avkortet), hentDetalj,
                                  kanAdministrere, bekreftSlett));
+        // 257: ELDRE E-POST ER KUNDENS VALG. Rett under meldingene til
+        // boksen det gjelder, for den som kan forvalte kilden.
+        if (kanAdministrere && k.kan_hente_eldre) {
+          deler.push(eldreEpost(k));
+        }
       }
       // KOBLINGSSEKSJONEN ER SAMMENKLAPPET NÅR EN POSTBOKS ALT ER
       // TILKOBLET. Den er en engangshandling, og et helt avsnitt om
@@ -792,6 +797,45 @@ export function visEpost(hoved, ctx) {
         if (e instanceof UautorisertFeil) { ctx.paaUautorisert(); return; }
         meldLive(t("ui.epost.feilet"));
       });
+  }
+
+  // 257: Innhentingen starter FRA NÅ. Vil kunden ha med det som lå der
+  // fra før, velger hun selv hvor mye — to knapper, ikke et skjema.
+  // «Hele postboksen» står bak en bekreftelse: den kan fylle
+  // Kundeservice med gamle henvendelser, og det skal hun vite FØR.
+  function eldreEpost(k) {
+    const boks = el("div", { class: "kv-underdel" });
+    if (k.historikk_onske) {
+      boks.append(el("p", { role: "status", class: "muted",
+        text: t(k.historikk_onske === "alt" ? "ui.epost.eldre.venter_alt"
+          : "ui.epost.eldre.venter_30d") }));
+      return boks;
+    }
+    const feil = el("p", { class: "melding", role: "alert" });
+    const be = (omfang) => hentEldreEpost(k.kilde_id, omfang)
+      .then(() => {
+        meldLive(t("ui.epost.eldre.bedt_om"));
+        if (eierSkjermen()) tegn();
+      })
+      .catch((e) => {
+        if (e instanceof UautorisertFeil) { ctx.paaUautorisert(); return; }
+        feil.textContent = t("ui.epost.eldre.feilet");
+      });
+    const tretti = el("button", { class: "knapp", type: "button",
+      text: t("ui.epost.eldre.tretti") });
+    tretti.addEventListener("click", () => be("30d"));
+    const alt = el("button", { class: "knapp", type: "button",
+      text: t("ui.epost.eldre.alt") });
+    alt.addEventListener("click", () => Bekreftelsesdialog({
+      tittel: t("ui.epost.eldre.alt_tittel"),
+      tekst: t("ui.epost.eldre.alt_tekst").replace("{postboks}", k.postboks),
+      primarTekst: t("ui.epost.eldre.alt"),
+      paaPrimar: () => be("alt"),
+    }));
+    boks.append(
+      el("p", { class: "muted", text: t("ui.epost.eldre.tekst") }),
+      el("div", { class: "knapperad" }, tretti, alt), feil);
+    return boks;
   }
 
   // Deaktivering er ENVEIS: veien tilbake er en full ny samtykkerunde

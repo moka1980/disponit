@@ -141,13 +141,18 @@ class _Postboks:
     def __init__(self, uidvalidity=7):
         self.uidvalidity = uidvalidity
         self.meldinger = {}            # uid -> rå bytes
+        self.mottatt = {}              # uid -> dato
+        self.sokt_fra = []
         self.innlogginger = []
         self.avvis = False
         self.nede = False
 
-    def legg_til(self, raa):
+    def legg_til(self, raa, mottatt=None):
+        import datetime as dt
         uid = max(self.meldinger, default=0) + 1
         self.meldinger[uid] = raa
+        self.mottatt[uid] = mottatt or dt.datetime.now(
+            dt.timezone.utc).date()
         return uid
 
     def kobler(self):
@@ -167,6 +172,11 @@ class _Postboks:
 
             def nye(self, etter, maks):
                 return sorted(u for u in boks.meldinger if u > etter)[:maks]
+
+            def siden(self, dato):
+                boks.sokt_fra.append(dato)
+                return sorted(u for u in boks.meldinger
+                              if boks.mottatt[u] >= dato)
 
             def hent(self, uid):
                 return boks.meldinger[uid]
@@ -281,6 +291,161 @@ def test_forste_runde_starter_fra_naa_og_neste_henter_det_nye(
     logg = capsys.readouterr().out
     for ikke in (hemmelig, PASSORD, postboks, "per@nordvik.example"):
         assert ikke not in logg, "persondata eller passord i loggen"
+
+
+def _be_om(m, kid, omfang):
+    _sett_kontekst(m, TENANT)
+    m.execute("UPDATE epost_kilde SET historikk_onske=%s"
+              " WHERE tenant=%s AND kilde_id=%s", (omfang, TENANT, kid))
+    m.commit()
+
+
+def _onske(m, kid):
+    _sett_kontekst(m, TENANT)
+    v = m.execute("SELECT historikk_onske FROM epost_kilde"
+                  " WHERE tenant=%s AND kilde_id=%s",
+                  (TENANT, kid)).fetchone()[0]
+    m.rollback()
+    return v
+
+
+@pg_plan
+def test_eldre_epost_hentes_bare_naar_kunden_ber_om_det(
+        migrator, miljo, app, monkeypatch):
+    """257. MUTASJONER SOM DREPER DENNE: la «30d» hente alt, la ønsket
+    bli stående etter runden (da hentes alt om igjen hver runde), la et
+    ønske om eldre e-post miste det som kom etterpå, lagre en melding to
+    ganger."""
+    import datetime as dt
+
+    from plan.epost_imap import HISTORIKK_DAGER, imap_dato, kjor_en_runde
+    assert imap_dato(dt.date(2026, 12, 1)) == "01-Dec-2026"
+    _m365(monkeypatch)
+    kid, _postboks, _dek = _imap_kilde(migrator)
+    boks = _Postboks()
+    idag = dt.datetime.now(dt.timezone.utc).date()
+    boks.legg_til(_raa(emne="I fjor", mid="<gammel1@mail.example>"),
+                  idag - dt.timedelta(days=400))
+    boks.legg_til(_raa(emne="For to mnd", mid="<gammel2@mail.example>"),
+                  idag - dt.timedelta(days=60))
+    boks.legg_til(_raa(emne="Forrige uke", mid="<uke@mail.example>"),
+                  idag - dt.timedelta(days=7))
+    pa = _pa()
+
+    def runde():
+        res = kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
+                            sender=lambda *a: None)
+        return _mine(res, kid)[0]
+
+    def ider():
+        _sett_kontekst(migrator, TENANT)
+        r = migrator.execute(
+            "SELECT leverandor_melding_id FROM epost_melding"
+            " WHERE tenant=%s AND kilde_id=%s", (TENANT, kid)).fetchall()
+        migrator.rollback()
+        return sorted(x[0] for x in r)
+    try:
+        # Uten et ønske: fra nå, som før.
+        assert runde()["startet_fra"] == "naa" and ider() == []
+        boks.legg_til(_raa(emne="Ny", mid="<ny@mail.example>"))
+        assert runde()["nye"] == 1 and ider() == ["<ny@mail.example>"]
+
+        # 30 DAGER: bare forrige uke kommer i tillegg — og det nye som
+        # alt er hentet, lagres ikke to ganger.
+        _be_om(migrator, kid, "30d")
+        ut = runde()
+        assert ut["historikk"] == "30d" and ut["nye"] == 1, ut
+        assert ut["sett"] == 2, ut
+        assert boks.sokt_fra[-1] == idag - dt.timedelta(days=HISTORIKK_DAGER)
+        assert ider() == ["<ny@mail.example>", "<uke@mail.example>"]
+        assert _onske(migrator, kid) is None, "ønsket ble stående"
+        assert _kilde(migrator, kid)[0][1] == "imap:7:4"
+        ut = runde()
+        assert "historikk" not in ut and ut["sett"] == 0, ut
+
+        # HELE POSTBOKSEN: resten kommer, og ingenting dobles.
+        _be_om(migrator, kid, "alt")
+        ut = runde()
+        assert ut["historikk"] == "alt" and ut["nye"] == 2, ut
+        assert ider() == ["<gammel1@mail.example>", "<gammel2@mail.example>",
+                          "<ny@mail.example>", "<uke@mail.example>"]
+        assert _onske(migrator, kid) is None
+        assert _kilde(migrator, kid)[1] == 4
+
+        # Det som kommer ETTER ønsket, hentes som ellers.
+        boks.legg_til(_raa(emne="Enda en", mid="<sist@mail.example>"))
+        assert runde()["nye"] == 1 and len(ider()) == 5
+    finally:
+        pa.close()
+
+
+@pg_plan
+def test_et_onske_paa_en_fersk_kilde_henter_fra_forste_runde(
+        migrator, miljo, app, monkeypatch):
+    """Kunden kobler til og ber om hele postboksen før første runde."""
+    from plan.epost_imap import kjor_en_runde
+    _m365(monkeypatch)
+    kid, _postboks, _dek = _imap_kilde(migrator)
+    boks = _Postboks()
+    for i in range(3):
+        boks.legg_til(_raa(emne=f"Gammel {i}"))
+    _be_om(migrator, kid, "alt")
+    pa = _pa()
+    try:
+        res = kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
+                            sender=lambda *a: None)
+        ut = _mine(res, kid)[0]
+        assert ut["nye"] == 3 and "startet_fra" not in ut, ut
+        (_s, cursor, _h), antall = _kilde(migrator, kid)
+        assert cursor == "imap:7:3" and antall == 3
+    finally:
+        pa.close()
+
+
+@pg
+def test_kunden_ber_om_eldre_epost_fra_siden(migrator, miljo, klient, token):
+    """Endepunktet skriver ØNSKET, aldri cursoren, og bare for en aktiv
+    IMAP-kilde i eget firma. MUTASJONER: slipp en leser inn, godta et
+    ukjent omfang, la en Microsoft-kilde få ønsket."""
+    kid, _postboks, _dek = _imap_kilde(migrator)
+    tok, _ = token(rolle="admin",
+                   scopes=("epost:read", "epost:kilde:administrer"))
+    les, _ = token(rolle="leser", scopes=("epost:read",))
+
+    def be(t, k, kropp):
+        return klient.post(f"/v1/epost/kilder/{k}/historikk", json=kropp,
+                           headers={"authorization": f"Bearer {t}"})
+    assert be(les, kid, {"omfang": "30d"}).status_code == 403
+    assert be(tok, kid, {"omfang": "alt-sammen"}).status_code == 400
+    assert be(tok, kid, {}).status_code == 400
+    assert _onske(migrator, kid) is None
+
+    r = be(tok, kid, {"omfang": "30d"})
+    assert r.status_code == 200, r.text
+    assert r.json()["historikk_onske"] == "30d"
+    assert _onske(migrator, kid) == "30d"
+    assert _kilde(migrator, kid)[0][1] is None, "endepunktet rørte cursoren"
+
+    rad = [k for k in klient.get(
+        "/v1/epost/kilder", headers={"authorization": f"Bearer {tok}"}
+    ).json()["kilder"] if k["kilde_id"] == str(kid)][0]
+    assert rad["kan_hente_eldre"] is True
+    assert rad["historikk_onske"] == "30d"
+
+    import uuid
+    assert be(tok, uuid.uuid4(), {"omfang": "alt"}).status_code == 404
+    _sett_kontekst(migrator, TENANT)
+    m365 = migrator.execute(
+        "INSERT INTO epost_kilde (tenant, leverandor, postboks,"
+        " auth_kryptert, nonce, key_id, scope)"
+        " SELECT tenant, 'm365', %s, auth_kryptert, nonce, key_id, scope"
+        " FROM epost_kilde WHERE tenant=%s AND kilde_id=%s"
+        " RETURNING kilde_id",
+        (f"ms-{secrets.token_hex(4)}@acme.example", TENANT, kid)
+    ).fetchone()[0]
+    migrator.commit()
+    assert be(tok, m365, {"omfang": "alt"}).status_code == 404
+    assert _onske(migrator, m365) is None
 
 
 @pg_plan

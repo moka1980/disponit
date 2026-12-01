@@ -20,6 +20,11 @@ INNHENTINGEN
   * FØRSTE RUNDE STARTER FRA NÅ, som hos Microsoft: cursoren settes til
     postboksens siste melding, og ingenting eldre hentes. Det samme skjer
     om postboksen bytter `uidvalidity` (da er de gamle uid-ene ugyldige).
+  * ELDRE E-POST ER KUNDENS VALG (257): «siste 30 dager» eller «hele
+    postboksen», bedt om fra E-post-siden (`epost_kilde.historikk_onske`).
+    Runden flytter cursoren bakover og nuller ønsket i samme oppdatering;
+    derfra går hentingen som ellers, eldst først, noen få per runde. Det
+    som alt er hentet, lagres ikke to ganger.
   * Noen få meldinger per runde; kapasitet forsinker, den konsumerer ikke.
   * En avvist innlogging setter kilden `feilet` (veien tilbake er å koble
     til på nytt med et nytt app-passord). Alt annet er forbigående.
@@ -41,7 +46,7 @@ import re
 import smtplib
 import socket
 import ssl
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 
 from plan import epost
@@ -87,6 +92,19 @@ def les_cursor(delta: str | None) -> tuple[int, int] | None:
 
 def skriv_cursor(uidvalidity: int, siste: int) -> str:
     return f"imap:{int(uidvalidity)}:{int(siste)}"
+
+
+#: Det kunden kan be om av eldre e-post (257).
+HISTORIKK = ("30d", "alt")
+HISTORIKK_DAGER = 30
+
+_MAANED = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep",
+           "Oct", "Nov", "Dec")
+
+
+def imap_dato(d) -> str:
+    """`01-Dec-2026` — IMAP-datoen, uavhengig av vertens språk."""
+    return f"{d.day:02d}-{_MAANED[d.month - 1]}-{d.year}"
 
 
 # ---------------------------------------------------------------------------
@@ -232,6 +250,18 @@ class Imap:
         except (imaplib.IMAP4.error, OSError, socket.timeout) as e:
             raise ImapForbigaende(type(e).__name__) from e
 
+    def siden(self, dato) -> list[int]:
+        """Uid-ene til meldingene mottatt fra og med `dato`, stigende."""
+        try:
+            typ, data = self._c.uid("SEARCH", None,
+                                    f"SINCE {imap_dato(dato)}")
+            if typ != "OK":
+                raise ImapForbigaende("search")
+            return sorted(int(x) for x in (data[0] or b"").split()
+                          if x.isdigit())
+        except (imaplib.IMAP4.error, OSError, socket.timeout) as e:
+            raise ImapForbigaende(type(e).__name__) from e
+
     def hent(self, uid: int) -> bytes:
         """Meldingen, uten å merke den som lest (`BODY.PEEK`). En stor
         melding hentes uten vedleggene: hode og første tekstdel."""
@@ -355,30 +385,58 @@ def hent_en(conn, rad, *, kobler=Imap) -> dict:
     try:
         uidvalidity, uidnext = k.velg()
         cursor = les_cursor(delta)
+        sett_kontekst(conn, tenant, AKTOR, rid)
+        onske = conn.execute(
+            "SELECT historikk_onske FROM epost_kilde"
+            " WHERE tenant=%s AND kilde_id=%s",
+            (tenant, kilde_id)).fetchone()[0]
+        conn.rollback()
         if cursor is None or cursor[0] != uidvalidity:
             # FØRSTE RUNDE, eller postboksen har byttet uid-rom: start
-            # FRA NÅ. Ingenting eldre hentes.
+            # FRA NÅ. Ingenting eldre hentes — uten at kunden har bedt om
+            # det.
             siste = max(uidnext - 1, 0)
-            ut["startet_fra"] = "naa"
+            if onske is None:
+                ut["startet_fra"] = "naa"
         else:
             siste = cursor[1]
-            for uid in k.nye(siste, MAKS_PER_RUNDE):
-                raa = k.hent(uid)
-                m = tolk(raa, uidvalidity, uid)
-                ut["sett"] += 1
-                sett_kontekst(conn, tenant, AKTOR, rid)
-                if epost._lagre(conn, tenant, kilde_id, m, m.pop("_kropp"),
-                                "text"):
-                    ut["nye"] += 1
-                # CURSOREN FLYTTES MED HVER MELDING, i samme transaksjon som
-                # raden: et avbrudd midt i runden mister ingenting og
-                # henter ingenting to ganger.
-                siste = uid
-                conn.execute(
-                    "UPDATE epost_kilde SET delta_token=%s"
-                    " WHERE tenant=%s AND kilde_id=%s",
-                    (skriv_cursor(uidvalidity, siste), tenant, kilde_id))
-                conn.commit()
+        if onske is not None:
+            # KUNDEN HAR BEDT OM ELDRE E-POST (257): cursoren flyttes
+            # bakover, og runden under henter derfra, eldst først. Ønsket
+            # nulles i SAMME oppdatering som cursoren flyttes — og bare
+            # om det fortsatt er det ønsket vi leste.
+            if onske == "alt":
+                siste = 0
+            else:
+                fra = (datetime.now(timezone.utc)
+                       - timedelta(days=HISTORIKK_DAGER)).date()
+                uider = k.siden(fra)
+                if uider:
+                    siste = min(siste, uider[0] - 1)
+            ut["historikk"] = onske
+            sett_kontekst(conn, tenant, AKTOR, rid)
+            conn.execute(
+                "UPDATE epost_kilde SET delta_token=%s, historikk_onske=NULL"
+                " WHERE tenant=%s AND kilde_id=%s AND historikk_onske=%s",
+                (skriv_cursor(uidvalidity, siste), tenant, kilde_id, onske))
+            conn.commit()
+        for uid in k.nye(siste, MAKS_PER_RUNDE):
+            raa = k.hent(uid)
+            m = tolk(raa, uidvalidity, uid)
+            ut["sett"] += 1
+            sett_kontekst(conn, tenant, AKTOR, rid)
+            if epost._lagre(conn, tenant, kilde_id, m, m.pop("_kropp"),
+                            "text"):
+                ut["nye"] += 1
+            # CURSOREN FLYTTES MED HVER MELDING, i samme transaksjon som
+            # raden: et avbrudd midt i runden mister ingenting og
+            # henter ingenting to ganger.
+            siste = uid
+            conn.execute(
+                "UPDATE epost_kilde SET delta_token=%s"
+                " WHERE tenant=%s AND kilde_id=%s",
+                (skriv_cursor(uidvalidity, siste), tenant, kilde_id))
+            conn.commit()
         sett_kontekst(conn, tenant, AKTOR, rid)
         conn.execute(
             "UPDATE epost_kilde SET sist_hentet_ts=now(), delta_token=%s"

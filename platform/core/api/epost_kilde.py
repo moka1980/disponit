@@ -821,7 +821,8 @@ def kilder_for(conn, tenant: str) -> list[dict]:
     hver sin sannhet om hvorvidt e-posten er koblet til."""
     rader = conn.execute(
         "SELECT kilde_id, leverandor, postboks, status,"
-        " sist_hentet_ts, opprettet, scope FROM epost_kilde"
+        " sist_hentet_ts, opprettet, scope, historikk_onske"
+        " FROM epost_kilde"
         " WHERE tenant=%s ORDER BY opprettet, kilde_id",
         (tenant,)).fetchall()
     return [
@@ -835,7 +836,12 @@ def kilder_for(conn, tenant: str) -> list[dict]:
          # HVORDAN boksen ble koblet til — og dermed hvordan den kobles
          # til PÅ NYTT når innloggingen er utløpt (ADR-012: Googles
          # testmodus gir sju dager). Aldri noe av det krypterte.
-         "innlogging": innlogging(r[1], r[6])} for r in rader]
+         "innlogging": innlogging(r[1], r[6]),
+         # 257: eldre e-post er kundens valg. `kan_hente_eldre` sier om
+         # veien finnes for denne kilden; `historikk_onske` at et ønske
+         # venter på neste runde.
+         "kan_hente_eldre": r[1] == "imap" and r[3] == "aktiv",
+         "historikk_onske": r[7]} for r in rader]
 
 
 def innlogging(leverandor: str, scope: str | None) -> str:
@@ -901,6 +907,53 @@ def deaktiver_endepunkt(tjeneste, request: Request) -> Response:
                                art="drift", aktor=f"bruker:{bid}",
                                kilde=str(kid))
         return _ok({"kilde_id": str(kid), "status": "deaktivert"}, rid)
+
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def historikk_endepunkt(tjeneste, request: Request) -> Response:
+    """POST /v1/epost/kilder/{kilde_id}/historikk (`epost:kilde:administrer`).
+
+    Kunden ber om eldre e-post: `{"omfang": "30d" | "alt"}`. Endepunktet
+    skriver bare ØNSKET; innhenteren flytter cursoren i neste runde.
+    Bare en aktiv IMAP-kilde har veien — alt annet er 404, samme svar som
+    en ukjent id."""
+    import uuid as uuidlib
+
+    from plan.epost_imap import HISTORIKK
+
+    from .app import _rid
+    from .policyadmin_http import (_Avbrudd, _browserkontekst, _feil, _kropp,
+                                   _med_conn, _ok)
+    rid = _rid(request)
+    av = _modul_inaktiv(tjeneste, rid)
+    if av is not None:
+        return av
+    try:
+        kid = uuidlib.UUID(str(request.path_params["kilde_id"]))
+    except (KeyError, ValueError):
+        return _feil("request_feilformet", rid, 400)
+
+    def kjor(conn):
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       "epost:kilde:administrer")
+        omfang = _kropp(request).get("omfang")
+        if omfang not in HISTORIKK:
+            raise _Avbrudd(_feil("request_feilformet", rid, 400,
+                                 detalj="omfang"))
+        rad = conn.execute(
+            "UPDATE epost_kilde SET historikk_onske=%s"
+            " WHERE tenant=%s AND kilde_id=%s"
+            "   AND leverandor='imap' AND status='aktiv'"
+            " RETURNING kilde_id", (omfang, tenant, kid)).fetchone()
+        if rad is None:
+            conn.rollback()
+            return _feil("ikke_funnet", rid, 404)
+        conn.commit()
+        tjeneste.logg.hendelse("epost_historikk_bedt_om", rid, tenant,
+                               art="drift", aktor=f"bruker:{bid}",
+                               kilde=str(kid), omfang=omfang)
+        return _ok({"kilde_id": str(kid), "historikk_onske": omfang}, rid)
 
     return _med_conn(tjeneste, rid, kjor)
 

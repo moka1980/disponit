@@ -599,6 +599,10 @@ GRANT INSERT (tenant, leverandor, postboks, auth_kryptert, nonce, key_id,
     scope) ON epost_kilde TO {rolle};
 GRANT UPDATE (auth_kryptert, nonce, key_id, status, scope)
     ON epost_kilde TO {rolle};
+-- 257: ønsket om eldre e-post er kundens ord — web-API-et setter og
+-- leser det. Cursoren er fortsatt innhenterens alene.
+GRANT SELECT (historikk_onske), UPDATE (historikk_onske)
+    ON epost_kilde TO {rolle};
 GRANT SELECT ON epost_melding, epost_klassifisering,
     epost_utkast, epost_oppfolging, epost_vedlegg TO {rolle};
 -- 176: menneskets sletting av en hentet melding — døra er claimer-eid
@@ -1345,6 +1349,10 @@ GRANT SELECT (tenant, kilde_id, leverandor, postboks, status, sist_hentet_ts,
     delta_token, auth_kryptert, nonce, key_id, opprettet, scope)
     ON epost_kilde TO {rolle};
 GRANT UPDATE (status, sist_hentet_ts, delta_token) ON epost_kilde TO {rolle};
+-- 257: innhenteren leser ønsket om eldre e-post og nuller det når
+-- cursoren er flyttet.
+GRANT SELECT (historikk_onske), UPDATE (historikk_onske)
+    ON epost_kilde TO {rolle};
 -- Refresh-tokenet FORNYES ved hver veksling (Microsoft: 90 dagers levetid,
 -- nytt token ved hver bruk). Innhenteren må kunne skrive det nye tilbake —
 -- ellers står samtykkedagens token på kilden til det utløper. Bare

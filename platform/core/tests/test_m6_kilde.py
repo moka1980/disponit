@@ -465,7 +465,10 @@ def test_callback_skriver_kilden_og_refresh_tokenet_er_ciphertext(
     # google/microsoft/passord, aldri noe av det krypterte.
     assert set(poster[0]) == {"kilde_id", "leverandor", "postboks", "status",
                               "sist_hentet_ts", "opprettet", "kan_svare",
-                              "innlogging"}, \
+                              # 257: kundens eget ønske om eldre e-post —
+                              # aldri cursoren.
+                              "innlogging", "kan_hente_eldre",
+                              "historikk_onske"}, \
         "leseflaten har fått en kolonne den ikke skal ha"
     assert poster[0]["kan_svare"] is True, \
         "en kilde koblet med det nye samtykket skal kunne svare"

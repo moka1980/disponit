@@ -1049,3 +1049,77 @@ test("Epost: feiler gjenoppkoblingen, står feilen synlig ved knappen",
     t("ui.epost.gmail.feil.ikke_satt_opp"));
   assert.equal(igjen.disabled, false);
 });
+
+// 257: ELDRE E-POST ER KUNDENS VALG. Mutasjoner som dreper disse: send
+// «alt» uten bekreftelse, vis knappene for en leser, vis dem for en
+// kilde serveren ikke kan hente eldre fra, tilby valget på nytt mens et
+// ønske venter.
+const IMAPKILDE = { kilde_id: "5e0a3f1e-0000-4000-8000-000000000009",
+  leverandor: "imap", postboks: "post@gmail.example", status: "aktiv",
+  sist_hentet_ts: "2026-12-01T19:34:00+00:00",
+  opprettet: "2026-12-01T19:28:00+00:00", kan_hente_eldre: true,
+  historikk_onske: null };
+const HISTSTI = `/v1/epost/kilder/${IMAPKILDE.kilde_id}/historikk`;
+const knappMed = (h, tekst) => [...h.querySelectorAll("button")]
+  .find((b) => b.textContent === tekst);
+
+test("Epost: 30 dager er ett klikk, hele postboksen står bak en bekreftelse",
+    async () => {
+  SVAR = { "/v1/epost/kilder": { kilder: [IMAPKILDE] },
+    "/v1/epost/meldinger": { meldinger: [] },
+    [HISTSTI]: { kilde_id: IMAPKILDE.kilde_id, historikk_onske: "30d" } };
+  KALL.length = 0;
+  const h = nyHoved();
+  visEpost(h, ctx({ scopes: ["epost:read", "epost:kilde:administrer"] }));
+  await vent(() => knappMed(h, t("ui.epost.eldre.tretti")));
+  const brudd = await alvorligeBrudd(h, { fragment: true });
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+
+  knappMed(h, t("ui.epost.eldre.alt")).click();
+  await vent(() => document.querySelector(".overlegg"));
+  const dialog = document.querySelector(".overlegg");
+  assert.ok(dialog.textContent.includes("post@gmail.example"));
+  assert.equal(KALL.filter((k) => k.metode === "POST").length, 0,
+    "hele postboksen ble bedt om uten bekreftelse");
+  dialog.querySelector(".knapp.primar")
+    .dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  await vent(() => KALL.some((k) => k.metode === "POST"));
+  let post = KALL.find((k) => k.metode === "POST");
+  assert.equal(post.url, HISTSTI);
+  assert.deepEqual(post.kropp, { omfang: "alt" });
+
+  KALL.length = 0;
+  const h2 = nyHoved();
+  visEpost(h2, ctx({ scopes: ["epost:read", "epost:kilde:administrer"] }));
+  await vent(() => knappMed(h2, t("ui.epost.eldre.tretti")));
+  knappMed(h2, t("ui.epost.eldre.tretti")).click();
+  await vent(() => KALL.some((k) => k.metode === "POST"));
+  post = KALL.find((k) => k.metode === "POST");
+  assert.deepEqual(post.kropp, { omfang: "30d" });
+});
+
+test("Epost: valget om eldre e-post vises bare der det kan brukes",
+    async () => {
+  SVAR = { "/v1/epost/kilder": { kilder: [IMAPKILDE] },
+    "/v1/epost/meldinger": { meldinger: [] } };
+  const leser = nyHoved();
+  visEpost(leser, ctx());
+  await vent(() => leser.querySelector("table"));
+  assert.equal(knappMed(leser, t("ui.epost.eldre.tretti")), undefined);
+
+  SVAR = { "/v1/epost/kilder": KILDER,
+    "/v1/epost/meldinger": { meldinger: [] } };
+  const m365 = nyHoved();
+  visEpost(m365, ctx({ scopes: ["epost:read", "epost:kilde:administrer"] }));
+  await vent(() => m365.querySelector("table"));
+  assert.equal(knappMed(m365, t("ui.epost.eldre.tretti")), undefined);
+
+  SVAR = { "/v1/epost/kilder":
+      { kilder: [{ ...IMAPKILDE, historikk_onske: "alt" }] },
+    "/v1/epost/meldinger": { meldinger: [] } };
+  const venter = nyHoved();
+  visEpost(venter, ctx({ scopes: ["epost:read", "epost:kilde:administrer"] }));
+  await vent(() => venter.textContent.includes(t("ui.epost.eldre.venter_alt")));
+  assert.ok(venter.textContent.includes(t("ui.epost.eldre.venter_alt")));
+  assert.equal(knappMed(venter, t("ui.epost.eldre.tretti")), undefined);
+});
