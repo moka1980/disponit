@@ -530,7 +530,8 @@ RESET ROLE;
 
 -- De to første vaktene i tjenestekatalogen (256): lukket til eieren har
 -- skrevet hvorfor kunden skal betale for dem.
-INSERT INTO plattform_tjeneste (nokkel, klar, standard, begrunnelse)
-VALUES ('firmavakt', false, false, ''),
-       ('tilskuddsvakt', false, false, '')
+INSERT INTO plattform_tjeneste (nokkel, klar, standard, begrunnelse,
+                                endret_av)
+VALUES ('firmavakt', false, false, '', 'migrasjon:261'),
+       ('tilskuddsvakt', false, false, '', 'migrasjon:261')
 ON CONFLICT (nokkel) DO NOTHING;
