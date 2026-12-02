@@ -8,7 +8,7 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          settPliktmal, settPliktfrist, slettPliktfrist,
          settPliktveiledning, hentOppstartssteg, settOppstartssteg,
          sendTestvarsel, hentRegelendringer, settRegelendring,
-         slettRegelendring, hentTjenester, hentPlattformvakter, settTilskudd, slettTilskudd, hentKi, settKi, testKi, settTjeneste,
+         slettRegelendring, hentTjenester, hentPlattformvakter, settVaktnokkel, testVaktkilde, settTilskudd, slettTilskudd, hentKi, settKi, testKi, settTjeneste,
          settFirmatjeneste }
   from "../api.js";
 import { tekstTilNoder } from "./juridisk.js";
@@ -1139,6 +1139,50 @@ export function vaktseksjon(ctx) {
     skjemaplass.querySelector("input")?.focus();
   };
   tegn = (d, kvittering) => {
+    // NØKKELEN for en kilde som krever det (Doffin): skrives inn her,
+    // forlater feltet når den er sendt, og vises aldri igjen.
+    const nokkelfelt = (d.kilder || []).filter((k) => k.trenger_nokkel)
+      .map((k) => {
+        const inp = el("input", { id: `vk-nokkel-${k.vakt}`,
+          class: "felt-inp", type: "password", autocomplete: "off",
+          spellcheck: "false", placeholder: t(k.har_nokkel
+            ? "ui.ki.nokkel_lagret" : "ui.ki.nokkel_mangler") });
+        const lagre = el("button", { type: "submit", class: "knapp primar",
+          text: t("ui.vaktadmin.nokkel_lagre") });
+        const test = el("button", { type: "button", class: "knapp",
+          text: t("ui.ki.test") });
+        const utfall = el("p", { class: "muted", role: "status" });
+        const form = el("form", { class: "kv-skjema lev-skjema",
+          novalidate: "" },
+          el("div", { class: "felt" },
+            el("label", { for: `vk-nokkel-${k.vakt}`,
+              text: t(`ui.vaktadmin.nokkel.${k.vakt}`) }), inp,
+            el("p", { class: "hjelpetekst",
+              text: t(`ui.vaktadmin.nokkel_hjelp.${k.vakt}`) })),
+          el("div", { class: "knapperad" }, lagre, test), utfall);
+        form.addEventListener("submit", (ev) => {
+          ev.preventDefault();
+          const verdi = inp.value.trim();
+          inp.value = "";
+          if (!verdi) { inp.focus(); return; }
+          lagre.disabled = true;
+          settVaktnokkel({ vakt: k.vakt, nokkel: verdi })
+            .then((ny) => tegn(ny, t("ui.vaktadmin.nokkel_lagret")))
+            .catch((e) => { lagre.disabled = false; feil(e); });
+        });
+        test.addEventListener("click", () => {
+          test.disabled = true;
+          utfall.textContent = t("ui.ki.tester");
+          testVaktkilde(k.vakt).then((r) => {
+            utfall.textContent = r.ok
+              ? t("ui.vaktadmin.test_ok").replace("{n}", String(r.antall))
+              : t(`ui.ki.kode.${r.kode}`, t("ui.ki.kode.leverandor_feil"));
+            meldLive(utfall.textContent);
+          }).catch((e) => { utfall.textContent = ""; feil(e); })
+            .finally(() => { test.disabled = false; });
+        });
+        return form;
+      });
     const kilder = (d.kilder || []).map((k) => el("li", {},
       el("strong", { text: t(`ui.vaktadmin.kilde.${k.vakt}`) }), " ",
       k.sist_hentet
@@ -1178,6 +1222,7 @@ export function vaktseksjon(ctx) {
       el("h2", { id: "vk-tittel", text: t("ui.vaktadmin.tittel") }),
       el("p", { text: t("ui.vaktadmin.tekst") }),
       el("ul", { class: "site-list" }, ...kilder),
+      ...nokkelfelt,
       el("h3", { text: t("ui.vaktadmin.tilskudd")
         .replace("{n}", String(kort.length)) }),
       el("p", { class: "hjelpetekst", text: t("ui.vaktadmin.tilskudd_tekst") }),

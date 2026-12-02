@@ -238,6 +238,9 @@ def test_execute_settet_er_kallsettet(migrator):
               ROT / "platform" / "core" / "plan" / "epost.py",
               # 229 (ADR-011): IMAP-veien har sine egne kandidatdører.
               ROT / "platform" / "core" / "plan" / "epost_imap.py",
+              # 262: vaktkildene med nøkkel (anbud fra Doffin) hentes av
+              # planarbeideren, som har KEK-en.
+              ROT / "platform" / "core" / "plan" / "vaktkilder.py",
               ROT / "platform" / "core" / "api" / "bestilling.py"]
     kalt = set()
     for fil in kilder:

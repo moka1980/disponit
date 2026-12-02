@@ -3759,6 +3759,30 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def tilskuddsvakt_status(request: Request) -> Response:
         return vaktmodul.status_endepunkt(tjeneste, request, "tilskudd")
 
+    def anbudsvakt_les(request: Request) -> Response:
+        return vaktmodul.les_endepunkt(tjeneste, request, "anbud")
+
+    def anbudsvakt_profil(request: Request) -> Response:
+        return vaktmodul.profil_endepunkt(tjeneste, request, "anbud")
+
+    def anbudsvakt_status(request: Request) -> Response:
+        return vaktmodul.status_endepunkt(tjeneste, request, "anbud")
+
+    def innsynsvakt_les(request: Request) -> Response:
+        return vaktmodul.les_endepunkt(tjeneste, request, "innsyn")
+
+    def innsynsvakt_profil(request: Request) -> Response:
+        return vaktmodul.profil_endepunkt(tjeneste, request, "innsyn")
+
+    def innsynsvakt_status(request: Request) -> Response:
+        return vaktmodul.status_endepunkt(tjeneste, request, "innsyn")
+
+    def pa_vakter_nokkel(request: Request) -> Response:
+        return vaktmodul.nokkel_endepunkt(tjeneste, request)
+
+    def pa_vakter_test(request: Request) -> Response:
+        return vaktmodul.test_endepunkt(tjeneste, request)
+
     def pa_vakter(request: Request) -> Response:
         return vaktmodul.plattform_les_endepunkt(tjeneste, request)
 
@@ -5006,6 +5030,17 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
               methods=["POST"]),
         Route("/v1/tilskuddsvakt/status", tilskuddsvakt_status,
               methods=["POST"]),
+        Route("/v1/anbudsvakt", anbudsvakt_les, methods=["GET"]),
+        Route("/v1/anbudsvakt/profil", anbudsvakt_profil, methods=["POST"]),
+        Route("/v1/anbudsvakt/status", anbudsvakt_status, methods=["POST"]),
+        Route("/v1/innsynsvakt", innsynsvakt_les, methods=["GET"]),
+        Route("/v1/innsynsvakt/profil", innsynsvakt_profil,
+              methods=["POST"]),
+        Route("/v1/innsynsvakt/status", innsynsvakt_status,
+              methods=["POST"]),
+        Route("/v1/plattform/vakter/nokkel", pa_vakter_nokkel,
+              methods=["POST"]),
+        Route("/v1/plattform/vakter/test", pa_vakter_test, methods=["POST"]),
         Route("/v1/plattform/vakter", pa_vakter, methods=["GET"]),
         Route("/v1/plattform/vakter/tilskudd", pa_vakter_tilskudd,
               methods=["POST"]),
@@ -6740,6 +6775,14 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/tilskuddsvakt"): "decisions:read",
     ("POST", "/v1/tilskuddsvakt/profil"): "bestilling:opprett",
     ("POST", "/v1/tilskuddsvakt/status"): "bestilling:opprett",
+    ("GET",  "/v1/anbudsvakt"): "decisions:read",
+    ("POST", "/v1/anbudsvakt/profil"): "bestilling:opprett",
+    ("POST", "/v1/anbudsvakt/status"): "bestilling:opprett",
+    ("GET",  "/v1/innsynsvakt"): "decisions:read",
+    ("POST", "/v1/innsynsvakt/profil"): "bestilling:opprett",
+    ("POST", "/v1/innsynsvakt/status"): "bestilling:opprett",
+    ("POST", "/v1/plattform/vakter/nokkel"): "policy:read",
+    ("POST", "/v1/plattform/vakter/test"): "policy:read",
     ("GET",  "/v1/plattform/vakter"): "policy:read",
     ("POST", "/v1/plattform/vakter/tilskudd"): "policy:read",
     ("POST", "/v1/plattform/vakter/tilskudd/slett"): "policy:read",

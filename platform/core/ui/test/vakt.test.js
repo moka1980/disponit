@@ -7,7 +7,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
-import { visFirmavakt, visTilskuddsvakt, deler }
+import { visFirmavakt, visTilskuddsvakt, visAnbudsvakt, visInnsynsvakt,
+         deler }
   from "../static/js/flater/vakt.js";
 import { vaktseksjon } from "../static/js/flater/admin.js";
 import { byggRuter } from "../static/js/sitekart.js";
@@ -19,7 +20,7 @@ const TREFF = (o = {}) => ({ ekstern_id: "938960593", status: "ny",
   tekst: "Snekkerarbeid", part: "Aksjeselskap", sted: "HARSTAD 9407 HARSTAD",
   naering: "43.320", dato: "2026-12-01", frist: null,
   url: "https://virksomhet.brreg.no/nb/oppslag/enheter/938960593", ...o });
-let SVAR, PLATTFORM;
+let SVAR, PLATTFORM, TESTSVAR;
 const POSTER = [];
 const ok = (d) => ({ ok: true, status: 200, json: async () => d });
 globalThis.fetch = async (url, opts = {}) => {
@@ -43,11 +44,18 @@ globalThis.fetch = async (url, opts = {}) => {
         { ekstern_id: "t-1", ...kropp }] };
       return ok(PLATTFORM);
     }
+    if (sti === "/v1/plattform/vakter/nokkel") {
+      PLATTFORM = { ...PLATTFORM, kilder: PLATTFORM.kilder.map((k) =>
+        (k.vakt === kropp.vakt ? { ...k, har_nokkel: true } : k)) };
+      return ok(PLATTFORM);
+    }
+    if (sti === "/v1/plattform/vakter/test") return ok(TESTSVAR);
     return ok(PLATTFORM);
   }
   if (sti === "/v1/plattform/meg") return ok({ eier: true });
   if (sti === "/v1/plattform/vakter") return ok(PLATTFORM);
-  if (sti === "/v1/firmavakt" || sti === "/v1/tilskuddsvakt") return ok(SVAR);
+  if (["/v1/firmavakt", "/v1/tilskuddsvakt", "/v1/anbudsvakt",
+    "/v1/innsynsvakt"].includes(sti)) return ok(SVAR);
   return { ok: false, status: 404, json: async () => ({ feil: "x" }) };
 };
 async function vent(pred, n = 300) {
@@ -176,3 +184,77 @@ test("eieren legger inn en støtteordning som utkast, og ser kildenes tilstand",
     const brudd = await alvorligeBrudd(boks, { fragment: true });
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));
   });
+
+// 262. MUTASJONER: gi Innsyn et bransjefelt, send et innsynssøk uten ord,
+// vis Doffin-nøkkelen etter lagring.
+test("Innsyn har ingen bransje, og krever et ord å søke på", async () => {
+  POSTER.length = 0;
+  SVAR = { vakt: "innsyn", profil: null, treff: [] };
+  const h = nyHoved();
+  visInnsynsvakt(h, ctx());
+  assert.ok(await vent(() => h.querySelector("form")));
+  assert.equal(h.querySelector("#vakt-innsynsvakt-naeringer"), null);
+  h.querySelector("#vakt-innsynsvakt-steder").value = "Tromsø kommune";
+  h.querySelector("form").requestSubmit();
+  await vent(() => h.querySelector("form .melding").textContent !== "");
+  assert.equal(POSTER.length, 0);
+  assert.equal(h.querySelector("form .melding").textContent,
+    t("ui.innsynsvakt.feil.ord"));
+  h.querySelector("#vakt-innsynsvakt-sokeord").value = "Akme Elektro";
+  h.querySelector("form").requestSubmit();
+  assert.ok(await vent(() => POSTER.length === 1));
+  assert.deepEqual(POSTER[0], { sti: "/v1/innsynsvakt/profil", kropp: {
+    sokeord: ["Akme Elektro"], steder: ["Tromsø kommune"], naeringer: [],
+    varsle: true } });
+});
+
+test("Anbud: treffet viser fristen og lenker til Doffin", async () => {
+  SVAR = { vakt: "anbud", profil: { sokeord: ["rørlegger"], steder: [],
+    naeringer: ["45"], varsle: true }, treff: [TREFF({
+    ekstern_id: "2026-112233", tittel: "Rammeavtale rørleggertjenester",
+    part: "Tromsø kommune", sted: "Tromsø kommune", naering: "45330000",
+    frist: "2027-01-15T11:00:00+00:00",
+    url: "https://doffin.no/notices/2026-112233" })] };
+  const h = nyHoved();
+  visAnbudsvakt(h, ctx());
+  assert.ok(await vent(() => h.querySelector(".vakt-treff")));
+  assert.ok(h.textContent.includes("Frist 15.01.2027"));
+  assert.equal(h.querySelector(".vakt-treff a").textContent,
+    t("ui.anbudsvakt.kilde"));
+  assert.ok(h.querySelector("#vakt-anbudsvakt-naeringer"));
+  const brudd = await alvorligeBrudd(h, { fragment: true });
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+});
+
+test("Doffin-nøkkelen skrives inn, forlater feltet og kan prøves", async () => {
+  POSTER.length = 0;
+  const HEMMELIG = "0123456789abcdef0123456789abcdef";
+  PLATTFORM = { kilder: [{ vakt: "anbud", sist_hentet: null,
+    sist_utfall: null, sist_antall: 0, poster: 0, har_nokkel: false,
+    trenger_nokkel: true }, { vakt: "nyefirma", sist_hentet: null,
+    sist_utfall: null, sist_antall: 0, poster: 0, har_nokkel: false,
+    trenger_nokkel: false }], tilskudd: [] };
+  const boks = vaktseksjon({ paaUautorisert() {} });
+  nyttBrett().append(boks);
+  assert.ok(await vent(() => !boks.hidden));
+  // Bare kilden som trenger nøkkel, får et felt.
+  assert.equal(boks.querySelectorAll("input[type=password]").length, 1);
+  const felt = boks.querySelector("#vk-nokkel-anbud");
+  felt.value = HEMMELIG;
+  felt.closest("form").requestSubmit();
+  assert.equal(felt.value, "", "nøkkelen ble stående i feltet");
+  assert.ok(await vent(() => POSTER.length === 1));
+  assert.deepEqual(POSTER[0], { sti: "/v1/plattform/vakter/nokkel",
+    kropp: { vakt: "anbud", nokkel: HEMMELIG } });
+  await vent(() => boks.querySelector("#vk-nokkel-anbud").placeholder
+    === t("ui.ki.nokkel_lagret"));
+  assert.ok(!boks.innerHTML.includes(HEMMELIG));
+  TESTSVAR = { ok: false, kode: "nokkel_avvist" };
+  knapp(boks, t("ui.ki.test")).click();
+  assert.ok(await vent(() =>
+    boks.textContent.includes(t("ui.ki.kode.nokkel_avvist"))));
+  TESTSVAR = { ok: true, antall: 5 };
+  knapp(boks, t("ui.ki.test")).click();
+  assert.ok(await vent(() => boks.textContent.includes(
+    t("ui.vaktadmin.test_ok").replace("{n}", "5"))));
+});

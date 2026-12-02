@@ -109,6 +109,7 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
   assert.deepEqual(alle,
     // 261: vaktene landet på samme lesescope, rett etter Kundevakt.
     ["oversikt", "lovfrister", "kundevakt", "firmavakt", "tilskuddsvakt",
+      "anbudsvakt", "innsynsvakt",
       "nokkeltall", "policy", "beslutninger",
       "unntak", "kundeadmin", "wcagkontroll", "rekruttering", "dokumentmal",
       "kunnskap", "avtalefrist", "lisens", "kundeservice",

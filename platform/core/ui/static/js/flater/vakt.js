@@ -68,11 +68,26 @@ function treffkort(tj, x, ctx, etter) {
   return kort;
 }
 
+// Feltene hver vakt spør om. Innsyn har ingen bransje (en journalpost har
+// ingen), og «sted» betyr noe forskjellig: kommune, oppdragsgiver eller
+// virksomhet — derfor har hver vakt sine egne ledetekster.
+const FELT = {
+  firmavakt: ["sokeord", "steder", "naeringer"],
+  tilskuddsvakt: ["sokeord", "steder", "naeringer"],
+  anbudsvakt: ["sokeord", "steder", "naeringer"],
+  innsynsvakt: ["sokeord", "steder"],
+};
+
 function profilskjema(tj, d, ctx, etter) {
   const p = d.profil || { sokeord: [], steder: [], naeringer: [],
                           varsle: true };
   const id = (f) => `vakt-${tj}-${f}`;
   const felt = (navn, verdi) => {
+    // Et felt denne vakten ikke har, tegnes ikke — og slår derfor ikke
+    // opp tekster som ikke finnes.
+    if (!(FELT[tj] || FELT.firmavakt).includes(navn)) {
+      return { inp: { value: "" }, rad: null };
+    }
     const inp = el("input", { id: id(navn), class: "felt-inp",
       autocomplete: "off", value: verdi.join(", "),
       "aria-describedby": id(`${navn}-h`) });
@@ -89,16 +104,24 @@ function profilskjema(tj, d, ctx, etter) {
   const melding = el("p", { class: "melding", role: "status" });
   const lagre = el("button", { type: "submit", class: "knapp primar",
     text: t("ui.vakt.profil_lagre") });
+  const vises = FELT[tj] || FELT.firmavakt;
   const skjema = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
-    ord.rad, steder.rad, naeringer.rad,
+    ...[["sokeord", ord], ["steder", steder], ["naeringer", naeringer]]
+      .filter(([n]) => vises.includes(n)).map(([, f]) => f.rad),
     el("label", { class: "avkryssing", for: id("varsle") }, varsle,
       el("span", { text: t("ui.vakt.varsle") })),
     el("div", { class: "knapperad" }, lagre), melding);
   skjema.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    const kropp = { sokeord: deler(ord.inp.value),
-      steder: deler(steder.inp.value), naeringer: deler(naeringer.inp.value),
+    const les = (n, f) => (vises.includes(n) ? deler(f.inp.value) : []);
+    const kropp = { sokeord: les("sokeord", ord),
+      steder: les("steder", steder), naeringer: les("naeringer", naeringer),
       varsle: varsle.checked };
+    if (tj === "innsynsvakt" && !kropp.sokeord.length) {
+      melding.textContent = t("ui.innsynsvakt.feil.ord");
+      meldLive(melding.textContent);
+      ord.inp.focus(); return;
+    }
     if (!kropp.sokeord.length && !kropp.steder.length
         && !kropp.naeringer.length) {
       melding.textContent = t("ui.vakt.feil.tom");
@@ -155,3 +178,6 @@ function visVakt(hoved, ctx, tj) {
 export const visFirmavakt = (hoved, ctx) => visVakt(hoved, ctx, "firmavakt");
 export const visTilskuddsvakt = (hoved, ctx) =>
   visVakt(hoved, ctx, "tilskuddsvakt");
+export const visAnbudsvakt = (hoved, ctx) => visVakt(hoved, ctx, "anbudsvakt");
+export const visInnsynsvakt = (hoved, ctx) =>
+  visVakt(hoved, ctx, "innsynsvakt");

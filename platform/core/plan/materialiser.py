@@ -354,12 +354,16 @@ def kjor_en_runde(tjeneste, conn) -> dict:
     # to tall; regelen eies av basen.
     from plan.stilleregler import kjor_en_runde as stillerunde
     stille = stillerunde(conn)
+    # 262: vaktkildene som trenger en nøkkel (anbud fra Doffin). Isolert:
+    # en treg ekstern tjeneste skal ikke ta ned resten av runden.
+    from plan.vaktkilder import kjor_en_runde as vaktrunde
+    vaktkilder = _isolert("vaktkilder", vaktrunde, tjeneste, conn)
     res = {"plukket": len(forfalte), "pausete": pausete,
            "resultater": resultater, "klassifisering": klassifisering,
            "purring": purring, "kampanje": kampanje, "svar": svar,
            "bokforing": bokforing, "tilbud": tilbud, "epost": epost,
            "epost_imap": epost_imap,
-           "stilleregler": stille}
+           "stilleregler": stille, "vaktkilder": vaktkilder}
     if forfalte or pausete:
         print(json.dumps({"hendelse": "plan_runde", **res},
                          ensure_ascii=False, default=str), flush=True)

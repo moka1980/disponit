@@ -44,7 +44,7 @@ _EGNE = (
     "likviditet", "prognose", "optimalisator", "mote", "innhold",
     "telefoni", "esg", "hendelse", "skatt", "transport", "medarbeider",
     # 261: vaktene.
-    "firmavakt", "tilskuddsvakt",
+    "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})
