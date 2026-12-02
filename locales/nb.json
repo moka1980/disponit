@@ -3281,7 +3281,7 @@
   "ui.kundeservice.stille.art.domene": "Domene",
   "ui.kundeservice.stille.fjern": "Fjern",
   "ui.kundeservice.stille.fjern_aria": "Fjern regelen {regel}",
-  "ui.kundeservice.stille.forklaring": "Avsendere du navngir her klassifiseres av seg selv i neste runde. Et domene tar også underdomenene sine. Et menneskes klassifisering overstyres aldri.",
+  "ui.kundeservice.stille.forklaring": "E-post som selv sier at den er automatisk — nyhetsbrev, autosvar og «noreply»-avsendere — legges under «Til info» av seg selv. Avsendere dere navngir her, behandles likt fra neste runde. Et domene tar også underdomenene sine. Det en av dere har klassifisert, endres aldri.",
   "ui.kundeservice.stille.ingen": "Ingen stille avsendere ennå.",
   "ui.kundeservice.stille.legg_til": "Legg til",
   "ui.kundeservice.stille.monster": "Domene eller adresse",

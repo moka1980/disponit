@@ -33,7 +33,7 @@ PASSORD = "abcdefghijklmnop"
 
 def _raa(*, fra="Per Hansen <per@nordvik.example>", emne="Befaring",
          tekst="Hei, kan dere komme torsdag?", html=None, vedlegg=False,
-         mid=None, uten_mid=False):
+         mid=None, uten_mid=False, hoder=None):
     from email.message import EmailMessage
     m = EmailMessage()
     m["From"] = fra
@@ -42,6 +42,8 @@ def _raa(*, fra="Per Hansen <per@nordvik.example>", emne="Befaring",
     m["Date"] = "Fri, 20 Nov 2026 09:00:00 +0100"
     if not uten_mid:
         m["Message-ID"] = mid or f"<{secrets.token_hex(6)}@mail.example>"
+    for k, v in (hoder or {}).items():
+        m[k] = v
     if tekst is not None:
         m.set_content(tekst)
         if html is not None:
@@ -802,3 +804,95 @@ def test_en_adresseregel_kan_lagres_paa_nytt_som_hash(
                     ).status_code == 400
     finally:
         sett([])
+
+
+# ---------------------------------------------------------------------------
+# 259: automatisk e-post blir ikke en åpen henvendelse.
+# ---------------------------------------------------------------------------
+
+def test_automatisk_er_det_meldingen_selv_sier():
+    """Rene fakta i meldingen — aldri innholdet. MUTASJONER: la et brev
+    som NEVNER «noreply» i teksten telle, la `Auto-Submitted: no` telle,
+    la «svar@» treffe «ikke-svar»-mønsteret."""
+    from plan.epost import automatisk_grunn
+    from plan.epost_imap import tolk
+
+    def grunn(fra, **hoder):
+        m = tolk(_raa(fra=fra, hoder=hoder,
+                      tekst="Skriv til noreply@x.example om nyhetsbrevet"),
+                 7, 1)
+        return automatisk_grunn(m, m["from"]["emailAddress"]["address"])
+    assert grunn("Per <per@nordvik.example>") is None
+    assert grunn("Svar <svar@nordvik.example>") is None
+    assert grunn("Per <per@nordvik.example>",
+                 **{"Auto-Submitted": "no"}) is None
+    assert grunn("Per <per@nordvik.example>",
+                 **{"Auto-Submitted": "auto-replied"}) == "autosvar"
+    assert grunn("Nytt <nytt@butikk.example>", **{
+        "List-Unsubscribe": "<mailto:av@butikk.example>"}) == "liste"
+    assert grunn("Nytt <nytt@butikk.example>",
+                 **{"Precedence": "bulk"}) == "masseutsending"
+    for adr in ("no-reply@accounts.example", "noreply@x.example",
+                "NoReply+abc@x.example", "do_not_reply@x.example",
+                "ikke-svar@kommune.example", "MAILER-DAEMON@x.example"):
+        assert grunn(f"System <{adr}>") == "noreply", adr
+    # Microsoft-veien har ingen hoder: bare avsenderen teller der.
+    assert automatisk_grunn({}, "kari@nordvik.example") is None
+    assert automatisk_grunn({}, "noreply@nordvik.example") == "noreply"
+
+
+@pg_plan
+def test_automatisk_epost_klassifiseres_idet_den_kommer_inn(
+        migrator, miljo, app, monkeypatch):
+    """Eier 2/12: et Google-varsel sto som åpen henvendelse. Nå legges
+    det i den stille gruppen av seg selv — og et brev fra en kunde røres
+    ikke. MUTASJONER: klassifiser alt, klassifiser ingenting, la
+    kill-switchen stå uten virkning."""
+    from api.kundeservice import _utled
+    from plan.epost_imap import kjor_en_runde
+    _m365(monkeypatch)
+    kid, _postboks, _dek = _imap_kilde(migrator)
+    boks = _Postboks()
+    pa = _pa()
+    merke = secrets.token_hex(4)
+    ider = {n: f"<{n}-{merke}@mail.example>"
+            for n in ("kunde", "liste", "noreply", "av")}
+
+    def dom(navn):
+        hid = _utled("henvendelse", TENANT, f"epost:{ider[navn]}")
+        _sett_kontekst(migrator, TENANT)
+        r = migrator.execute(
+            "SELECT handlingstype, kilde, opprettet_av FROM klassifisering"
+            " WHERE tenant=%s AND henvendelse_id=%s", (TENANT, hid)).fetchone()
+        finnes = migrator.execute(
+            "SELECT 1 FROM henvendelse WHERE tenant=%s AND henvendelse_id=%s",
+            (TENANT, hid)).fetchone()
+        migrator.rollback()
+        assert finnes, f"{navn}: ingen henvendelse"
+        return r
+    try:
+        kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
+                      sender=lambda *a: None)
+        boks.legg_til(_raa(mid=ider["kunde"]))
+        boks.legg_til(_raa(fra="Butikken <nytt@butikk.example>",
+                           mid=ider["liste"], hoder={
+                               "List-Unsubscribe": "<mailto:av@butikk.example>"}))
+        boks.legg_til(_raa(fra="Konto <no-reply@accounts.example>",
+                           mid=ider["noreply"]))
+        res = kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
+                            sender=lambda *a: None)
+        assert _mine(res, kid)[0]["nye"] == 3, res
+        assert dom("kunde") is None
+        assert dom("liste") == ("nyhetsbrev", "regel", "agent:autopost")
+        assert dom("noreply") == ("til_info", "regel", "agent:autopost")
+        # Cursoren flyttet seg forbi alle tre: døren veltet ikke runden.
+        assert _kilde(migrator, kid)[0][1] == "imap:7:3"
+
+        monkeypatch.setenv("DISPONIT_AUTOPOST", "av")
+        boks.legg_til(_raa(fra="Konto <no-reply@accounts.example>",
+                           mid=ider["av"]))
+        kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
+                      sender=lambda *a: None)
+        assert dom("av") is None
+    finally:
+        pa.close()

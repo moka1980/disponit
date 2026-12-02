@@ -3281,7 +3281,7 @@
   "ui.kundeservice.stille.art.domene": "Domain",
   "ui.kundeservice.stille.fjern": "Remove",
   "ui.kundeservice.stille.fjern_aria": "Remove the rule {regel}",
-  "ui.kundeservice.stille.forklaring": "Senders you name here are classified automatically in the next round. A domain also covers its subdomains. A human's classification is never overridden.",
+  "ui.kundeservice.stille.forklaring": "Email that says itself that it is automatic — newsletters, auto-replies and “noreply” senders — goes under “For information” on its own. Senders you name here are treated the same from the next round. A domain also covers its subdomains. What one of you has classified is never changed.",
   "ui.kundeservice.stille.ingen": "No silent senders yet.",
   "ui.kundeservice.stille.legg_til": "Add",
   "ui.kundeservice.stille.monster": "Domain or address",

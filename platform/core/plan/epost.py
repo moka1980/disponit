@@ -29,6 +29,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import time
 
 GRAPH = "https://graph.microsoft.com/v1.0"
@@ -103,6 +104,39 @@ def graph_get(access: str, url: str, *, tekstkropp: bool = False) -> dict:
 def _adresse(p) -> tuple[str, str]:
     e = (p or {}).get("emailAddress") or {}
     return str(e.get("address") or ""), str(e.get("name") or "")
+
+
+#: Avsendernavn som sier «ikke svar» — lokal del av adressen, hele ordet.
+_IKKE_SVAR = re.compile(
+    r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|ikke[-_.]?svar|mailer-daemon"
+    r"|postmaster|bounces?)([-+_.].*)?", re.IGNORECASE)
+
+
+def automatisk_grunn(m: dict, fra: str) -> str | None:
+    """Sier meldingen SELV at den er automatisk? -> grunnen, ellers None.
+
+    Bare fakta i meldingen (259): hodene innhenteren har lest
+    (`_hoder`, bare IMAP-veien har dem), og avsenderens navn. Ingen
+    vurdering av innholdet — et brev fra en kunde som handler om et
+    nyhetsbrev, er et brev fra en kunde.
+    """
+    hoder = m.get("_hoder") or {}
+    auto = str(hoder.get("auto-submitted") or "").strip().lower()
+    if auto and auto != "no":
+        return "autosvar"
+    if hoder.get("list-unsubscribe") or hoder.get("list-id"):
+        return "liste"
+    if str(hoder.get("precedence") or "").strip().lower() \
+            in ("bulk", "list", "junk"):
+        return "masseutsending"
+    lokal = (fra or "").strip().split("@")[0]
+    if lokal and _IKKE_SVAR.fullmatch(lokal):
+        return "noreply"
+    return None
+
+
+def _autopost_pa() -> bool:
+    return (os.environ.get("DISPONIT_AUTOPOST", "").strip().lower() != "av")
 
 
 #: Kill-switch for broen til kundeserviceregisteret. `av` slår den av;
@@ -184,7 +218,16 @@ def _til_kundeservice(conn, tenant, m, fra, emne, kropp, dek, key_id) -> bool:
             "                          %s,%s,%s,%s,%s,%s,%s)",
             (tenant, hid, ref, mottatt, _avsenderhash(fra or ""), e_ct,
              e_n, k_ct, k_n, key_id, AKTOR)).fetchone()
-    return bool(rad and rad[0])
+    ny = bool(rad and rad[0])
+    # 259: EN E-POST SOM SELV SIER AT DEN ER AUTOMATISK, klassifiseres idet
+    # den kommer inn. Broen melder faktumet; dommen står i M-17s dør.
+    # Bare for en NY henvendelse — det som alt ligger i køen, røres ikke.
+    if ny and _autopost_pa():
+        grunn = automatisk_grunn(m, fra)
+        if grunn:
+            conn.execute("SELECT m17_klassifiser_automatisk(%s,%s,%s)",
+                         (tenant, hid, grunn))
+    return ny
 
 
 def _lagre(conn, tenant, kilde_id, m, kropp: str | None, kropp_type) -> bool:

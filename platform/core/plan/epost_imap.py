@@ -190,6 +190,11 @@ def tolk(raa: bytes, uidvalidity: int, uid: int) -> dict:
         "bodyPreview": re.sub(r"\s+", " ", kropp)[:255],
         "hasAttachments": vedlegg,
         "_kropp": kropp,
+        # 259: hodene som sier at meldingen er automatisk. Bare disse fire,
+        # og bare for inntaket — de lagres ikke.
+        "_hoder": {k: str(m.get(k) or "")[:200] for k in (
+            "auto-submitted", "list-unsubscribe", "list-id", "precedence")
+            if m.get(k)},
     }
 
 
