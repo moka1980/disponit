@@ -136,8 +136,8 @@ def sett_endepunkt(tjeneste, request: Request) -> Response:
                                art="drift", aktor=f"bruker:{bid}",
                                leverandor=lev, aktiv=aktiv,
                                ny_nokkel=nokkel is not None)
-        return _ok_lagret(conn, {"leverandorer": leverandorene(conn, bid)},
-                          rid)
+        return _ok_lagret(conn, {"leverandorer": leverandorene(conn, bid),
+                                 "dagsgrense": DAGSGRENSE}, rid)
     return _med_conn(tjeneste, rid, kjor)
 
 

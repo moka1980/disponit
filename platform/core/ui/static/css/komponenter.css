@@ -1124,6 +1124,14 @@ a.skall-bruker:hover .skall-bruker-navn { text-decoration: underline; }
   margin-bottom: -1px;
 }
 .seksjonsfaner-liste::-webkit-scrollbar { display: none; }
+/* PÅ BRED SKJERM BRYTES FANENE OVER FLERE LINJER (eiers bilde 2/12:
+   Plattform hadde femten faner, og de siste lå skjult til høyre uten noe
+   som viste at de fantes). Sveiping er naturlig på mobil; med mus er en
+   usynlig rullefane en fane som ikke finnes. */
+@media (min-width: 720px) {
+  .seksjonsfaner-liste { flex-wrap: wrap; overflow-x: visible;
+    scroll-snap-type: none; }
+}
 .seksjonsfane {
   flex: 0 0 auto; scroll-snap-align: start;
   background: none; border: 0; border-bottom: 3px solid transparent;

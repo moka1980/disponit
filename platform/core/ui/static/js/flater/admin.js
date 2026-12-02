@@ -973,8 +973,12 @@ export function kiseksjon(ctx) {
       value: l.modell || "" });
     const forslag = el("datalist", { id: id("forslag") },
       ...(l.forslag || []).map((m) => el("option", { value: m })));
+    // `new-password`, ikke `off`: nettlesere overser `off` på passordfelt
+    // og fyller inn et lagret passord (eiers bilde 2/12 — feltet sto med
+    // prikker etter lagring). Et nytt «Lagre» ville da sendt nettleserens
+    // passord som ny nøkkel.
     const nokkel = el("input", { id: id("nokkel"), class: "felt-inp",
-      type: "password", autocomplete: "off", spellcheck: "false",
+      type: "password", autocomplete: "new-password", spellcheck: "false",
       placeholder: t(l.har_nokkel ? "ui.ki.nokkel_lagret"
         : "ui.ki.nokkel_mangler") });
     const aktiv = el("input", { type: "checkbox", id: id("aktiv") });
@@ -1041,11 +1045,13 @@ export function kiseksjon(ctx) {
     });
     return form;
   };
+  // Dagsgrensen følger med i lesesvaret, ikke i lagresvaret: den huskes.
+  let dagsgrense = "";
   const tegn = (d, kvittering) => {
+    if (d.dagsgrense) dagsgrense = String(d.dagsgrense);
     sett(boks,
       el("h2", { id: "ki-tittel", text: t("ui.ki.tittel") }),
-      el("p", { text: t("ui.ki.tekst")
-        .replace("{n}", String(d.dagsgrense || "")) }),
+      el("p", { text: t("ui.ki.tekst").replace("{n}", dagsgrense) }),
       melding,
       el("div", { class: "pk-maler" },
         ...(d.leverandorer || []).map((l) => kort(l, tegn))));
@@ -1144,7 +1150,8 @@ export function vaktseksjon(ctx) {
     const nokkelfelt = (d.kilder || []).filter((k) => k.trenger_nokkel)
       .map((k) => {
         const inp = el("input", { id: `vk-nokkel-${k.vakt}`,
-          class: "felt-inp", type: "password", autocomplete: "off",
+          class: "felt-inp", type: "password",
+          autocomplete: "new-password",
           spellcheck: "false", placeholder: t(k.har_nokkel
             ? "ui.ki.nokkel_lagret" : "ui.ki.nokkel_mangler") });
         const lagre = el("button", { type: "submit", class: "knapp primar",

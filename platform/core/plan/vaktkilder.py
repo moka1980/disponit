@@ -4,12 +4,18 @@ Planrunden går hvert femte minutt; kilden hentes høyst hver sjette time.
 Nøkkelen ligger kryptert i `vaktkilde` og åpnes her, i prosessen som har
 KEK-en. Uten nøkkel gjør runden ingenting.
 
-ADRESSEN OG NØKKELHODET er bekreftet mot Doffin (401-svaret navngir
-`Ocp-Apim-Subscription-Key`). PARAMETERNE og FELTENE i svaret er lest fra
-to åpne klienter mot samme API (deriblant ideas2evidence/Doffins-API, som
-eier pekte på), ikke fra Doffins egen dokumentasjon — den ligger bak
-innlogging. Hvert felt leses derfor tolerant, og «Test» i Plattform er
-første gang koden møter den ekte tjenesten.
+KILDEN ER DOFFINS EGEN DOKUMENTASJON («Public API» på utviklerportalen,
+som Doffins FAQ viser til via anskaffelser/eforms-sdk-nor): adressen,
+nøkkelhodet `Ocp-Apim-Subscription-Key`, parameterne og svarskjemaet
+`PagedPublicNoticeDto` er lest der 2.12.2026. Tre ting den sier som koden
+retter seg etter:
+  * søket tåler HØYST 30 KALL I MINUTTET per nøkkel (429 med
+    `Retry-After` ellers) — derav pausen mellom sidene;
+  * `numHitsPerPage` er høyst 100;
+  * `status=ACTIVE` er konkurranser som fortsatt er åpne.
+Den sier IKKE om `page` starter på 0 eller 1; se `hent_anbud`.
+«Test» i Plattform er likevel første gang koden møter den ekte tjenesten
+med en nøkkel.
 """
 from __future__ import annotations
 
@@ -80,7 +86,7 @@ def anbud_post(h: dict) -> dict | None:
 
 
 def hent_anbud(nokkel: str, fra: date, *, les=_les, sider: int = SIDER,
-               per_side: int = SIDESTORRELSE, pause_s: float = 0.6,
+               per_side: int = SIDESTORRELSE, pause_s: float = 2.2,
                sov=None) -> list[dict]:
     """Aktive kunngjøringer publisert siden `fra`, nyeste først.
 
@@ -90,8 +96,8 @@ def hent_anbud(nokkel: str, fra: date, *, les=_les, sider: int = SIDER,
     id — er API-et 1-basert, er side 0 en feil eller en kopi, og begge
     deler er ufarlig. Å gjette feil ville derimot mistet de hundre nyeste.
 
-    PAUSEN mellom sidene: Doffin svarer 429 på tette kall (målt av samme
-    klient).
+    PAUSEN mellom sidene holder oss under Doffins grense på 30 kall i
+    minuttet (2,2 s gir høyst 27).
     """
     import time
     sov = sov or time.sleep
