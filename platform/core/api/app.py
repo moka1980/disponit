@@ -3738,22 +3738,26 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     # 261: vaktene — én motor, én tjeneste per vakt.
     from . import vakter as vaktmodul
 
-    def _vaktrute(endepunkt, vakt):
-        def rute(request: Request) -> Response:
-            return endepunkt(tjeneste, request, vakt)
-        return rute
+    # Rutene står SKREVET UT, én per linje: ruteregisterporten
+    # (`test_rutescope_registeret_dekker_alle_ruter`) leser dem fra
+    # kildekoden, og en rute laget i en løkke er usynlig for den.
+    def firmavakt_les(request: Request) -> Response:
+        return vaktmodul.les_endepunkt(tjeneste, request, "nyefirma")
 
-    vaktruter = []
-    for _tj, _vakt in vaktmodul.VAKTER.items():
-        vaktruter += [
-            Route(f"/v1/{_tj}", _vaktrute(vaktmodul.les_endepunkt, _vakt),
-                  methods=["GET"]),
-            Route(f"/v1/{_tj}/profil",
-                  _vaktrute(vaktmodul.profil_endepunkt, _vakt),
-                  methods=["POST"]),
-            Route(f"/v1/{_tj}/status",
-                  _vaktrute(vaktmodul.status_endepunkt, _vakt),
-                  methods=["POST"])]
+    def firmavakt_profil(request: Request) -> Response:
+        return vaktmodul.profil_endepunkt(tjeneste, request, "nyefirma")
+
+    def firmavakt_status(request: Request) -> Response:
+        return vaktmodul.status_endepunkt(tjeneste, request, "nyefirma")
+
+    def tilskuddsvakt_les(request: Request) -> Response:
+        return vaktmodul.les_endepunkt(tjeneste, request, "tilskudd")
+
+    def tilskuddsvakt_profil(request: Request) -> Response:
+        return vaktmodul.profil_endepunkt(tjeneste, request, "tilskudd")
+
+    def tilskuddsvakt_status(request: Request) -> Response:
+        return vaktmodul.status_endepunkt(tjeneste, request, "tilskudd")
 
     def pa_vakter(request: Request) -> Response:
         return vaktmodul.plattform_les_endepunkt(tjeneste, request)
@@ -4994,7 +4998,14 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/tjenester", pa_tjenester, methods=["GET"]),
         Route("/v1/plattform/tjenester", pa_tjenester_sett,
               methods=["POST"]),
-        *vaktruter,
+        Route("/v1/firmavakt", firmavakt_les, methods=["GET"]),
+        Route("/v1/firmavakt/profil", firmavakt_profil, methods=["POST"]),
+        Route("/v1/firmavakt/status", firmavakt_status, methods=["POST"]),
+        Route("/v1/tilskuddsvakt", tilskuddsvakt_les, methods=["GET"]),
+        Route("/v1/tilskuddsvakt/profil", tilskuddsvakt_profil,
+              methods=["POST"]),
+        Route("/v1/tilskuddsvakt/status", tilskuddsvakt_status,
+              methods=["POST"]),
         Route("/v1/plattform/vakter", pa_vakter, methods=["GET"]),
         Route("/v1/plattform/vakter/tilskudd", pa_vakter_tilskudd,
               methods=["POST"]),
