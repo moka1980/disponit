@@ -243,7 +243,8 @@ def _henvendelse(tenant, emne="Tilbud på befaring",
     from db import kryptering
     from db.pg import koble
     adr = "per.hemmelig@nordvik.example"
-    m = koble(MIGRATOR_DSN)
+    # RUNTIME-rollen: inntaksdøra er dens, ikke migratorens.
+    m = koble(DSN)
     try:
         _sett_kontekst(m, tenant)
         key_id, dek = kryptering.hent_eller_opprett_aktiv_dek(m, tenant)
@@ -392,7 +393,7 @@ def test_uten_samtykke_gaar_ingenting_ut_og_med_gaar_forslaget(
     monkeypatch.setattr(kimodul, "_kall", falsk)
 
     def foresla():
-        r = klient.post(f"/v1/kundeservice/henvendelse/{hid}/ki-utkast",
+        r = klient.post(f"/v1/ki/svarutkast/{hid}",
                         cookies=kc, headers=kh, json={})
         assert r.status_code == 200, r.text
         return r.json()
@@ -450,7 +451,7 @@ def test_uten_samtykke_gaar_ingenting_ut_og_med_gaar_forslaget(
     # Et annet firmas henvendelse finnes ikke for dette firmaet.
     annen, ac, ah = _kunde()
     klient.post("/v1/firma/ki", cookies=ac, headers=ah, json={"paa": True})
-    r = klient.post(f"/v1/kundeservice/henvendelse/{hid}/ki-utkast",
+    r = klient.post(f"/v1/ki/svarutkast/{hid}",
                     cookies=ac, headers=ah, json={})
     assert r.status_code == 404, r.text
 
@@ -469,5 +470,4 @@ def test_rutene_er_registrert_med_scope():
     kilde = (pathlib.Path(__file__).resolve().parents[1] / "api"
              / "app.py").read_text(encoding="utf-8")
     assert '("POST", "/v1/firma/ki"): "firma:avslutt"' in kilde
-    assert '"/v1/kundeservice/henvendelse/{henvendelse_id:uuid}/ki-utkast"):'\
-        in kilde
+    assert '("POST", "/v1/ki/svarutkast/{henvendelse_id:uuid}"):' in kilde

@@ -4970,7 +4970,7 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/ki/test", pa_ki_test, methods=["POST"]),
         Route("/v1/firma/ki", firma_ki, methods=["GET"]),
         Route("/v1/firma/ki", firma_ki_sett, methods=["POST"]),
-        Route("/v1/kundeservice/henvendelse/{henvendelse_id:uuid}/ki-utkast",
+        Route("/v1/ki/svarutkast/{henvendelse_id:uuid}",
               kundeservice_ki_utkast, methods=["POST"]),
         Route("/v1/plattform/tjenester/firma", pa_tjenester_firma,
               methods=["POST"]),
@@ -6693,7 +6693,7 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/plattform/ki/test"): "policy:read",
     ("GET",  "/v1/firma/ki"): "policy:read",
     ("POST", "/v1/firma/ki"): "firma:avslutt",
-    ("POST", "/v1/kundeservice/henvendelse/{henvendelse_id:uuid}/ki-utkast"):
+    ("POST", "/v1/ki/svarutkast/{henvendelse_id:uuid}"):
         "kundeservice:innhold",
     ("GET",  "/v1/plattform/regelendringer"): "policy:read",
     ("POST", "/v1/plattform/regelendringer"): "policy:read",

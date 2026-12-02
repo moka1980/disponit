@@ -6,7 +6,7 @@ selve forslaget.
     POST /v1/plattform/ki/test       — ett prøvekall mot én leverandør
     GET  /v1/firma/ki                — er det på, og hvem får innholdet
     POST /v1/firma/ki                — firmaet slår av eller på
-    POST /v1/kundeservice/henvendelse/{id}/ki-utkast — forslaget
+    POST /v1/ki/svarutkast/{id} — forslaget
 
 NØKKELEN. Den kommer inn én gang, krypteres her med plattformens KEK og
 lagres. Ingen lesedør gir den ut igjen; flaten får bare `har_nokkel`. Den
@@ -249,7 +249,7 @@ def firma_sett_endepunkt(tjeneste, request: Request) -> Response:
 # ---------------------------------------------------------------------------
 
 def utkast_endepunkt(tjeneste, request: Request) -> Response:
-    """POST /v1/kundeservice/henvendelse/{henvendelse_id}/ki-utkast
+    """POST /v1/ki/svarutkast/{henvendelse_id}
     (`kundeservice:innhold` — den som ber om forslaget, må selv kunne
     lese henvendelsen).
 

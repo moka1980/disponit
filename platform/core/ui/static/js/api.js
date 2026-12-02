@@ -506,8 +506,8 @@ export const hentFirmaKi = () => hentJson("/v1/firma/ki");
 export const settFirmaKi = (paa, idem = nyIdempotensnokkel()) =>
   _muter("/v1/firma/ki", "POST", { paa }, idem);
 export const foreslaSvar = (henvendelseId, idem = nyIdempotensnokkel()) =>
-  _muter(`/v1/kundeservice/henvendelse/${encodeURIComponent(henvendelseId)}`
-    + "/ki-utkast", "POST", {}, idem);
+  _muter(`/v1/ki/svarutkast/${encodeURIComponent(henvendelseId)}`,
+    "POST", {}, idem);
 export const hentRegelendringer = () => hentJson("/v1/plattform/regelendringer");
 export const settRegelendring = (endring, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/regelendringer", "POST", endring, idem);

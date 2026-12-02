@@ -40,7 +40,7 @@ globalThis.fetch = async (url, opts = {}) => {
       FIRMAKI = { ...FIRMAKI, paa: kropp.paa };
       return ok(FIRMAKI);
     }
-    if (sti.endsWith("/ki-utkast")) return ok(FORSLAG);
+    if (sti.startsWith("/v1/ki/svarutkast/")) return ok(FORSLAG);
     return ok({ ok: true });
   }
   if (sti === "/v1/plattform/meg") return ok({ eier: true });
@@ -192,7 +192,7 @@ test("«Foreslå svar» legger forslaget i skrivefeltet, uten å skrive over",
     assert.ok(h.textContent.includes("claude-opus-5-5"));
     // Forslaget er ikke lagret og ikke sendt: bare ett kall, til forslaget.
     assert.deepEqual(POSTER.map((p) => p.sti),
-      [`/v1/kundeservice/henvendelse/${H1}/ki-utkast`]);
+      [`/v1/ki/svarutkast/${H1}`]);
 
     FORSLAG = { ok: false, kode: "dagsgrense" };
     knapp(h, t("ui.kundeservice.ki.foresla")).click();
