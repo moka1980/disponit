@@ -130,6 +130,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'plattform_ki_sett(text,text,boolean,text,integer,bytea,bytea)', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_ki_fjern_nokkel(text,text)', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_ki_for_test(text,text)', 'disponit_plattform_eier'),
+    ('FUNCTION', 'ki_krev_tenant(text,text)', 'disponit_plattform_eier'),
     ('FUNCTION', 'firma_ki_hent(text)', 'disponit_plattform_eier'),
     ('FUNCTION', 'firma_ki_sett(text,boolean,text)', 'disponit_plattform_eier'),
     ('FUNCTION', 'ki_for_kall(text)', 'disponit_plattform_eier'),

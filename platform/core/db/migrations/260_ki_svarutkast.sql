@@ -159,6 +159,22 @@ END $$;
 -- Firmaets dører (tenantkontekst)
 -- ---------------------------------------------------------------------
 
+-- TENANTEN BINDES TIL KONTEKSTEN, aldri til parameteret alene — samme dom
+-- som `krev_tenantkontekst` (038). Den eies av en annen rolle, som denne
+-- eieren ikke kan kalle (målt: «permission denied»), så sjekken står her
+-- i sin egen form.
+CREATE FUNCTION ki_krev_tenant(p_tenant TEXT, p_dor TEXT)
+RETURNS VOID LANGUAGE plpgsql
+SET search_path = pg_catalog AS $$
+BEGIN
+    IF p_tenant IS NULL OR btrim(p_tenant) = ''
+       OR p_tenant IS DISTINCT FROM
+          nullif(current_setting('disponit.tenant', true), '') THEN
+        RAISE EXCEPTION '%: tenanten er ikke kontekstens', p_dor
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+END $$;
+
 -- Hva flaten trenger: er det på, hvem får innholdet, og er det noe å
 -- slå på i det hele tatt.
 CREATE FUNCTION firma_ki_hent(p_tenant TEXT)
@@ -166,7 +182,7 @@ RETURNS TABLE(paa BOOLEAN, leverandorer TEXT[], i_dag BIGINT)
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog AS $$
 BEGIN
-    PERFORM public.krev_tenantkontekst(p_tenant, 'firma_ki_hent');
+    PERFORM public.ki_krev_tenant(p_tenant, 'firma_ki_hent');
     RETURN QUERY
     SELECT coalesce((SELECT f.paa FROM public.firma_ki f
                       WHERE f.tenant = p_tenant), false),
@@ -183,7 +199,7 @@ CREATE FUNCTION firma_ki_sett(p_tenant TEXT, p_paa BOOLEAN, p_aktor TEXT)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog AS $$
 BEGIN
-    PERFORM public.krev_tenantkontekst(p_tenant, 'firma_ki_sett');
+    PERFORM public.ki_krev_tenant(p_tenant, 'firma_ki_sett');
     INSERT INTO public.firma_ki (tenant, paa, satt_av)
     VALUES (p_tenant, coalesce(p_paa, false), p_aktor)
     ON CONFLICT (tenant) DO UPDATE SET
@@ -199,7 +215,7 @@ RETURNS TABLE(leverandor TEXT, modell TEXT, nokkel_kryptert BYTEA,
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog AS $$
 BEGIN
-    PERFORM public.krev_tenantkontekst(p_tenant, 'ki_for_kall');
+    PERFORM public.ki_krev_tenant(p_tenant, 'ki_for_kall');
     IF NOT coalesce((SELECT f.paa FROM public.firma_ki f
                       WHERE f.tenant = p_tenant), false) THEN
         RETURN;
@@ -217,7 +233,7 @@ CREATE FUNCTION ki_bokfor(p_tenant TEXT, p_leverandor TEXT, p_modell TEXT,
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog AS $$
 BEGIN
-    PERFORM public.krev_tenantkontekst(p_tenant, 'ki_bokfor');
+    PERFORM public.ki_krev_tenant(p_tenant, 'ki_bokfor');
     INSERT INTO public.ki_bruk (tenant, leverandor, modell, formaal, utfall,
                                 inn_tokens, ut_tokens)
     VALUES (p_tenant, p_leverandor, left(p_modell, 80), p_formaal, p_utfall,
@@ -229,6 +245,7 @@ REVOKE ALL ON FUNCTION plattform_ki_sett(TEXT, TEXT, BOOLEAN, TEXT, INT,
                                          BYTEA, BYTEA) FROM PUBLIC;
 REVOKE ALL ON FUNCTION plattform_ki_fjern_nokkel(TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION plattform_ki_for_test(TEXT, TEXT) FROM PUBLIC;
+REVOKE ALL ON FUNCTION ki_krev_tenant(TEXT, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION firma_ki_hent(TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION firma_ki_sett(TEXT, BOOLEAN, TEXT) FROM PUBLIC;
 REVOKE ALL ON FUNCTION ki_for_kall(TEXT) FROM PUBLIC;
