@@ -76,7 +76,8 @@ test("nøkkelen skrives inn, forlater feltet og vises aldri igjen",
     const form = boks.querySelector("form");
     const felt = form.querySelector("#ki-anthropic-nokkel");
     assert.equal(felt.type, "password");
-    assert.equal(felt.getAttribute("autocomplete"), "off");
+    // Nettleseren skal ALDRI fylle inn et lagret passord her.
+    assert.equal(felt.getAttribute("autocomplete"), "new-password");
 
     // På uten nøkkel: sendes ikke.
     form.querySelector("#ki-anthropic-aktiv").click();
@@ -93,6 +94,9 @@ test("nøkkelen skrives inn, forlater feltet og vises aldri igjen",
     assert.deepEqual(POSTER[0].kropp, { leverandor: "anthropic", aktiv: true,
       modell: "claude-opus-5-5", rekkefolge: 1, nokkel: NOKKEL });
     await vent(() => boks.textContent.includes(t("ui.ki.er_paa")));
+    // Dagsgrensen står der også etter lagring (lagresvaret bærer den ikke).
+    assert.ok(boks.textContent.includes(
+      t("ui.ki.tekst").replace("{n}", "100")));
     // Etter lagring: ingen spor av nøkkelen, bare at den finnes.
     assert.ok(!boks.innerHTML.includes(NOKKEL));
     const nytt = boks.querySelector("#ki-anthropic-nokkel");
