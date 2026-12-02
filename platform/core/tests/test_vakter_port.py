@@ -383,7 +383,8 @@ def test_journalposten_og_kunngjoringen_blir_poster():
                           les=doffin, sov=pauser.append)) == 2
     assert [("page=0" in u, "page=1" in u) for u, _n in kall] == [
         (True, False), (False, True)]
-    assert pauser == [0.6], "ingen pause mellom sidene — Doffin strupes"
+    # Doffins grense er 30 kall i minuttet: pausen må holde oss under.
+    assert pauser and all(60 / p <= 30 for p in pauser), pauser
 
     # Et 1-basert API som avviser side 0: side 1 hentes likevel.
     from plan.vaktkilder import Kildefeil

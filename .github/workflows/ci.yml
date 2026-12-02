@@ -548,8 +548,19 @@ jobs:
           SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
         run: |
-          antall=$(gh api "repos/$REPO/commits/$SHA/pulls" \
-            -H "Accept: application/vnd.github.groot-preview+json" --jq 'length')
+          # GITHUB KOBLER COMMITEN TIL PR-EN MED FORSINKELSE. Rett etter en
+          # squash-merge svarte oppslaget tomt, porten falt, og utrullingen
+          # ble hoppet over — målt fem ganger 1.–2.12.2026, hver gang med en
+          # commit som KOM via en PR. Porten spør derfor i inntil to
+          # minutter før den dømmer. Et ekte direkte-push har ingen PR å
+          # vente på, og faller som før.
+          antall=0
+          for forsok in 1 2 3 4 5 6 7; do
+            antall=$(gh api "repos/$REPO/commits/$SHA/pulls" \
+              -H "Accept: application/vnd.github.groot-preview+json" --jq 'length')
+            [ "$antall" -gt 0 ] && break
+            [ "$forsok" -lt 7 ] && sleep 20
+          done
           if [ "$antall" -eq 0 ]; then
             echo "::error::Direkte push til main. RUTINER pkt. 8 krever branch + PR + Codex-merge."
             echo "Commit $SHA har ingen tilhørende pull request."
