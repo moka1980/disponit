@@ -36,7 +36,7 @@ import {
   tildelHenvendelse, hentHenvendelsesspor, hentMedlemmer,
   hentSvarmaler, lagreSvarmal, slettSvarmal, sendFraPostboks,
   hentSendteSvar, hentKoblinger, kobleAvsenderTilKunde, hentParter,
-  hentFullmakter, hentStilleregler, nyIdempotensnokkel,
+  foreslaSvar, hentFullmakter, hentStilleregler, nyIdempotensnokkel,
   settFullmakter, settKundeserviceavsender, settStilleregler,
 } from "../api.js";
 import { meldLive } from "../komponenter.js";
@@ -935,8 +935,48 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
     utkasttekst.dispatchEvent(new window.Event("input", { bubbles: true }));
     utkasttekst.focus();
   });
+  // 260: «FORESLÅ SVAR». Modellen skriver et forslag inn i feltet — og
+  // derfra er det et helt vanlig utkast: hun leser, retter og godkjenner
+  // selv, og ingenting sendes før det. Knappen finnes bare når firmaet har
+  // slått KI-hjelp på. Har hun alt skrevet noe, legges forslaget TIL; det
+  // skriver aldri over.
+  const kiRad = el("div", { class: "knapperad" });
+  kiRad.hidden = !(sammendrag && sammendrag.ki_tilgjengelig);
+  const kiKnapp = el("button", { type: "button", class: "knapp",
+    text: t("ui.kundeservice.ki.foresla") });
+  const kiMelding = el("span", { class: "muted", role: "status" });
+  kiRad.append(kiKnapp, kiMelding);
+  kiKnapp.addEventListener("click", async () => {
+    if (!gjeldende) return;
+    const sak = gjeldende.henvendelse_id;
+    kiKnapp.disabled = true;
+    kiMelding.textContent = t("ui.kundeservice.ki.venter");
+    try {
+      const d = await foreslaSvar(sak);
+      // Svaret hører til saken det ble bedt om for — ikke den hun har
+      // åpnet i mellomtiden.
+      if (!gjeldende || gjeldende.henvendelse_id !== sak) return;
+      if (!d.ok) {
+        kiMelding.textContent = t(`ui.ki.kode.${d.kode}`,
+          t("ui.ki.kode.leverandor_feil"));
+        return;
+      }
+      const fra = utkasttekst.value.trimEnd();
+      utkasttekst.value = fra ? `${fra}\n\n${d.tekst}` : d.tekst;
+      utkasttekst.dispatchEvent(new window.Event("input", { bubbles: true }));
+      kiMelding.textContent = t("ui.kundeservice.ki.ferdig")
+        .replace("{modell}", d.modell || "");
+      meldLive(kiMelding.textContent);
+      utkasttekst.focus();
+    } catch (e) {
+      if (e instanceof UautorisertFeil) { ctx.paaUautorisert(); return; }
+      kiMelding.textContent = t("ui.kundeservice.feil.generell");
+    } finally {
+      kiKnapp.disabled = false;
+    }
+  });
   uSkjema.append(
-    malfelt,
+    malfelt, kiRad,
     felt("ks-utkast", "ui.kundeservice.skjema.utkast_tekst", utkasttekst,
          "ui.kundeservice.skjema.utkast_teksthjelp"),
     el("div", { class: "skjema-bunn" }, uKnapp, uLagre));
@@ -1697,6 +1737,8 @@ export function visKundeservice(hoved, ctx) {
     (d) => {
       sett(hoved, ...hode(), kvittering, kropp);
       const s = d.sammendrag || {};
+      // 260: detaljpanelet får vite om «Foreslå svar» kan tilbys.
+      s.ki_tilgjengelig = !!(d.ki && d.ki.tilgjengelig);
       const koe = d.koe || [];
       // DETALJEN BOR I KØSEKSJONEN og bytter plass med køen: åpnes en
       // rad, står henvendelsen der køen sto, med veien tilbake øverst.

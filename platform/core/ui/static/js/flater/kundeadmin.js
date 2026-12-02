@@ -5,6 +5,7 @@ import { KUNDEROLLER, modulerFraIder, tenantTelling } from "../plattformdata.js"
 import { hentGodkjenningsregel, settGodkjenningsregel } from "../api.js";
 import { ApiFeil, UautorisertFeil, loggUt, opprettInvitasjon,
          hentInvitasjoner, siOppAbonnement, hentEksport,
+         hentFirmaKi, settFirmaKi,
          nyIdempotensnokkel } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { byggRuter, harRenMeny, kanForvaltePolicy } from "../sitekart.js";
@@ -382,6 +383,50 @@ function abonnementsdel(ctx) {
   return boks;
 }
 
+// KI-HJELP (260): firmaets eget ja til at henvendelser sendes til en
+// KI-leverandør for å få forslag til svar. Bare administratoren
+// (`firma:avslutt`), og bryteren lagres med en gang. Fanen finnes bare når
+// plattformen HAR en leverandør å bruke.
+export function kidel(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "fki-t" });
+  boks.hidden = true;
+  if (!new Set(ctx.scopes || []).has("firma:avslutt")) return boks;
+  const melding = el("p", { class: "melding", role: "status" });
+  const tegn = (d) => {
+    if (!(d.leverandorer || []).length) return;
+    const hvem = d.leverandorer
+      .map((l) => t(`ui.ki.leverandor.${l}`)).join(", ");
+    const bryter = el("input", { type: "checkbox", id: "fki-paa" });
+    bryter.checked = d.paa === true;
+    bryter.addEventListener("change", () => {
+      bryter.disabled = true;
+      settFirmaKi(bryter.checked).then((ny) => {
+        tegn(ny);
+        const tekst = t(ny.paa ? "ui.firma.ki.paa" : "ui.firma.ki.av");
+        boks.querySelector(".melding").textContent = tekst;
+        meldLive(tekst);
+      }).catch((e) => {
+        bryter.checked = !bryter.checked; bryter.disabled = false;
+        if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+        melding.textContent = t("ui.firma.ki.feilet");
+      });
+    });
+    sett(boks,
+      el("h2", { id: "fki-t", text: t("ui.firma.ki.tittel") }),
+      el("p", { text: t("ui.firma.ki.tekst") }),
+      el("p", { class: "muted", text: t("ui.firma.ki.hvem")
+        .replace("{hvem}", hvem) }),
+      el("label", { class: "avkryssing", for: "fki-paa" }, bryter,
+        el("span", { text: t("ui.firma.ki.bryter") })),
+      melding);
+    boks.hidden = false;
+  };
+  hentFirmaKi().then(tegn).catch((e) => {
+    if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+  });
+  return boks;
+}
+
 // KUNDENS «FIRMA» (eier 1/12: «ryddig dashboard for kunden … enkel å
 // bruke»). Den gamle flaten under forteller om moduler, plattformløfter og
 // planlagte integrasjoner — vårt språk, og ingenting kunden kan GJØRE noe
@@ -401,6 +446,7 @@ function visFirma(hoved, ctx) {
         invitasjonsdel(ctx)),
       // Fanenavnet er ETT ord; hva som godkjennes, står i fanen.
       godkjenningsregelDel(ctx, "ui.firma.godkjenning"),
+      kidel(ctx),
       eksportdel(ctx),
       abonnementsdel(ctx)));
 }

@@ -3735,6 +3735,28 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         from . import tjenester as tjenestemodul
         return tjenestemodul.sett_endepunkt(tjeneste, request)
 
+    # 260: KI-svarutkast — leverandørene (plattformeier), samtykket
+    # (firmaet) og selve forslaget.
+    from . import ki as kimodul
+
+    def pa_ki(request: Request) -> Response:
+        return kimodul.les_endepunkt(tjeneste, request)
+
+    def pa_ki_sett(request: Request) -> Response:
+        return kimodul.sett_endepunkt(tjeneste, request)
+
+    def pa_ki_test(request: Request) -> Response:
+        return kimodul.test_endepunkt(tjeneste, request)
+
+    def firma_ki(request: Request) -> Response:
+        return kimodul.firma_les_endepunkt(tjeneste, request)
+
+    def firma_ki_sett(request: Request) -> Response:
+        return kimodul.firma_sett_endepunkt(tjeneste, request)
+
+    def kundeservice_ki_utkast(request: Request) -> Response:
+        return kimodul.utkast_endepunkt(tjeneste, request)
+
     def pa_tjenester_firma(request: Request) -> Response:
         from . import tjenester as tjenestemodul
         return tjenestemodul.firma_sett_endepunkt(tjeneste, request)
@@ -4943,6 +4965,13 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/tjenester", pa_tjenester, methods=["GET"]),
         Route("/v1/plattform/tjenester", pa_tjenester_sett,
               methods=["POST"]),
+        Route("/v1/plattform/ki", pa_ki, methods=["GET"]),
+        Route("/v1/plattform/ki", pa_ki_sett, methods=["POST"]),
+        Route("/v1/plattform/ki/test", pa_ki_test, methods=["POST"]),
+        Route("/v1/firma/ki", firma_ki, methods=["GET"]),
+        Route("/v1/firma/ki", firma_ki_sett, methods=["POST"]),
+        Route("/v1/kundeservice/henvendelse/{henvendelse_id:uuid}/ki-utkast",
+              kundeservice_ki_utkast, methods=["POST"]),
         Route("/v1/plattform/tjenester/firma", pa_tjenester_firma,
               methods=["POST"]),
         Route("/v1/plattform/regelendringer", pa_regelendringer,
@@ -6659,6 +6688,13 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester/firma"): "policy:read",
+    ("GET",  "/v1/plattform/ki"): "policy:read",
+    ("POST", "/v1/plattform/ki"): "policy:read",
+    ("POST", "/v1/plattform/ki/test"): "policy:read",
+    ("GET",  "/v1/firma/ki"): "policy:read",
+    ("POST", "/v1/firma/ki"): "firma:avslutt",
+    ("POST", "/v1/kundeservice/henvendelse/{henvendelse_id:uuid}/ki-utkast"):
+        "kundeservice:innhold",
     ("GET",  "/v1/plattform/regelendringer"): "policy:read",
     ("POST", "/v1/plattform/regelendringer"): "policy:read",
     ("POST", "/v1/plattform/regelendringer/slett"): "policy:read",

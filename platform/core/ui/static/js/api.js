@@ -496,6 +496,18 @@ export const settTjeneste = (tjeneste, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/tjenester", "POST", tjeneste, idem);
 export const settFirmatjeneste = (kropp, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/tjenester/firma", "POST", kropp, idem);
+// 260: KI-svarutkast. Nøkkelen sendes inn, og kommer aldri ut igjen.
+export const hentKi = () => hentJson("/v1/plattform/ki");
+export const settKi = (kropp, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/ki", "POST", kropp, idem);
+export const testKi = (leverandor, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/ki/test", "POST", { leverandor }, idem);
+export const hentFirmaKi = () => hentJson("/v1/firma/ki");
+export const settFirmaKi = (paa, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/firma/ki", "POST", { paa }, idem);
+export const foreslaSvar = (henvendelseId, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/kundeservice/henvendelse/${encodeURIComponent(henvendelseId)}`
+    + "/ki-utkast", "POST", {}, idem);
 export const hentRegelendringer = () => hentJson("/v1/plattform/regelendringer");
 export const settRegelendring = (endring, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/regelendringer", "POST", endring, idem);
