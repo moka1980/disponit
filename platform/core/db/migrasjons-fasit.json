@@ -256,5 +256,6 @@
   "255_sveipvarsel_mot_observasjonen.sql": "492c9be26985d932c99d89069102140d2d2340add8ba4908fb3394bf41d873e0",
   "256_tjenestestyring.sql": "7477dc9f907f98a10f42c98d5d35369089261065943dba28f8076fae39e929fd",
   "257_epost_historikk.sql": "7eb12ce43f8c439426d85a719465b9a48b504aabd1c87806236744779aae4998",
-  "258_mal_er_produksjon.sql": "6ef66dae2cf4a2907b1030d069a09a138c7d45fa5201eef3b3091f7cec49cb45"
+  "258_mal_er_produksjon.sql": "6ef66dae2cf4a2907b1030d069a09a138c7d45fa5201eef3b3091f7cec49cb45",
+  "259_automatisk_epost.sql": "6c49d27550badbc63aa7885bd74188961f3cfa55e05d15d227ff9cdcc6bdd4f5"
 }
