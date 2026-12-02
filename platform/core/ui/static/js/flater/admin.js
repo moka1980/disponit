@@ -8,7 +8,7 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          settPliktmal, settPliktfrist, slettPliktfrist,
          settPliktveiledning, hentOppstartssteg, settOppstartssteg,
          sendTestvarsel, hentRegelendringer, settRegelendring,
-         slettRegelendring, hentTjenester, hentKi, settKi, testKi, settTjeneste,
+         slettRegelendring, hentTjenester, hentPlattformvakter, settTilskudd, slettTilskudd, hentKi, settKi, testKi, settTjeneste,
          settFirmatjeneste }
   from "../api.js";
 import { tekstTilNoder } from "./juridisk.js";
@@ -1062,6 +1062,141 @@ export function kiseksjon(ctx) {
   return boks;
 }
 
+// VAKTENE (261): kildenes tilstand, og STØTTEORDNINGENE eieren selv
+// legger inn. Det finnes ingen samlet åpen kilde for tilskudd, så
+// katalogen er hennes — som pliktkatalogen. En ordning er et UTKAST til
+// hun krysser av «Synlig for firmaene».
+export function vaktseksjon(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "vk-tittel" });
+  boks.hidden = true;
+  const melding = el("p", { class: "melding", role: "status" });
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    melding.textContent = t(e instanceof ApiFeil && e.status === 400
+      ? "ui.vaktadmin.feil.skjema" : "ui.plattform.feilet");
+    meldLive(melding.textContent);
+  };
+  const skjemaplass = el("div", { class: "pk-maler" });
+  let tegn;
+  const skjema = (o) => {
+    const id = (f) => `vk-${f}`;
+    const inn = (f, verdi, type = "text") => el("input", { id: id(f),
+      class: "felt-inp", type, autocomplete: "off", value: verdi || "" });
+    const tittel = inn("tittel", o.tittel);
+    const part = inn("part", o.part);
+    const url = inn("url", o.url, "url");
+    const frist = inn("frist", o.frist, "date");
+    const sted = inn("sted", o.sted);
+    const naering = inn("naering", o.naering);
+    const tekst = el("textarea", { id: id("tekst"), class: "felt-inp",
+      rows: "4", maxlength: "4000" });
+    tekst.value = o.tekst || "";
+    const synlig = el("input", { type: "checkbox", id: id("synlig") });
+    synlig.checked = o.synlig === true;
+    // «tittel» og «tekst» er også seksjonens egne nøkler; feltene har
+    // derfor sine egne (`_felt`).
+    const navn = (f) => t(f === "tittel" || f === "tekst"
+      ? `ui.vaktadmin.${f}_felt` : `ui.vaktadmin.${f}`);
+    const rad = (f, node, hjelp) => el("div", { class: "felt" },
+      el("label", { for: id(f), text: navn(f) }), node,
+      hjelp ? el("p", { class: "hjelpetekst",
+        text: t(`ui.vaktadmin.${f}_hjelp`) }) : null);
+    const lagre = el("button", { type: "submit", class: "knapp primar",
+      text: t("ui.vaktadmin.lagre") });
+    const avbryt = el("button", { type: "button", class: "knapp",
+      text: t("ui.plattform.avbryt") });
+    avbryt.addEventListener("click", () => sett(skjemaplass));
+    const form = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
+      el("h3", { text: t(o.ekstern_id ? "ui.vaktadmin.endre"
+        : "ui.vaktadmin.ny") }),
+      rad("tittel", tittel), rad("part", part), rad("url", url, true),
+      rad("tekst", tekst), rad("frist", frist, true),
+      rad("sted", sted, true), rad("naering", naering, true),
+      el("label", { class: "avkryssing", for: id("synlig") }, synlig,
+        el("span", { text: t("ui.vaktadmin.synlig") })),
+      el("div", { class: "knapperad" }, lagre, avbryt));
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (!tittel.value.trim() || !part.value.trim()
+          || !/^https:\/\/\S+$/.test(url.value.trim())) {
+        melding.textContent = t("ui.vaktadmin.feil.skjema");
+        meldLive(melding.textContent);
+        return;
+      }
+      lagre.disabled = true;
+      settTilskudd({ ...(o.ekstern_id ? { ekstern_id: o.ekstern_id } : {}),
+        tittel: tittel.value.trim(), part: part.value.trim(),
+        url: url.value.trim(), tekst: tekst.value.trim(),
+        frist: frist.value || null, sted: sted.value.trim(),
+        naering: naering.value.trim(), synlig: synlig.checked })
+        .then((d) => { sett(skjemaplass); tegn(d, t("ui.vaktadmin.lagret")); })
+        .catch((e) => { lagre.disabled = false; feil(e); });
+    });
+    return form;
+  };
+  const aapne = (o) => {
+    sett(skjemaplass, skjema(o));
+    skjemaplass.querySelector("input")?.focus();
+  };
+  tegn = (d, kvittering) => {
+    const kilder = (d.kilder || []).map((k) => el("li", {},
+      el("strong", { text: t(`ui.vaktadmin.kilde.${k.vakt}`) }), " ",
+      k.sist_hentet
+        ? t("ui.vaktadmin.kilde_status")
+          .replace("{naar}", k.sist_hentet.slice(0, 16).replace("T", " "))
+          .replace("{utfall}", t(`ui.vaktadmin.utfall.${k.sist_utfall}`,
+            k.sist_utfall || ""))
+          .replace("{n}", String(k.poster))
+        : t("ui.vaktadmin.kilde_aldri")));
+    const kort = (d.tilskudd || []).map((o) => {
+      const endre = el("button", { type: "button", class: "knapp liten",
+        text: t("ui.pliktkatalog.endre"),
+        "aria-label": `${t("ui.pliktkatalog.endre")}: ${o.tittel}` });
+      endre.addEventListener("click", () => aapne(o));
+      const slett = el("button", { type: "button", class: "knapp liten fare",
+        text: t("ui.vaktadmin.slett"),
+        "aria-label": `${t("ui.vaktadmin.slett")}: ${o.tittel}` });
+      slett.addEventListener("click", () => {
+        slett.disabled = true;
+        slettTilskudd(o.ekstern_id)
+          .then((ny) => tegn(ny, t("ui.vaktadmin.slettet")))
+          .catch((e) => { slett.disabled = false; feil(e); });
+      });
+      return el("article", { class: "pk-mal" },
+        el("h3", { text: o.tittel }),
+        el("p", { class: "muted", text: [o.part,
+          o.synlig ? t("ui.vaktadmin.er_synlig") : t("ui.vaktadmin.er_utkast"),
+          o.frist ? t("ui.vakt.frist").replace("{dato}",
+            o.frist.split("-").reverse().join(".")) : null]
+          .filter(Boolean).join(" · ") }),
+        el("div", { class: "knapperad" }, endre, slett));
+    });
+    const ny = el("button", { type: "button", class: "knapp primar",
+      text: t("ui.vaktadmin.ny") });
+    ny.addEventListener("click", () => aapne({}));
+    sett(boks,
+      el("h2", { id: "vk-tittel", text: t("ui.vaktadmin.tittel") }),
+      el("p", { text: t("ui.vaktadmin.tekst") }),
+      el("ul", { class: "site-list" }, ...kilder),
+      el("h3", { text: t("ui.vaktadmin.tilskudd")
+        .replace("{n}", String(kort.length)) }),
+      el("p", { class: "hjelpetekst", text: t("ui.vaktadmin.tilskudd_tekst") }),
+      el("div", { class: "knapperad" }, ny),
+      melding, skjemaplass,
+      el("div", { class: "pk-maler" }, ...kort));
+    melding.textContent = kvittering || "";
+    if (kvittering) meldLive(kvittering);
+    boks.hidden = false;
+  };
+  erPlattformeier()
+    .then((d) => {
+      if (!(d && d.eier === true)) return null;
+      return hentPlattformvakter().then((x) => tegn(x));
+    })
+    .catch(feil);
+  return boks;
+}
+
 // KUNDENES TJENESTER (256). Velg et firma, kryss av hva det skal ha.
 // Krysset lagres med en gang — ingen «Lagre»-knapp å glemme. Et firma
 // uten egne kryss følger standardpakken.
@@ -1663,6 +1798,7 @@ export function visAdmin(hoved, ctx = {}) {
       tjenesteseksjon(ctx),
       firmatjenesteseksjon(ctx),
       kiseksjon(ctx),
+      vaktseksjon(ctx),
       leverandorseksjon(ctx),
       juridiskseksjon(ctx),
       drift));

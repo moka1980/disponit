@@ -95,6 +95,10 @@ const BASISRUTER = [
   // Brønnøysundregistrene. Ved siden av fristene: begge er vakter som går
   // av seg selv. `GET /v1/kundevakt` = `decisions:read`.
   { nokkel: "kundevakt", scope: "decisions:read" },
+  // 261: VAKTENE — nye firmaer i området, og støtteordninger firmaet kan
+  // søke på. Samme lesescope som de andre vaktene.
+  { nokkel: "firmavakt", scope: "decisions:read" },
+  { nokkel: "tilskuddsvakt", scope: "decisions:read" },
   // M-16: nøkkeltall regnet fra faktiske beslutninger — ren leseflate
   // over samme scope som oversikten (tallene ER beslutningsdataene).
   //
