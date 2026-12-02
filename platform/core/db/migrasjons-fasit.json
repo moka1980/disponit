@@ -260,5 +260,6 @@
   "259_automatisk_epost.sql": "6c49d27550badbc63aa7885bd74188961f3cfa55e05d15d227ff9cdcc6bdd4f5",
   "260_ki_svarutkast.sql": "5289e7903b8afa83807a7183365326649919c29c6a31f3fe0eae6cd54475a26c",
   "261_vakter.sql": "27b51b81178745c97f89d31d38c4384ac99a4121939a3cabe1d5ac5734157bd7",
-  "262_anbud_og_innsyn.sql": "c73e09fa3c9caf702299274e3444bec8fabe17dbb8b40e97a6e75a8de227b452"
+  "262_anbud_og_innsyn.sql": "c73e09fa3c9caf702299274e3444bec8fabe17dbb8b40e97a6e75a8de227b452",
+  "263_vaktene_til_kundene.sql": "10440ab6563c4b4a0e7f3104156aaf5968250cdefb41a25bb08f56586d232f91"
 }

@@ -22,7 +22,9 @@ from .test_api import MIGRATOR_DSN, app, klient, miljo  # noqa: F401
 from .test_lovfrister_port import _eier, _kunde
 from .test_plattform_http import pg
 
-STANDARD = ["epost", "kundeservice", "kundevakt", "lovfrister"]
+# 263: de fire vaktene ble standard for kundene.
+STANDARD = ["anbudsvakt", "epost", "firmavakt", "innsynsvakt",
+            "kundeservice", "kundevakt", "lovfrister", "tilskuddsvakt"]
 HVORFOR = "Firmaet finner svaret i egne dokumenter uten å lete."
 
 
