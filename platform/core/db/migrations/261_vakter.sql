@@ -227,7 +227,7 @@ SET LOCAL ROLE disponit_m37_claimer;
 
 -- PASSER POSTEN PROFILEN? Hvert kriterium firmaet har fylt ut, må treffe;
 -- et tomt kriterium stiller ingen krav. Ordene er delstrenger uten hensyn
--- til store og små bokstaver; næringene er prefikser («43» tar «43.210»).
+-- til store og små bokstaver; næringene er prefikser, begge veier.
 -- En post UTEN sted eller næring gjelder alle steder og bransjer.
 CREATE FUNCTION vakt_passer(p_sokeord TEXT[], p_steder TEXT[],
                             p_naeringer TEXT[], p_tittel TEXT, p_tekst TEXT,
@@ -244,8 +244,12 @@ SET search_path = pg_catalog AS $$
        AND (cardinality(p_naeringer) = 0 OR p_naering = '' OR EXISTS (
                 SELECT 1 FROM unnest(p_naeringer) n,
                      unnest(string_to_array(p_naering, ',')) k
-                 WHERE btrim(k) LIKE replace(replace(btrim(n), '%', ''),
-                                             '_', '') || '%'))
+                 -- Den ene er et prefiks av den andre: firmaet som ser
+                 -- etter «43» får selskapet i «43.320», og firmaet som
+                 -- ER «43.2» får ordningen som gjelder «43».
+                 WHERE btrim(k) <> '' AND btrim(n) <> ''
+                   AND (starts_with(btrim(k), btrim(n))
+                        OR starts_with(btrim(n), btrim(k)))))
 $$;
 
 -- Treffene for ETT firma i ÉN vakt, mot postene fra de siste 60 dagene.
