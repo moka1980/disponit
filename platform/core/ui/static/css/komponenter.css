@@ -2135,6 +2135,10 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .start-kortliste { display: grid; gap: var(--sp-3);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   margin-top: var(--sp-4); }
+/* Vaktene (261): treffene som kort under hverandre. */
+.vakt-liste { display: grid; gap: var(--sp-3); }
+.vakt-treff h3 { margin: 0; font-size: var(--fs-md); }
+.vakt-treff p { margin: var(--sp-1) 0; }
 .start-kort { display: grid; gap: var(--sp-2); align-content: start; }
 .start-kort h2 { margin: 0; font-size: var(--fs-lg); }
 .start-kort p { margin: 0; }

@@ -515,6 +515,18 @@ export const slettRegelendring = (endring_id, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/regelendringer/slett", "POST", { endring_id }, idem);
 // 253: kundevakten.
 export const hentKundevakt = () => hentJson("/v1/kundevakt");
+// 261: vaktene — `tj` er tjenesten (firmavakt, tilskuddsvakt).
+export const hentVakt = (tj) => hentJson(`/v1/${tj}`);
+export const settVaktprofil = (tj, profil, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/${tj}/profil`, "POST", profil, idem);
+export const settVaktstatus = (tj, ekstern_id, status,
+                               idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/${tj}/status`, "POST", { ekstern_id, status }, idem);
+export const hentPlattformvakter = () => hentJson("/v1/plattform/vakter");
+export const settTilskudd = (ordning, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/vakter/tilskudd", "POST", ordning, idem);
+export const slettTilskudd = (ekstern_id, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/vakter/tilskudd/slett", "POST", { ekstern_id }, idem);
 export const sjekkFirma = (orgnummer, idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundevakt/sjekk", "POST", { orgnummer }, idem);
 export const folgFirma = (kropp, idem = nyIdempotensnokkel()) =>

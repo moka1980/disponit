@@ -43,6 +43,8 @@ _EGNE = (
     "tilskudd", "merkevare", "ehf", "myndighet", "journal", "hms",
     "likviditet", "prognose", "optimalisator", "mote", "innhold",
     "telefoni", "esg", "hendelse", "skatt", "transport", "medarbeider",
+    # 261: vaktene.
+    "firmavakt", "tilskuddsvakt",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})

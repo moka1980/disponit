@@ -559,7 +559,8 @@ export function fristkort(hoved, ctx) {
 // 256: KUNDENS FORSIDE. Tjenestene firmaet har, som store valg — ett
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
-const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice"];
+const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
+  "firmavakt", "tilskuddsvakt"];
 
 function tjenestekort(ctx) {
   const ruter = new Set(byggRuter(ctx).map((r) => r.nokkel));

@@ -45,6 +45,9 @@ def main() -> int:
         # av huset — til Brønnøysundregistrene, gjennom M-48s dører.
         from . import kundevakt
         kv = kundevakt.kjor(conn)
+        # 261: vaktene — nye firmaer fra Enhetsregisteret, og treffene.
+        from . import vakter
+        vk = vakter.kjor(conn)
     finally:
         try:
             conn.close()
@@ -94,14 +97,17 @@ def main() -> int:
                       "kundevakt_sjekket": kv.sjekket,
                       "kundevakt_endringer": kv.endringer,
                       "kundevakt_utsatt": kv.utsatt,
-                      "kundevakt_feilet": int(kv.feilet)}))
+                      "kundevakt_feilet": int(kv.feilet),
+                      "vakt_hentet": vk.hentet, "vakt_nye": vk.nye,
+                      "vakt_treff": vk.treff, "vakt_varsler": vk.varsler,
+                      "vakt_feilet": int(vk.feilet)}))
     return 1 if (r.feilet or r.kandidatdata_feilet
                  or r.epostdata_feilet or r.partsdata_feilet
                  or r.proveutlop_feilet or r.lovfrister_feilet
                  or r.ukesbrev_feilet or r.forfalt_feilet
                  or r.velkomst_feilet or r.katalogvarsel_feilet
                  or r.regelvarsel_feilet
-                 or kv.feilet) else 0
+                 or kv.feilet or vk.feilet) else 0
 
 
 if __name__ == "__main__":       # pragma: no cover

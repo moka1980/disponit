@@ -3735,6 +3735,39 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         from . import tjenester as tjenestemodul
         return tjenestemodul.sett_endepunkt(tjeneste, request)
 
+    # 261: vaktene — én motor, én tjeneste per vakt.
+    from . import vakter as vaktmodul
+
+    # Rutene står SKREVET UT, én per linje: ruteregisterporten
+    # (`test_rutescope_registeret_dekker_alle_ruter`) leser dem fra
+    # kildekoden, og en rute laget i en løkke er usynlig for den.
+    def firmavakt_les(request: Request) -> Response:
+        return vaktmodul.les_endepunkt(tjeneste, request, "nyefirma")
+
+    def firmavakt_profil(request: Request) -> Response:
+        return vaktmodul.profil_endepunkt(tjeneste, request, "nyefirma")
+
+    def firmavakt_status(request: Request) -> Response:
+        return vaktmodul.status_endepunkt(tjeneste, request, "nyefirma")
+
+    def tilskuddsvakt_les(request: Request) -> Response:
+        return vaktmodul.les_endepunkt(tjeneste, request, "tilskudd")
+
+    def tilskuddsvakt_profil(request: Request) -> Response:
+        return vaktmodul.profil_endepunkt(tjeneste, request, "tilskudd")
+
+    def tilskuddsvakt_status(request: Request) -> Response:
+        return vaktmodul.status_endepunkt(tjeneste, request, "tilskudd")
+
+    def pa_vakter(request: Request) -> Response:
+        return vaktmodul.plattform_les_endepunkt(tjeneste, request)
+
+    def pa_vakter_tilskudd(request: Request) -> Response:
+        return vaktmodul.tilskudd_sett_endepunkt(tjeneste, request)
+
+    def pa_vakter_tilskudd_slett(request: Request) -> Response:
+        return vaktmodul.tilskudd_slett_endepunkt(tjeneste, request)
+
     # 260: KI-svarutkast — leverandørene (plattformeier), samtykket
     # (firmaet) og selve forslaget.
     from . import ki as kimodul
@@ -4965,6 +4998,19 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/tjenester", pa_tjenester, methods=["GET"]),
         Route("/v1/plattform/tjenester", pa_tjenester_sett,
               methods=["POST"]),
+        Route("/v1/firmavakt", firmavakt_les, methods=["GET"]),
+        Route("/v1/firmavakt/profil", firmavakt_profil, methods=["POST"]),
+        Route("/v1/firmavakt/status", firmavakt_status, methods=["POST"]),
+        Route("/v1/tilskuddsvakt", tilskuddsvakt_les, methods=["GET"]),
+        Route("/v1/tilskuddsvakt/profil", tilskuddsvakt_profil,
+              methods=["POST"]),
+        Route("/v1/tilskuddsvakt/status", tilskuddsvakt_status,
+              methods=["POST"]),
+        Route("/v1/plattform/vakter", pa_vakter, methods=["GET"]),
+        Route("/v1/plattform/vakter/tilskudd", pa_vakter_tilskudd,
+              methods=["POST"]),
+        Route("/v1/plattform/vakter/tilskudd/slett",
+              pa_vakter_tilskudd_slett, methods=["POST"]),
         Route("/v1/plattform/ki", pa_ki, methods=["GET"]),
         Route("/v1/plattform/ki", pa_ki_sett, methods=["POST"]),
         Route("/v1/plattform/ki/test", pa_ki_test, methods=["POST"]),
@@ -6688,6 +6734,15 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester/firma"): "policy:read",
+    ("GET",  "/v1/firmavakt"): "decisions:read",
+    ("POST", "/v1/firmavakt/profil"): "bestilling:opprett",
+    ("POST", "/v1/firmavakt/status"): "bestilling:opprett",
+    ("GET",  "/v1/tilskuddsvakt"): "decisions:read",
+    ("POST", "/v1/tilskuddsvakt/profil"): "bestilling:opprett",
+    ("POST", "/v1/tilskuddsvakt/status"): "bestilling:opprett",
+    ("GET",  "/v1/plattform/vakter"): "policy:read",
+    ("POST", "/v1/plattform/vakter/tilskudd"): "policy:read",
+    ("POST", "/v1/plattform/vakter/tilskudd/slett"): "policy:read",
     ("GET",  "/v1/plattform/ki"): "policy:read",
     ("POST", "/v1/plattform/ki"): "policy:read",
     ("POST", "/v1/plattform/ki/test"): "policy:read",

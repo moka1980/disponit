@@ -62,7 +62,9 @@ KANONISK = {
         # 253: kundevakten — en motpart er endret.
         "motpart_endret",
         # 254: regelvakten — en regelendring gjelder firmaet.
-        "regelendring"),
+        "regelendring",
+        # 261: vaktene — nye treff i en vakt firmaet har.
+        "vakt_treff"),
     "varsel_ressurs_type_chk": (
         "policyutkast", "modultoken", "domene", "plan",
         "backupverifisering", "selvtest",
