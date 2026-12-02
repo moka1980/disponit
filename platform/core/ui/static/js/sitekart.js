@@ -99,6 +99,9 @@ const BASISRUTER = [
   // søke på. Samme lesescope som de andre vaktene.
   { nokkel: "firmavakt", scope: "decisions:read" },
   { nokkel: "tilskuddsvakt", scope: "decisions:read" },
+  // 262: offentlige anbud fra Doffin, og journalposter fra eInnsyn.
+  { nokkel: "anbudsvakt", scope: "decisions:read" },
+  { nokkel: "innsynsvakt", scope: "decisions:read" },
   // M-16: nøkkeltall regnet fra faktiske beslutninger — ren leseflate
   // over samme scope som oversikten (tallene ER beslutningsdataene).
   //

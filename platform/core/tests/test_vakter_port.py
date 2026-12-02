@@ -92,7 +92,7 @@ def rene_vakter():
         _m("DELETE FROM vaktprofil WHERE tenant LIKE 't-lovf-%%'", hent=False)
         _m("DELETE FROM vaktpost", hent=False)
         _m("UPDATE vaktkilde SET sist_hentet=NULL, sist_utfall=NULL,"
-           " sist_antall=0", hent=False)
+           " sist_antall=0, nokkel_kryptert=NULL, nonce=NULL", hent=False)
     rydd()
     yield
     rydd()
@@ -129,7 +129,7 @@ def test_profilen_gir_treff_med_en_gang_og_motoren_varsler_en_gang(
                     kommune="HARSTAD")
     hentet = []
 
-    def kilde(fra):
+    def kilde(fra, _ord=None):
         hentet.append(fra)
         if kilde.nede:
             raise urllib.error.URLError("nede")
@@ -255,7 +255,8 @@ def test_stotteordningene_er_eierens_og_et_utkast_gir_ingen_treff(
     assert r.status_code == 200, r.text
     o = r.json()["tilskudd"][0]
     assert o["synlig"] is False and o["frist"] == frist
-    assert [k["vakt"] for k in r.json()["kilder"]] == ["nyefirma"]
+    assert [k["vakt"] for k in r.json()["kilder"]] == [
+        "anbud", "innsyn", "nyefirma"]
 
     # UTKAST: firmaet får ingen treff.
     r1 = klient.post("/v1/tilskuddsvakt/profil", cookies=c, headers=_idem(h),
@@ -307,3 +308,246 @@ def test_varseltekstene_og_katalogen_henger_sammen():
                                  .read_text(encoding="utf-8"))
             assert f"varsel.vakt.{vakt}" in tekster, (sprak, vakt)
             assert f"ui.nav.{tj}" in tekster and f"ui.start.{tj}" in tekster
+
+
+# ---------------------------------------------------------------------------
+# 262: Innsynsvakt (søkedrevet, uten nøkkel) og Anbudsvakt (Doffin, nøkkel).
+# ---------------------------------------------------------------------------
+
+def test_journalposten_og_kunngjoringen_blir_poster():
+    from drift.vakter import hent_innsyn, innsyn_post
+    from plan.vaktkilder import anbud_post, hent_anbud
+    j = {"id": "jp_01abc", "offentligTittel": "Asfaltering Borgarveien",
+         "offentligTittelSensitiv": "Asfaltering hos Per Hansen",
+         "journaldato": "2026-11-26", "publisertDato": "2026-11-30T10:00:00Z",
+         "journalenhet": {"navn": "Fredrikstad kommune"}}
+    p = innsyn_post(j, "asfaltering")
+    assert p == {"ekstern_id": "jp_01abc", "tittel": "Asfaltering Borgarveien",
+                 "tekst": "Søkeord: asfaltering",
+                 "part": "Fredrikstad kommune", "sted": "Fredrikstad kommune",
+                 "naering": "", "dato": "2026-11-26",
+                 "url": "https://einnsyn.no/journalpost/jp_01abc"}
+    # Den skjermede tittelen brukes ALDRI.
+    assert "Per Hansen" not in json.dumps(p)
+    assert innsyn_post({"id": "sm_1", "offentligTittel": "x"}, "o") is None
+    assert innsyn_post({"id": "jp_1", "offentligTittel": " "}, "o") is None
+
+    sett = []
+
+    def les(url):
+        sett.append(url)
+        return {"items": [j]}
+    poster = hent_innsyn(datetime.date(2026, 11, 25),
+                         ["asfaltering", "brøyting"], les=les)
+    assert len(sett) == 2 and len(poster) == 2
+    assert "entity=Journalpost" in sett[0] and "query=asfaltering" in sett[0]
+    assert "publisertDatoFrom=2026-11-25" in sett[0]
+    assert poster[1]["tekst"] == "Søkeord: brøyting"
+    # Tidsbudsjettet stopper løpet; resten tas neste gang.
+    tid = iter([0.0, 0.0, 500.0, 500.0])
+    assert len(hent_innsyn(datetime.date(2026, 11, 25), ["a1", "b2", "c3"],
+                           les=les, klokke=lambda: next(tid))) == 1
+
+    h = {"id": "2026-112233", "heading": "Rammeavtale rørleggertjenester",
+         "description": "Kommunen skal inngå rammeavtale.",
+         "buyer": [{"name": "Tromsø kommune"}, {"name": "Karlsøy kommune"}],
+         "cpvCodes": ["45330000", "45332000"],
+         "publicationDate": "2026-12-01", "deadline": "2027-01-15T11:00:00Z"}
+    assert anbud_post(h) == {
+        "ekstern_id": "2026-112233",
+        "tittel": "Rammeavtale rørleggertjenester",
+        "tekst": "Kommunen skal inngå rammeavtale.",
+        "part": "Tromsø kommune, Karlsøy kommune",
+        "sted": "Tromsø kommune, Karlsøy kommune",
+        "naering": "45330000,45332000", "dato": "2026-12-01",
+        "frist": "2027-01-15T11:00:00Z",
+        "url": "https://doffin.no/notices/2026-112233"}
+    assert anbud_post({"id": "x y", "heading": "t"}) is None
+    assert anbud_post({"id": "1", "heading": ""}) is None
+    # Mange CPV-koder kuttes ved HELE koder.
+    mange = anbud_post({**h, "cpvCodes": ["45330000"] * 40})["naering"]
+    assert len(mange) <= 200 and all(len(k) == 8 for k in mange.split(","))
+
+    kall = []
+
+    def doffin(url, nokkel):
+        kall.append((url, nokkel))
+        return {"hits": [h] * (2 if "page=0" in url else 0)}
+    assert len(hent_anbud("NOKKEL", datetime.date(2026, 11, 30),
+                          les=doffin)) == 2
+    # Nøkkelen går som eget argument (hodet), aldri i adressen.
+    assert kall[0][1] == "NOKKEL" and "NOKKEL" not in kall[0][0]
+    assert "status=ACTIVE" in kall[0][0]
+    assert "issueDateFrom=2026-11-30" in kall[0][0]
+
+
+@pg
+def test_innsyn_soker_paa_firmaenes_ord_og_posten_beholder_ordene(
+        klient, rene_vakter):
+    from drift import vakter
+
+    from .test_outbox_bestilling import _reaperkobling
+    tenant, c, h = _kunde()
+    # Uten et ord finnes det ingenting å søke på.
+    assert klient.post("/v1/innsynsvakt/profil", cookies=c, headers=_idem(h),
+                       json={"steder": ["Tromsø kommune"]}).status_code == 400
+    r = klient.post("/v1/innsynsvakt/profil", cookies=c, headers=_idem(h),
+                    json={"sokeord": ["Asfaltering"],
+                          "steder": ["fredrikstad"]})
+    assert r.status_code == 200, r.text
+    annen, ac, ah = _kunde()
+    assert klient.post("/v1/innsynsvakt/profil", cookies=ac,
+                       headers=_idem(ah),
+                       json={"sokeord": ["borgarveien"]}).status_code == 200
+    sokt = []
+
+    def kilde(fra, ordene):
+        sokt.append(sorted(ordene))
+        ut = []
+        for o in ordene:
+            if o in ("asfaltering", "borgarveien"):
+                ut.append(vakter.innsyn_post({
+                    "id": "jp_felles", "journaldato":
+                    datetime.date.today().isoformat(),
+                    "offentligTittel": "Vedlikehold av vei",
+                    "journalenhet": {"navn": "Fredrikstad kommune"}}, o))
+            if o == "asfaltering":
+                ut.append(vakter.innsyn_post({
+                    "id": "jp_oslo", "journaldato":
+                    datetime.date.today().isoformat(),
+                    "offentligTittel": "Gravetillatelse",
+                    "journalenhet": {"navn": "Bymiljøetaten"}}, o))
+        return ut
+    rp, _rolle = _reaperkobling()
+    try:
+        r = vakter.kjor(rp, kilder={"innsyn": kilde})
+        assert not r.feilet, "timerrollen mangler en dør"
+    finally:
+        rp.close()
+    # Ordene er firmaenes, slått sammen og uten hvem som spurte.
+    assert "asfaltering" in sokt[0] and "borgarveien" in sokt[0]
+    # Posten ble funnet på TO ord og bærer begge.
+    assert _m("SELECT tekst FROM vaktpost WHERE vakt='innsyn'"
+              " AND ekstern_id='jp_felles'") in (
+        [("Søkeord: asfaltering · Søkeord: borgarveien",)],
+        [("Søkeord: borgarveien · Søkeord: asfaltering",)])
+    # Firma 1 avgrenset til Fredrikstad: Oslo-posten er ikke et treff.
+    t1 = klient.get("/v1/innsynsvakt", cookies=c).json()["treff"]
+    assert [x["ekstern_id"] for x in t1] == ["jp_felles"]
+    assert t1[0]["url"] == "https://einnsyn.no/journalpost/jp_felles"
+    t2 = klient.get("/v1/innsynsvakt", cookies=ac).json()["treff"]
+    assert [x["ekstern_id"] for x in t2] == ["jp_felles"]
+    assert _varsler(tenant) == [("varsel.vakt.innsyn", "1", "koet")]
+
+
+@pg
+def test_doffin_nokkelen_kommer_inn_og_aldri_ut_og_planrunden_henter(
+        klient, rene_vakter, monkeypatch):
+    from api import vakter as vaktapi
+    from plan import vaktkilder
+
+    from .test_m6_inntak_port import _pa
+    HEMMELIG = "doffin-" + secrets.token_hex(16)
+    ec, eh = _eier()
+    tenant, c, h = _kunde()
+    assert klient.post("/v1/plattform/vakter/nokkel", cookies=c,
+                       headers=_idem(h), json={
+                           "vakt": "anbud", "nokkel": HEMMELIG}
+                       ).status_code == 403
+    for feil in ({"vakt": "nyefirma", "nokkel": HEMMELIG},
+                 {"vakt": "anbud", "nokkel": "kort"},
+                 {"vakt": "anbud", "nokkel": "med mellomrom i seg 123456"}):
+        assert klient.post("/v1/plattform/vakter/nokkel", cookies=ec,
+                           headers=_idem(eh), json=feil).status_code == 400
+
+    def test():
+        r = klient.post("/v1/plattform/vakter/test", cookies=ec,
+                        headers=_idem(eh), json={"vakt": "anbud"})
+        assert r.status_code == 200, r.text
+        return r.json()
+    assert test()["kode"] == "ikke_satt_opp"
+
+    pa = _pa()
+    try:
+        # Uten nøkkel gjør planrunden ingenting.
+        assert vaktkilder.kjor_en_runde(None, pa) == {"av": True}
+
+        r = klient.post("/v1/plattform/vakter/nokkel", cookies=ec,
+                        headers=_idem(eh),
+                        json={"vakt": "anbud", "nokkel": HEMMELIG})
+        assert r.status_code == 200, r.text
+        assert HEMMELIG not in r.text
+        k = {x["vakt"]: x for x in r.json()["kilder"]}
+        assert k["anbud"]["har_nokkel"] is True
+        assert k["anbud"]["trenger_nokkel"] is True
+        assert k["nyefirma"]["trenger_nokkel"] is False
+        assert HEMMELIG not in klient.get("/v1/plattform/vakter",
+                                          cookies=ec).text
+        ct, hele = _m("SELECT nokkel_kryptert, vaktkilde::text"
+                      "  FROM vaktkilde WHERE vakt='anbud'")[0]
+        assert HEMMELIG.encode() not in bytes(ct) and HEMMELIG not in hele
+
+        # «Test»: nøkkelen dekrypteres riktig, og feil blir en kode.
+        sett = []
+        monkeypatch.setattr(vaktapi, "_prov_anbud",
+                            lambda n: sett.append(n) or 5)
+        assert test() == {**test(), "ok": True, "antall": 5}
+        assert sett[0] == HEMMELIG
+
+        def avvist(_n):
+            raise vaktkilder.Kildefeil("nokkel_avvist")
+        monkeypatch.setattr(vaktapi, "_prov_anbud", avvist)
+        assert test()["kode"] == "nokkel_avvist"
+
+        # PLANRUNDEN henter med nøkkelen, og firmaet får treffet.
+        assert klient.post("/v1/anbudsvakt/profil", cookies=c,
+                           headers=_idem(h), json={
+                               "sokeord": ["rørlegger"], "naeringer": ["4533"]}
+                           ).status_code == 200
+        assert klient.post("/v1/anbudsvakt/profil", cookies=c,
+                           headers=_idem(h), json={"naeringer": ["43.2"]}
+                           ).status_code == 400, "CPV er bare sifre"
+        hentet = []
+
+        def hent(nokkel, fra):
+            hentet.append((nokkel, fra))
+            return [vaktkilder.anbud_post({
+                "id": "2026-112233", "heading":
+                "Rammeavtale rørleggertjenester", "description": "x",
+                "buyer": [{"name": "Tromsø kommune"}],
+                "cpvCodes": ["45330000"],
+                "publicationDate": datetime.date.today().isoformat(),
+                "deadline": (datetime.datetime.now(datetime.timezone.utc)
+                             + datetime.timedelta(days=30)).isoformat()})]
+        ut = vaktkilder.kjor_en_runde(None, pa, hent=hent)
+        assert ut == {"utfall": "ok", "hentet": 1, "nye": 1}
+        assert hentet[0][0] == HEMMELIG
+        # Fem minutter senere: ikke hentet på nytt.
+        assert vaktkilder.kjor_en_runde(None, pa, hent=hent) == {
+            "venter": True}
+
+        # En avvist nøkkel bokføres; runden er ikke rød.
+        _m("UPDATE vaktkilde SET sist_hentet=NULL WHERE vakt='anbud'",
+           hent=False)
+
+        def nei(_n, _f):
+            raise vaktkilder.Kildefeil("nokkel_avvist")
+        assert vaktkilder.kjor_en_runde(None, pa, hent=nei)["utfall"] \
+            == "nokkel_avvist"
+        assert _m("SELECT sist_utfall FROM vaktkilde WHERE vakt='anbud'"
+                  ) == [("nokkel_avvist",)]
+    finally:
+        pa.close()
+
+    from drift import vakter
+
+    from .test_outbox_bestilling import _reaperkobling
+    rp, _rolle = _reaperkobling()
+    try:
+        vakter.kjor(rp, kilder={})
+    finally:
+        rp.close()
+    t = klient.get("/v1/anbudsvakt", cookies=c).json()["treff"]
+    assert [x["tittel"] for x in t] == ["Rammeavtale rørleggertjenester"]
+    assert t[0]["url"] == "https://doffin.no/notices/2026-112233"
+    assert t[0]["frist"] is not None

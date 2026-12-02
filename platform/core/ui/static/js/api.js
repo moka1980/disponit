@@ -523,6 +523,10 @@ export const settVaktstatus = (tj, ekstern_id, status,
                                idem = nyIdempotensnokkel()) =>
   _muter(`/v1/${tj}/status`, "POST", { ekstern_id, status }, idem);
 export const hentPlattformvakter = () => hentJson("/v1/plattform/vakter");
+export const settVaktnokkel = (kropp, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/vakter/nokkel", "POST", kropp, idem);
+export const testVaktkilde = (vakt, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/vakter/test", "POST", { vakt }, idem);
 export const settTilskudd = (ordning, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/vakter/tilskudd", "POST", ordning, idem);
 export const slettTilskudd = (ekstern_id, idem = nyIdempotensnokkel()) =>

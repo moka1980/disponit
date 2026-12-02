@@ -4,6 +4,11 @@ Kalles fra `kjor_evidensreaper` — timeren som alt går hvert femte minutt.
 Hver kilde hentes høyst hver sjette time; sveipen (`vakt_sveip`) går hver
 gang og er billig: den regner bare treff for firmaer som har en profil.
 
+INNSYN kommer fra eInnsyns åpne søk (ingen nøkkel) og er SØKEDREVET:
+firmaenes ord sendes til søket, og posten bærer ordet den ble funnet på.
+ANBUD hentes IKKE her: Doffin krever en nøkkel, og KEK-en som åpner den
+finnes bare hos planarbeideren (`plan/vaktkilder.py`).
+
 NYE FIRMAER kommer fra Enhetsregisterets åpne API (ingen nøkkel).
 ENKELTPERSONFORETAK HENTES IKKE: et ENK er en privatperson, og en liste
 over nystartede privatpersoner er ikke kundeemner vi skal dele ut. Bare
@@ -97,12 +102,65 @@ def hent_nye_firmaer(fra: date, *, les=_les_json) -> list[dict]:
     return poster
 
 
-#: Kildene som hentes. Hver gir (fra-dato) -> liste av poster.
-KILDER = {"nyefirma": hent_nye_firmaer}
+EINNSYN = "https://api.einnsyn.no/search"
+EINNSYN_SIDE = "https://einnsyn.no/journalpost/"
+#: Hvor lenge ett innsynsløp får vare. Timeren har mer å gjøre; ordene som
+#: ikke rakk, tas i neste løp (lista er sortert, og løpet roterer ikke —
+#: derfor er grensen satt så de fleste rekker det).
+INNSYN_BUDSJETT_S = 90.0
+INNSYN_PER_ORD = 50
+
+
+def innsyn_post(j: dict, ordet: str) -> dict | None:
+    """Én journalpost fra eInnsyn -> en `vaktpost`. Bare den OFFENTLIGE
+    tittelen brukes; posten bærer ordet den ble funnet på."""
+    jid = str(j.get("id") or "")
+    tittel = str(j.get("offentligTittel") or "").strip()
+    if not jid.startswith("jp_") or not tittel:
+        return None
+    enhet = j.get("journalenhet")
+    navn = str(enhet.get("navn") or "") if isinstance(enhet, dict) else ""
+    dato = str(j.get("journaldato") or "")[:10] \
+        or str(j.get("publisertDato") or "")[:10] \
+        or date.today().isoformat()
+    return {"ekstern_id": jid, "tittel": tittel[:300],
+            "tekst": f"Søkeord: {ordet}", "part": navn[:300],
+            "sted": navn[:200], "naering": "", "dato": dato,
+            "url": EINNSYN_SIDE + jid}
+
+
+def hent_innsyn(fra: date, ordene, *, les=_les_json,
+                klokke=None) -> list[dict]:
+    """Ett søk per ord, nyeste først, siden `fra`."""
+    import time
+    klokke = klokke or time.monotonic
+    start = klokke()
+    poster = []
+    for ordet in ordene or ():
+        if klokke() - start > INNSYN_BUDSJETT_S:
+            break
+        q = urllib.parse.urlencode({
+            "entity": "Journalpost", "query": ordet,
+            "limit": INNSYN_PER_ORD, "sortBy": "publisertDato",
+            "sortOrder": "desc", "expand": "journalenhet",
+            "publisertDatoFrom": fra.isoformat()})
+        d = les(f"{EINNSYN}?{q}")
+        for j in (d or {}).get("items") or []:
+            p = innsyn_post(j, ordet) if isinstance(j, dict) else None
+            if p:
+                poster.append(p)
+    return poster
+
+
+#: Kildene som hentes. Hver gir (fra-dato, ord) -> liste av poster.
+KILDER = {"nyefirma": lambda fra, _ord: hent_nye_firmaer(fra),
+          "innsyn": hent_innsyn}
+#: Kildene som søker på firmaenes egne ord.
+ORDSTYRT = frozenset({"innsyn"})
 
 
 def kjor(conn, *, kilder=None, naa: datetime | None = None) -> Resultat:
-    """`kilder` er testsnittet: {vakt: funksjon(fra) -> poster}."""
+    """`kilder` er testsnittet: {vakt: funksjon(fra, ord) -> poster}."""
     r = Resultat()
     naa = naa or datetime.now(timezone.utc)
     for vakt, hent in (kilder if kilder is not None else KILDER).items():
@@ -123,8 +181,20 @@ def kjor(conn, *, kilder=None, naa: datetime | None = None) -> Resultat:
         # dato etter at vi hentet. Første gang: de siste sju dagene.
         fra = (sist.date() - timedelta(days=2)) if sist is not None \
             else (naa.date() - timedelta(days=7))
+        ordene = None
+        if vakt in ORDSTYRT:
+            try:
+                ordene = [r[0] for r in conn.execute(
+                    "SELECT ord FROM vakt_sokeord(%s)", (vakt,)).fetchall()]
+                conn.commit()
+            except Exception:
+                _rull(conn)
+                r.feilet = True
+                continue
+            if not ordene:
+                continue                  # ingen ser etter noe ennå
         try:
-            poster = hent(fra)
+            poster = hent(fra, ordene)
             utfall = "ok"
         except (urllib.error.URLError, OSError, TimeoutError, ValueError):
             poster, utfall = [], "nett"

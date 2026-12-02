@@ -21,12 +21,18 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 #: tjeneste (prefiks, meny, katalog) -> vakt (basen).
-VAKTER = {"firmavakt": "nyefirma", "tilskuddsvakt": "tilskudd"}
+VAKTER = {"firmavakt": "nyefirma", "tilskuddsvakt": "tilskudd",
+          "anbudsvakt": "anbud", "innsynsvakt": "innsyn"}
+#: Kildene eieren kan legge inn en nøkkel for.
+MED_NOKKEL = ("anbud",)
 STATUSER = ("ny", "lagret", "forkastet")
 MAKS_PER_LISTE = 20
 #: Ett kriterium: 2–60 tegn, uten linjeskift og uten jokertegn.
 _ORD = re.compile(r"[^\x00-\x1f%_]{2,60}")
 _NAERING = re.compile(r"[0-9]{1,2}(\.[0-9]{1,3})?")
+#: For anbud er «bransje» CPV-koder: de første 2–8 sifrene.
+_CPV = re.compile(r"[0-9]{2,8}")
+_NOKKEL = re.compile(r"[\x21-\x7e]{16,200}")
 _ID = re.compile(r"[A-Za-z0-9._:-]{1,120}")
 _URL = re.compile(r"https://[^\s]{4,490}")
 
@@ -94,7 +100,8 @@ def profil_endepunkt(tjeneste, request: Request, vakt: str) -> Response:
         k = _kropp(request)
         ord_ = _liste(k.get("sokeord"), _ORD)
         steder = _liste(k.get("steder"), _ORD)
-        naeringer = _liste(k.get("naeringer"), _NAERING)
+        naeringer = _liste(k.get("naeringer"),
+                           _CPV if vakt == "anbud" else _NAERING)
         varsle = k.get("varsle", True)
         for navn, v in (("sokeord", ord_), ("steder", steder),
                         ("naeringer", naeringer)):
@@ -104,6 +111,9 @@ def profil_endepunkt(tjeneste, request: Request, vakt: str) -> Response:
             return _feil("request_feilformet", rid, 400, detalj="varsle")
         if not (ord_ or steder or naeringer):
             return _feil("request_feilformet", rid, 400, detalj="tom_profil")
+        # Innsyn er SØKEDREVET: uten et ord finnes det ingenting å søke på.
+        if vakt == "innsyn" and not ord_:
+            return _feil("request_feilformet", rid, 400, detalj="sokeord")
         try:
             with conn.transaction():
                 nye = conn.execute(
@@ -150,7 +160,9 @@ def plattformsvar(conn, bid: str) -> dict:
     return {
         "kilder": [{"vakt": r[0],
                     "sist_hentet": r[1].isoformat() if r[1] else None,
-                    "sist_utfall": r[2], "sist_antall": r[3], "poster": r[4]}
+                    "sist_utfall": r[2], "sist_antall": r[3], "poster": r[4],
+                    "har_nokkel": bool(r[5]),
+                    "trenger_nokkel": r[0] in MED_NOKKEL}
                    for r in conn.execute(
                        "SELECT * FROM plattform_vaktkilder(%s)",
                        (bid,)).fetchall()],
@@ -258,4 +270,83 @@ def tilskudd_slett_endepunkt(tjeneste, request: Request) -> Response:
         except psycopg.errors.InsufficientPrivilege:
             return _feil("ikke_plattformeier", rid, 403)
         return _ok_lagret(conn, plattformsvar(conn, bid), rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def nokkel_endepunkt(tjeneste, request: Request) -> Response:
+    """POST /v1/plattform/vakter/nokkel {vakt, nokkel | fjern: true}.
+    Nøkkelen krypteres her og kommer aldri ut igjen."""
+    from . import ki as kimodul
+    from .app import _rid
+    from .plattform_http import _bid
+    from .policyadmin_http import _feil, _kropp, _med_conn, _ok_lagret
+    rid = _rid(request)
+
+    def kjor(conn):
+        import psycopg
+        tenant, bid = _bid(tjeneste, request, conn, rid)
+        k = _kropp(request)
+        vakt, nokkel = k.get("vakt"), k.get("nokkel")
+        if vakt not in MED_NOKKEL:
+            return _feil("request_feilformet", rid, 400, detalj="vakt")
+        ct = nonce = None
+        if k.get("fjern") is not True:
+            if not isinstance(nokkel, str) \
+                    or not _NOKKEL.fullmatch(nokkel.strip()):
+                return _feil("request_feilformet", rid, 400, detalj="nokkel")
+            ct, nonce = kimodul._krypter(f"vakt:{vakt}", nokkel.strip())
+        try:
+            with conn.transaction():
+                conn.execute(
+                    "SELECT plattform_vaktkilde_nokkel_sett(%s,%s,%s,%s)",
+                    (bid, vakt, ct, nonce))
+        except psycopg.errors.InsufficientPrivilege:
+            return _feil("ikke_plattformeier", rid, 403)
+        tjeneste.logg.hendelse("vaktkilde_nokkel_satt", rid, tenant,
+                               art="drift", aktor=f"bruker:{bid}", vakt=vakt,
+                               fjernet=ct is None)
+        return _ok_lagret(conn, plattformsvar(conn, bid), rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def _prov_anbud(nokkel: str) -> int:
+    """Testsnittet: ett lite kall mot Doffin. -> antall kunngjøringer."""
+    from datetime import date, timedelta
+
+    from plan import vaktkilder
+    return len(vaktkilder.hent_anbud(
+        nokkel, date.today() - timedelta(days=3), sider=1, per_side=5))
+
+
+def test_endepunkt(tjeneste, request: Request) -> Response:
+    """POST /v1/plattform/vakter/test {vakt} — virker nøkkelen?"""
+    from plan.vaktkilder import Kildefeil
+
+    from . import ki as kimodul
+    from .app import _rid
+    from .plattform_http import _bid
+    from .policyadmin_http import _feil, _kropp, _med_conn, _ok_lagret
+    rid = _rid(request)
+
+    def kjor(conn):
+        import psycopg
+        _tenant, bid = _bid(tjeneste, request, conn, rid)
+        vakt = _kropp(request).get("vakt")
+        if vakt not in MED_NOKKEL:
+            return _feil("request_feilformet", rid, 400, detalj="vakt")
+        try:
+            rad = conn.execute(
+                "SELECT * FROM plattform_vaktkilde_nokkel(%s,%s)",
+                (bid, vakt)).fetchone()
+        except psycopg.errors.InsufficientPrivilege:
+            return _feil("ikke_plattformeier", rid, 403)
+        if rad is None or rad[0] is None:
+            return _ok_lagret(conn, {"ok": False, "kode": "ikke_satt_opp"},
+                              rid)
+        try:
+            antall = _prov_anbud(
+                kimodul._dekrypter(f"vakt:{vakt}", rad[0], rad[1]))
+        except Kildefeil as e:
+            return _ok_lagret(conn, {"ok": False, "kode": e.kode}, rid)
+        return _ok_lagret(conn, {"ok": True, "antall": antall}, rid)
     return _med_conn(tjeneste, rid, kjor)
