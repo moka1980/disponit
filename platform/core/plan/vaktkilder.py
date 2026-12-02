@@ -5,9 +5,10 @@ Nøkkelen ligger kryptert i `vaktkilde` og åpnes her, i prosessen som har
 KEK-en. Uten nøkkel gjør runden ingenting.
 
 ADRESSEN OG NØKKELHODET er bekreftet mot Doffin (401-svaret navngir
-`Ocp-Apim-Subscription-Key`). FELTENE i svaret er lest fra en åpen klient
-mot samme API, ikke fra Doffins egen dokumentasjon (den ligger bak
-innlogging) — derfor leses hvert felt tolerant, og «Test» i Plattform er
+`Ocp-Apim-Subscription-Key`). PARAMETERNE og FELTENE i svaret er lest fra
+to åpne klienter mot samme API (deriblant ideas2evidence/Doffins-API, som
+eier pekte på), ikke fra Doffins egen dokumentasjon — den ligger bak
+innlogging. Hvert felt leses derfor tolerant, og «Test» i Plattform er
 første gang koden møter den ekte tjenesten.
 """
 from __future__ import annotations
@@ -79,25 +80,45 @@ def anbud_post(h: dict) -> dict | None:
 
 
 def hent_anbud(nokkel: str, fra: date, *, les=_les, sider: int = SIDER,
-               per_side: int = SIDESTORRELSE) -> list[dict]:
-    """Aktive kunngjøringer publisert siden `fra`, nyeste først."""
-    poster = []
-    for side in range(sider):
+               per_side: int = SIDESTORRELSE, pause_s: float = 0.6,
+               sov=None) -> list[dict]:
+    """Aktive kunngjøringer publisert siden `fra`, nyeste først.
+
+    SIDETALLET: Doffins egne eksempler og en åpen klient på GitHub
+    (ideas2evidence/Doffins-API) bruker `page=1` som første side; en annen
+    klient sier 0. Vi spør derfor om side 0 OG side 1 og slår sammen på
+    id — er API-et 1-basert, er side 0 en feil eller en kopi, og begge
+    deler er ufarlig. Å gjette feil ville derimot mistet de hundre nyeste.
+
+    PAUSEN mellom sidene: Doffin svarer 429 på tette kall (målt av samme
+    klient).
+    """
+    import time
+    sov = sov or time.sleep
+    sett: dict[str, dict] = {}
+    for side in range(0, sider + 1):
         q = urllib.parse.urlencode({
             "status": "ACTIVE", "issueDateFrom": fra.isoformat(),
             "sortBy": "PUBLICATION_DATE_DESC", "numHitsPerPage": per_side,
             "page": side})
-        d = les(f"{DOFFIN}?{q}", nokkel)
+        try:
+            d = les(f"{DOFFIN}?{q}", nokkel)
+        except Kildefeil as e:
+            if side == 0 and e.kode == "leverandor_feil":
+                continue          # 1-basert API: side 0 finnes ikke
+            raise
         treff = (d or {}).get("hits") if isinstance(d, dict) else None
-        if not isinstance(treff, list) or not treff:
-            break
+        if not isinstance(treff, list):
+            treff = []
         for h in treff:
             p = anbud_post(h) if isinstance(h, dict) else None
             if p:
-                poster.append(p)
-        if len(treff) < per_side:
+                sett.setdefault(p["ekstern_id"], p)
+        if side >= 1 and len(treff) < per_side:
             break
-    return poster
+        if side < sider:
+            sov(pause_s)
+    return list(sett.values())
 
 
 def kjor_en_runde(tjeneste, conn, *, hent=hent_anbud,

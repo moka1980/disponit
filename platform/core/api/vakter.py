@@ -315,7 +315,8 @@ def _prov_anbud(nokkel: str) -> int:
 
     from plan import vaktkilder
     return len(vaktkilder.hent_anbud(
-        nokkel, date.today() - timedelta(days=3), sider=1, per_side=5))
+        nokkel, date.today() - timedelta(days=3), sider=1, per_side=5,
+        pause_s=0.0))
 
 
 def test_endepunkt(tjeneste, request: Request) -> Response:

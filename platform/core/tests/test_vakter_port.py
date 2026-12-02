@@ -370,11 +370,36 @@ def test_journalposten_og_kunngjoringen_blir_poster():
 
     kall = []
 
+    # SIDETALLET kan være 0- eller 1-basert: begge spørres, og samme
+    # kunngjøring på to sider blir ÉN post.
+    pauser = []
+
     def doffin(url, nokkel):
         kall.append((url, nokkel))
-        return {"hits": [h] * (2 if "page=0" in url else 0)}
+        if "page=0" in url or "page=1" in url:
+            return {"numHitsTotal": 2, "hits": [h, {**h, "id": "2026-9"}]}
+        return {"hits": []}
     assert len(hent_anbud("NOKKEL", datetime.date(2026, 11, 30),
-                          les=doffin)) == 2
+                          les=doffin, sov=pauser.append)) == 2
+    assert [("page=0" in u, "page=1" in u) for u, _n in kall] == [
+        (True, False), (False, True)]
+    assert pauser == [0.6], "ingen pause mellom sidene — Doffin strupes"
+
+    # Et 1-basert API som avviser side 0: side 1 hentes likevel.
+    from plan.vaktkilder import Kildefeil
+
+    def enbasert(url, nokkel):
+        if "page=0" in url:
+            raise Kildefeil("leverandor_feil")
+        return {"hits": [h] if "page=1" in url else []}
+    assert len(hent_anbud("N", datetime.date(2026, 11, 30), les=enbasert,
+                          sov=lambda _s: None)) == 1
+    # …men en avvist nøkkel er en avvist nøkkel, også på side 0.
+    def avvist(url, nokkel):
+        raise Kildefeil("nokkel_avvist")
+    with pytest.raises(Kildefeil):
+        hent_anbud("N", datetime.date(2026, 11, 30), les=avvist,
+                   sov=lambda _s: None)
     # Nøkkelen går som eget argument (hodet), aldri i adressen.
     assert kall[0][1] == "NOKKEL" and "NOKKEL" not in kall[0][0]
     assert "status=ACTIVE" in kall[0][0]
