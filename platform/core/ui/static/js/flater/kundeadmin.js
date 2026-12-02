@@ -109,9 +109,12 @@ function invitasjonsdel(ctx) {
     const avkrysninger = INVITERBARE.map((id) => {
       const inp = el("input", { type: "checkbox", id: `inv-${id}`,
                                 value: id });
+      // Stor forbokstav og luft: rollene er valg, ikke løpende tekst
+      // (eiers bilde 1/12 — «leser» klistret inntil avkrysningsboksen).
+      const navn = t(`ui.rolle.${id}`);
       return { id, inp,
-        rad: el("div", { class: "felt-avkryss" }, inp,
-          el("label", { for: `inv-${id}`, text: t(`ui.rolle.${id}`) })) };
+        rad: el("label", { class: "avkryssing", for: `inv-${id}` }, inp,
+          el("span", { text: navn.charAt(0).toUpperCase() + navn.slice(1) })) };
     });
     const knapp = el("button", { type: "submit", class: "knapp primar",
                                  text: t("ui.kundeadmin.inviter_knapp") });
@@ -119,7 +122,7 @@ function invitasjonsdel(ctx) {
       el("h3", { text: t("ui.kundeadmin.inviter") }),
       el("p", { class: "hjelpetekst",
                 text: t("ui.kundeadmin.inviter_hjelp") }),
-      el("fieldset", {},
+      el("fieldset", { class: "valgliste" },
         el("legend", { text: t("ui.kundeadmin.inviter_roller") }),
         ...avkrysninger.map((a) => a.rad)),
       el("div", { class: "knapperad" }, knapp), melding, lenkeboks);
@@ -201,7 +204,7 @@ function invitasjonsdel(ctx) {
 // Kortet sier hva som gjelder NÅ, i én setning, og tilbyr den ene endringen
 // som er mulig. Å GÅ TIL ÉN PERSON er en svekkelse og krever to: den ene
 // foreslår, en annen bekrefter — og kortet sier hvem som står for tur.
-export function godkjenningsregelDel(ctx) {
+export function godkjenningsregelDel(ctx, tittel = "ui.gkregel.tittel") {
   const scopes = new Set(ctx.scopes || []);
   if (!scopes.has("policy:read")) return el("div", { hidden: true });
   const kanEndre = scopes.has("policy:activate");
@@ -210,7 +213,7 @@ export function godkjenningsregelDel(ctx) {
   const innhold = el("div", {});
   const melding = el("p", { class: "melding", role: "status" });
   boks.append(
-    el("h2", { id: "gkregel-tittel", text: t("ui.gkregel.tittel") }),
+    el("h2", { id: "gkregel-tittel", text: t(tittel) }),
     innhold, melding);
 
   const send = (valg, knapp) => {
@@ -396,7 +399,8 @@ function visFirma(hoved, ctx) {
             el("li", {}, el("strong", { text: t(rolle.navn_nokkel) }), " ",
               t(rolle.tekst_nokkel)))),
         invitasjonsdel(ctx)),
-      godkjenningsregelDel(ctx),
+      // Fanenavnet er ETT ord; hva som godkjennes, står i fanen.
+      godkjenningsregelDel(ctx, "ui.firma.godkjenning"),
       eksportdel(ctx),
       abonnementsdel(ctx)));
 }

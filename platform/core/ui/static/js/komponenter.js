@@ -329,7 +329,10 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
         ...(harProfil ? { href: "#/admin" } : {}),
         title: [epost, brukerId].filter(Boolean).join(" · ") },
       el("span", { class: "skall-bruker-navn", text: epost || brukerId }),
-      (!harProfil && epost && brukerId)
+      // I KUNDENS RENE MENY (256) står id-en aldri i toppen: der finnes
+      // ingen Policyadministrasjon å attestere i, og for kunden er
+      // `bid_…` bare støy (eiers bilde 1/12). Den ligger i `title`.
+      (!harProfil && !renMeny && epost && brukerId)
         ? el("span", { class: "skall-bruker-id", text: brukerId })
         : null)
     : null;

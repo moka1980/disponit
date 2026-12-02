@@ -3198,7 +3198,7 @@
   "ui.kundeservice.avkortet": "Listen viser de {vist} eldste.",
   "ui.kundeservice.avsender.fullmakt_ja": "Plattformen har fullmakt til å sende svar dere godkjenner.",
   "ui.kundeservice.avsender.fullmakt_nei": "Plattformen har ikke fullmakt til å sende svar for dette firmaet — godkjente svar blir liggende. Fullmakten velges ved registreringen, eller gis i policyen med fire øyne.",
-  "ui.kundeservice.avsender.ingen": "Ingen avsenderprofil satt: svar går i tenantens navn, uten svaradresse og signatur. Sett navnet kunden skal se før det første svaret går ut.",
+  "ui.kundeservice.avsender.ingen": "Dere har ikke satt avsender ennå: svar går i firmaets navn, uten svaradresse og signatur. Sett navnet kunden skal se før det første svaret går ut.",
   "ui.kundeservice.avsender.mangler": "Ingen adresse — kan ikke besvares av plattformen",
   "ui.kundeservice.avsender.navn": "Svares i navnet {navn}",
   "ui.kundeservice.avsender.satt": "Adresse lagret ({maske})",
@@ -3320,7 +3320,7 @@
   "ui.kundeservice.tema.teknisk": "Teknisk",
   "ui.kundeservice.tittel": "Kundeservice",
   "ui.kundeservice.uklassifisert": "ikke klassifisert",
-  "ui.kundeservice.undertittel": "Henvendelseskøen. Registeret sender ingenting — det klassifiserer, foreslår et utkast, og lar et menneske avgjøre hva som går ut.",
+  "ui.kundeservice.undertittel": "Henvendelsene fra kundene deres. Ingenting sendes før en av dere har godkjent svaret.",
   "ui.kundeservice.utkast_brukt": "brukt",
   "ui.kundeservice.utkast_godkjent": "Godkjent — plattformen sender innenfor policyen.",
   "ui.kundeservice.utkast_ok": "Utkastet er avgjort.",
@@ -7839,5 +7839,9 @@
   "ui.epost.eldre.venter_30d": "E-post fra de siste 30 dagene hentes ved neste runde, innen fem minutter.",
   "ui.epost.eldre.venter_alt": "Hele postboksen hentes fra neste runde, innen fem minutter, omtrent 300 meldinger i timen.",
   "ui.epost.eldre.bedt_om": "Eldre e-post hentes ved neste runde.",
-  "ui.epost.eldre.feilet": "Det gikk ikke å be om eldre e-post. Prøv igjen."
+  "ui.epost.eldre.feilet": "Det gikk ikke å be om eldre e-post. Prøv igjen.",
+  "ui.kundeservice.innstillinger": "Innstillinger",
+  "ui.kundeservice.stille.gjor": "Trenger ikke svar — gjør avsenderen stille",
+  "ui.kundeservice.stille.gjort": "Avsenderen er stille. E-post derfra legges under «Til info» fra neste runde.",
+  "ui.firma.godkjenning": "Godkjenning"
 }

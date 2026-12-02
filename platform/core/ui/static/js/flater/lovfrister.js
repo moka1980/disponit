@@ -277,24 +277,27 @@ function profilSkjema(d, ctx, etter) {
         el("label", { for: "lf-orgnr", text: t("ui.lovfrister.orgnr") }), orgnr),
       hent),
     funnet,
+    // TO VALG PÅ ÉN RAD, AVKRYSSINGENE PÅ NESTE (eiers bilde 1/12:
+    // bransjen hang langt til høyre og «under oppstart» midt mellom
+    // feltene). Hjelpeteksten står under det den forklarer.
     el("div", { class: "lf-valg" },
       el("div", { class: "felt" },
         el("label", { for: "lf-orgform", text: t("ui.lovfrister.orgform") }),
         form),
-      el("label", { class: "avkryssing", for: "lf-mva" }, mva,
-        el("span", { text: t("ui.lovfrister.mva") })),
-      el("label", { class: "avkryssing", for: "lf-ansatte" }, ansatte,
-        el("span", { text: t("ui.lovfrister.ansatte") })),
-      el("div", { class: "felt" },
-        el("label", { class: "avkryssing", for: "lf-oppstart" }, oppstart,
-          el("span", { text: t("ui.lovfrister.oppstart") })),
-        el("p", { id: "lf-oppstart-h", class: "hjelpetekst",
-          text: t("ui.lovfrister.oppstart_hjelp") })),
       el("div", { class: "felt" },
         el("label", { for: "lf-naering", text: t("ui.lovfrister.naering") }),
         naering,
         el("p", { id: "lf-naering-h", class: "hjelpetekst",
           text: t("ui.lovfrister.naering_hjelp") }))),
+    el("div", { class: "lf-kryss" },
+      el("label", { class: "avkryssing", for: "lf-mva" }, mva,
+        el("span", { text: t("ui.lovfrister.mva") })),
+      el("label", { class: "avkryssing", for: "lf-ansatte" }, ansatte,
+        el("span", { text: t("ui.lovfrister.ansatte") })),
+      el("label", { class: "avkryssing", for: "lf-oppstart" }, oppstart,
+        el("span", { text: t("ui.lovfrister.oppstart") }))),
+    el("p", { id: "lf-oppstart-h", class: "hjelpetekst",
+      text: t("ui.lovfrister.oppstart_hjelp") }),
     el("div", { class: "knapperad" }, lagre), melding);
   skjema.addEventListener("submit", (ev) => {
     ev.preventDefault();
