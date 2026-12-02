@@ -127,6 +127,74 @@ def _tekst_fra_html(html: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", "\n".join(linjer)).strip()
 
 
+# ---------------------------------------------------------------------------
+# 259: e-post som SELV sier at den er automatisk
+# ---------------------------------------------------------------------------
+
+#: Avsendernavn som sier «ikke svar» — lokal del av adressen, hele ordet.
+_IKKE_SVAR = re.compile(
+    r"(no[-_.]?reply|do[-_.]?not[-_.]?reply|ikke[-_.]?svar|mailer-daemon"
+    r"|postmaster|bounces?)([-+_.].*)?", re.IGNORECASE)
+
+
+def automatisk_grunn(m: dict, fra: str) -> str | None:
+    """Sier meldingen SELV at den er automatisk? -> grunnen, ellers None.
+
+    Bare fakta i meldingen: hodene `tolk` har lest (`_hoder`), og
+    avsenderens navn. Ingen vurdering av innholdet — et brev fra en kunde
+    som handler om et nyhetsbrev, er et brev fra en kunde.
+    """
+    hoder = m.get("_hoder") or {}
+    auto = str(hoder.get("auto-submitted") or "").strip().lower()
+    if auto and auto != "no":
+        return "autosvar"
+    if hoder.get("list-unsubscribe") or hoder.get("list-id"):
+        return "liste"
+    if str(hoder.get("precedence") or "").strip().lower() \
+            in ("bulk", "list", "junk"):
+        return "masseutsending"
+    lokal = (fra or "").strip().split("@")[0]
+    if lokal and _IKKE_SVAR.fullmatch(lokal):
+        return "noreply"
+    return None
+
+
+def _autopost_pa() -> bool:
+    return (os.environ.get("DISPONIT_AUTOPOST", "").strip().lower() != "av")
+
+
+def _klassifiser_automatisk(conn, tenant: str, m: dict) -> bool:
+    """Melder faktumet til M-17s dør (259). Dommen — handlingstypen, og at
+    et menneskes klassifisering aldri overstyres — står der, ikke her.
+
+    HVORFOR HER og ikke i broen (`epost._til_kundeservice`): `plan/epost.py`
+    er en sertifisert modulfil for M-6, og beviset er bundet til bytene.
+    Microsoft-veien har heller ikke hodene. Døren svarer `false` når
+    henvendelsen ikke finnes (broen er av, eller feilet).
+
+    I EGET SAVEPOINT, som broen: en feil her skal aldri koste meldingen.
+    """
+    if not _autopost_pa():
+        return False
+    fra = str(((m.get("from") or {}).get("emailAddress") or {})
+              .get("address") or "")
+    grunn = automatisk_grunn(m, fra)
+    if not grunn:
+        return False
+    from api.kundeservice import _utled
+    hid = _utled("henvendelse", tenant, f"epost:{m['id']}")
+    try:
+        with conn.transaction():
+            rad = conn.execute(
+                "SELECT m17_klassifiser_automatisk(%s,%s,%s)",
+                (tenant, hid, grunn)).fetchone()
+        return bool(rad and rad[0])
+    except Exception as e:                                  # noqa: BLE001
+        epost._log("epost_autopost_feilet", tenant=tenant,
+                   feil=type(e).__name__)
+        return False
+
+
 def tolk(raa: bytes, uidvalidity: int, uid: int) -> dict:
     """Rå e-post -> meldingen i Graph-formen `epost._lagre` leser.
 
@@ -433,6 +501,8 @@ def hent_en(conn, rad, *, kobler=Imap) -> dict:
             if epost._lagre(conn, tenant, kilde_id, m, m.pop("_kropp"),
                             "text"):
                 ut["nye"] += 1
+                if _klassifiser_automatisk(conn, tenant, m):
+                    ut["automatiske"] = ut.get("automatiske", 0) + 1
             # CURSOREN FLYTTES MED HVER MELDING, i samme transaksjon som
             # raden: et avbrudd midt i runden mister ingenting og
             # henter ingenting to ganger.

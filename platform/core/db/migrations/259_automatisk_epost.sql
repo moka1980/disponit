@@ -12,12 +12,13 @@
 -- navngitt stille avsender ville gjort, og blir aldri et ubesvart-funn.
 --
 -- HVA SOM ER «AUTOMATISK» avgjøres av FAKTA I MELDINGEN, lest av
--- innhenteren (`plan/epost.py`, `automatisk_grunn`): listehoder
+-- IMAP-innhenteren (`plan/epost_imap.py`, `automatisk_grunn`): listehoder
 -- (`List-Unsubscribe`, `List-Id`), `Auto-Submitted`, `Precedence: bulk`,
 -- eller en avsender som heter `noreply@…`. Ingen modell, ingen gjetning
 -- om innholdet. Grunnen følger med inn i evidensen.
 --
--- BROEN DØMMER FORTSATT IKKE (203): den melder et faktum til denne døren,
+-- BROEN ER URØRT og dømmer fortsatt ikke (203). Innhenteren melder et
+-- faktum til denne døren etter at broen har tatt meldingen imot,
 -- og dommen — hvilken handlingstype, og at et menneskes klassifisering
 -- aldri overstyres — står her, i M-17.
 --

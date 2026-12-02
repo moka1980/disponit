@@ -814,8 +814,7 @@ def test_automatisk_er_det_meldingen_selv_sier():
     """Rene fakta i meldingen — aldri innholdet. MUTASJONER: la et brev
     som NEVNER «noreply» i teksten telle, la `Auto-Submitted: no` telle,
     la «svar@» treffe «ikke-svar»-mønsteret."""
-    from plan.epost import automatisk_grunn
-    from plan.epost_imap import tolk
+    from plan.epost_imap import automatisk_grunn, tolk
 
     def grunn(fra, **hoder):
         m = tolk(_raa(fra=fra, hoder=hoder,
@@ -836,7 +835,7 @@ def test_automatisk_er_det_meldingen_selv_sier():
                 "NoReply+abc@x.example", "do_not_reply@x.example",
                 "ikke-svar@kommune.example", "MAILER-DAEMON@x.example"):
         assert grunn(f"System <{adr}>") == "noreply", adr
-    # Microsoft-veien har ingen hoder: bare avsenderen teller der.
+    # Uten hoder teller bare avsenderen.
     assert automatisk_grunn({}, "kari@nordvik.example") is None
     assert automatisk_grunn({}, "noreply@nordvik.example") == "noreply"
 
@@ -882,6 +881,7 @@ def test_automatisk_epost_klassifiseres_idet_den_kommer_inn(
         res = kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
                             sender=lambda *a: None)
         assert _mine(res, kid)[0]["nye"] == 3, res
+        assert _mine(res, kid)[0]["automatiske"] == 2, res
         assert dom("kunde") is None
         assert dom("liste") == ("nyhetsbrev", "regel", "agent:autopost")
         assert dom("noreply") == ("til_info", "regel", "agent:autopost")
