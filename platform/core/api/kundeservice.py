@@ -58,6 +58,7 @@ noen to ganger.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import uuid as uuidlib
 
@@ -101,6 +102,9 @@ _AAD_KOE = b"m17:unntakskoe"
 #: 160: avsenderadressen, kryptert med tenantens DEK. Klartekst lever i
 #: forespørselen og i claim-svaret til eiermodulen — aldri i basen.
 _AAD_AVSENDER = b"m17:avsender"
+
+
+_HASH = re.compile(r"[0-9a-f]{64}")
 
 
 def _avsendermaske(adresse: str) -> str:
@@ -278,6 +282,17 @@ def svar_for(conn, tenant: str, *, med_emne: bool = False) -> dict:
         emner = _koens_emner(conn, tenant)
         for rad in koe:
             rad["emne"] = emner.get(rad["henvendelse_id"])
+        # NAVNET PÅ AVSENDEREN, for den som alt får se emnet (eier 2/12:
+        # køen viste «e****@gmail.com» mens E-post-siden viste navnet på
+        # samme melding). Det leses fra e-posten saken kom fra, i
+        # øyeblikket — ingenting nytt lagres, og uten innholdsscopet er
+        # køen som før: masken, aldri adressen.
+        navnene = avsendernavn_for(conn, tenant, [
+            r["ekstern_ref"] for r in koe
+            if r["kanal"] == "epost" and r["ekstern_ref"]])
+        for rad in koe:
+            rad["avsender_navn"] = (navnene.get(rad["ekstern_ref"])
+                                    if rad["kanal"] == "epost" else None)
     # ARC B (163): avsenderprofilen — navnet plattformen svarer i.
     a = conn.execute("SELECT * FROM m17_avsenderprofilen(%s)",
                      (tenant,)).fetchone()
@@ -339,6 +354,34 @@ def postbokser_for(conn, tenant: str, refs: list) -> dict:
             (tenant, refs)).fetchall():
         if kan_svare(scope):
             ut[str(ref)] = postboks
+    return ut
+
+
+def avsendernavn_for(conn, tenant: str, refs: list) -> dict:
+    """{leverandørens melding-id: avsenderens navn, ellers adressen} for
+    de levende e-postene bak køens saker. En melding som er slettet eller
+    ikke lar seg lese, mangler i svaret — flaten viser da masken."""
+    from db import kryptering
+    refs = sorted({str(r) for r in refs if r})
+    if not refs:
+        return {}
+    ut, nokler = {}, {}
+    for ref, ct, nonce, key_id in conn.execute(
+            "SELECT leverandor_melding_id, kropp_kryptert, nonce, key_id"
+            "  FROM epost_melding"
+            " WHERE tenant = %s AND leverandor_melding_id = ANY(%s)"
+            "   AND slettet_ts IS NULL AND kropp_kryptert IS NOT NULL",
+            (tenant, refs)).fetchall():
+        try:
+            if key_id not in nokler:
+                nokler[key_id] = kryptering.hent_dek(conn, tenant, key_id)
+            p = kryptering.dekrypter(nokler[key_id], bytes(ct), bytes(nonce),
+                                     tenant, key_id)
+        except Exception:                                   # noqa: BLE001
+            continue
+        navn = str((p or {}).get("fra_navn") or (p or {}).get("fra") or "")
+        if navn.strip():
+            ut[str(ref)] = navn.strip()[:120]
     return ut
 
 
@@ -824,6 +867,13 @@ def sett_stilleregler_endepunkt(tjeneste, request):
                 if not _DOMENE.fullmatch(monster):
                     raise _Avbrudd(_feil("request_feilformet", rid,
                         detalj=f"regler[{i}].monster: ikke et domene"))
+            elif _HASH.fullmatch(monster.strip()):
+                # EN ADRESSEREGEL SOM ALT FINNES kommer tilbake som hashen
+                # (adressen ble aldri lagret), og «Gjør avsenderen stille»
+                # fra en sak sender sakens `avsender_hash`. Kravet om «@»
+                # gjorde at et sett med én adresseregel aldri kunne lagres
+                # på nytt — verken for å legge til eller fjerne en annen.
+                monster = monster.strip()
             else:
                 if "@" not in monster or monster.index("@") == 0:
                     raise _Avbrudd(_feil("request_feilformet", rid,

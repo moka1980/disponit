@@ -8,7 +8,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
-import { visEpost, settNavigasjonForTest, lesbarTekst }
+import { visEpost, settNavigasjonForTest, lesbarTekst, settOppfriskForTest }
   from "../static/js/flater/epost.js";
 
 settI18nForTest(NB, "nb");
@@ -1122,4 +1122,42 @@ test("Epost: valget om eldre e-post vises bare der det kan brukes",
   await vent(() => venter.textContent.includes(t("ui.epost.eldre.venter_alt")));
   assert.ok(venter.textContent.includes(t("ui.epost.eldre.venter_alt")));
   assert.equal(knappMed(venter, t("ui.epost.eldre.tretti")), undefined);
+});
+
+// MUTASJONEN SOM DREPER DENNE: fjern oppfriskningen — da står «hentes ved
+// neste runde» til kunden laster siden selv (eiers bilde 2/12).
+test("Epost: siden henter seg selv på nytt mens eldre e-post hentes",
+    async () => {
+  settOppfriskForTest(5);
+  try {
+    SVAR = { "/v1/epost/kilder":
+        { kilder: [{ ...IMAPKILDE, historikk_onske: "30d" }] },
+      "/v1/epost/meldinger": { meldinger: [] } };
+    KALL.length = 0;
+    const h = nyHoved();
+    visEpost(h, ctx({ scopes: ["epost:read", "epost:kilde:administrer"] }));
+    await vent(() => h.textContent.includes(t("ui.epost.eldre.venter_30d")));
+    // Runden har gått: ønsket er borte.
+    SVAR = { "/v1/epost/kilder": { kilder: [IMAPKILDE] },
+      "/v1/epost/meldinger": { meldinger: [] } };
+    for (let i = 0; i < 100 && !knappMed(h, t("ui.epost.eldre.tretti")); i++) {
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    assert.ok(knappMed(h, t("ui.epost.eldre.tretti")),
+      "siden ble ikke hentet på nytt");
+    // …og én gang til etterpå, så meldingene fra samme runde kommer med.
+    const etter = KALL.filter((k) => k.url === "/v1/epost/kilder").length;
+    for (let i = 0; i < 100 && KALL.filter(
+        (k) => k.url === "/v1/epost/kilder").length <= etter; i++) {
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    assert.ok(KALL.filter((k) => k.url === "/v1/epost/kilder").length > etter);
+    // Så stopper den: ingenting venter.
+    const stille = KALL.filter((k) => k.url === "/v1/epost/kilder").length;
+    await new Promise((r) => setTimeout(r, 60));
+    assert.equal(KALL.filter((k) => k.url === "/v1/epost/kilder").length,
+      stille);
+  } finally {
+    settOppfriskForTest(20000);
+  }
 });

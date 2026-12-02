@@ -110,6 +110,9 @@ export function kortref(ref) {
 
 /** Avsenderen slik listen kan vise den: masken, aldri adressen. */
 export function avsenderTekst(h) {
+  // Navnet følger bare med for den som alt får se emnet (innholdsscopet);
+  // ellers masken, aldri adressen.
+  if (h.avsender_navn) return h.avsender_navn;
   return h.har_avsender && h.avsender_maske
     ? h.avsender_maske
     : t("ui.kundeservice.avsender.ukjent");
@@ -284,8 +287,8 @@ function metaBrikker(h) {
   const brikke = (tekst) => el("li", { class: "brikke brikke-tekst",
                                        text: tekst });
   const ut = [
-    brikke(h.har_avsender && h.avsender_maske
-      ? h.avsender_maske : t("ui.kundeservice.avsender.mangler")),
+    brikke(h.avsender_navn || (h.har_avsender && h.avsender_maske
+      ? h.avsender_maske : t("ui.kundeservice.avsender.mangler"))),
     brikke(`${t(`ui.kundeservice.kanal.${h.kanal}`)} · `
       + `${h.mottatt.slice(0, 10)} · ${alderTekst(h.alder_dogn)}`),
     brikke(klassifiseringTekst(h)),
@@ -1151,6 +1154,43 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
     kvitter(kvittering);
     await last();
   };
+  // ÉN KNAPP FOR DET SOM ALDRI TRENGER SVAR (eier 2/12: varsler fra
+  // Google ble åpne henvendelser). Avsenderen legges til i firmaets
+  // egne stille avsendere — samme regel som under «Innstillinger», satt
+  // herfra med ett trykk. Hele settet sendes, som ellers.
+  const stillrad = el("div", { class: "knapperad" });
+  const tegnStill = (h) => {
+    sett(stillrad);
+    if (!harScope(ctx, "bestilling:opprett") || !h.avsender_hash
+        || !h.har_avsender) return;
+    const knapp = el("button", { type: "button", class: "knapp liten",
+      text: t("ui.kundeservice.stille.gjor") });
+    const feil = el("span", { role: "alert" });
+    knapp.addEventListener("click", async () => {
+      knapp.disabled = true;
+      feil.textContent = "";
+      try {
+        const d = await hentStilleregler();
+        const fra = (d.regler || []).map((r) => ({ art: r.art,
+          monster: r.monster, handlingstype: r.handlingstype }));
+        if (!fra.some((r) => r.art === "adresse"
+                             && r.monster === h.avsender_hash)) {
+          fra.push({ art: "adresse", monster: h.avsender_hash,
+                     handlingstype: "til_info" });
+        }
+        await settStilleregler(fra, nyIdempotensnokkel());
+        const ok = t("ui.kundeservice.stille.gjort");
+        meldLive(ok);
+        kvitter(ok);
+        await last();
+      } catch (e) {
+        knapp.disabled = false;
+        if (e instanceof UautorisertFeil) { ctx.paaUautorisert(); return; }
+        feil.textContent = t("ui.kundeservice.feil.generell");
+      }
+    });
+    stillrad.append(knapp, feil);
+  };
   const tegnTildeling = (h) => {
     hvem.textContent = h.tildelt
       ? t("ui.kundeservice.tildelt.har").replace("{navn}", hvemTekst(h))
@@ -1201,7 +1241,7 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
     // lagre. Svaret er det man gjør oftest og står øverst til høyre;
     // det sjeldne — unntakskøen og lukkingen — ligger sammenklappet.
     hode.append(el("h4", { text: t("ui.kundeservice.skjema.klassifisering") }),
-                kSkjema);
+                kSkjema, stillrad);
     rutenett.append(el("aside", { class: "hv-handlinger" },
       el("h4", { text: t("ui.kundeservice.skjema.utkast_tittel") }),
       uSkjema,
@@ -1294,6 +1334,7 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
     node: boks,
     async apne(h) {
       gjeldende = h;
+      tegnStill(h);
       lagret = null;
       settApen(h.henvendelse_id);
       visKoe(false);
@@ -1672,14 +1713,20 @@ export function visKundeservice(hoved, ctx) {
       const koseksjon = el("section", { class: "kpi-kort" },
         el("h2", { text: t("ui.kundeservice.koe.tittel") }),
         koblokk, detalj.node);
+      // FEM FANER, IKKE SJU (eier 2/12). Det man setter opp én gang —
+      // hvem svarene sendes fra, og hvem som aldri trenger svar — står
+      // samlet under «Innstillinger». Bare seksjoner som er DIREKTE barn
+      // med egen `h2` blir faner (seksjonsfaner.js).
+      const innstillinger = el("section", { class: "kpi-kort ks-innstillinger" },
+        el("h2", { text: t("ui.kundeservice.innstillinger") }),
+        avsenderSeksjon(d.avsenderprofil, s, ctx, last, kvitter),
+        harScope(ctx, "bestilling:opprett")
+          ? avsenderSkjema(ctx, last, kvitter, d.avsenderprofil) : null,
+        stilleSeksjon(ctx, last, kvitter));
       const deler = [oversikt, koseksjon,
                      sendteSeksjon(ctx),
                      svarmalSeksjon(ctx, kvitter),
-                     avsenderSeksjon(d.avsenderprofil, s, ctx, last, kvitter),
-                     stilleSeksjon(ctx, last, kvitter)];
-      if (harScope(ctx, "bestilling:opprett")) {
-        deler.push(avsenderSkjema(ctx, last, kvitter, d.avsenderprofil));
-      }
+                     innstillinger];
       sett(kropp, ...deler);
       // GJENÅPNE PANELET på raden som sto åpen. Finnes den ikke lenger
       // i listen — avsluttet, eller falt utenfor avkortingen — slippes

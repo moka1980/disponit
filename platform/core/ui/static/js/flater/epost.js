@@ -23,6 +23,10 @@ import { Bekreftelsesdialog, Detaljpanel } from "../dialog.js";
 import { medStatus, flateHode } from "./felles.js";
 
 const ADMINSCOPE = "epost:kilde:administrer";
+// Hvor ofte siden ser etter mens eldre e-post hentes (runden går hvert
+// femte minutt). Kan settes av testene.
+let OPPFRISK_MS = 20000;
+export function settOppfriskForTest(ms) { OPPFRISK_MS = ms; }
 // SVARVEIEN HAR SITT EGET SCOPE (088), og det er ikke kildens.
 // Flaten gatet hele svarseksjonen på `ADMINSCOPE` mens alle tre
 // endepunktene bak den krever `epost:utkast:behandle` — så en økt med
@@ -510,6 +514,8 @@ export function visEpost(hoved, ctx) {
   // postboksfeltet står urørt (038-regelen): et tapt svar + nytt klikk
   // REPLAYer samme authorize-URL i stedet for å utstede state nummer to.
   let idemnokkel = nyIdempotensnokkel();
+  let oppfriskning = null;
+  let ventet = false;
 
   const tegn = () => medStatus(hoved, ctx,
     async () => {
@@ -525,6 +531,24 @@ export function visEpost(hoved, ctx) {
           if (e instanceof UautorisertFeil) throw e;
           meldinger[k.kilde_id] = null;
         }
+      }
+      // 257: MENS ELDRE E-POST ER BEDT OM, henter siden seg selv på nytt
+      // — ellers står «hentes ved neste runde» til kunden laster siden
+      // (eiers bilde 2/12). Én ventende oppfriskning om gangen, og bare
+      // så lenge denne flaten fortsatt er den som vises. Etter at ønsket
+      // er borte, hentes det én gang til: runden som nullet det, kan ha
+      // lagret meldinger etter at vi leste.
+      const venter = (d.kilder || []).some((k) => k.historikk_onske);
+      if ((venter || ventet) && !oppfriskning) {
+        ventet = venter;
+        oppfriskning = setTimeout(() => {
+          oppfriskning = null;
+          // Flaten kan være forlatt eller revet i mellomtiden.
+          if (hoved.isConnected && eierSkjermen()) tegn();
+        }, OPPFRISK_MS);
+        // Utenfor nettleseren (testene) skal en ventende oppfriskning
+        // aldri holde prosessen i live.
+        if (oppfriskning && oppfriskning.unref) oppfriskning.unref();
       }
       return { ...d, meldinger };
     },

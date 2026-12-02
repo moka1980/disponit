@@ -3320,7 +3320,7 @@
   "ui.kundeservice.tema.teknisk": "Technical",
   "ui.kundeservice.tittel": "Customer service",
   "ui.kundeservice.uklassifisert": "not classified",
-  "ui.kundeservice.undertittel": "The enquiry queue. The register sends nothing - it classifies, proposes a draft, and lets a person decide what goes out.",
+  "ui.kundeservice.undertittel": "Enquiries from your customers. Nothing is sent until one of you has approved the reply.",
   "ui.kundeservice.utkast_brukt": "used",
   "ui.kundeservice.utkast_godkjent": "Approved - the platform sends within the policy.",
   "ui.kundeservice.utkast_ok": "The draft has been decided.",
@@ -7839,5 +7839,9 @@
   "ui.epost.eldre.venter_30d": "Email from the last 30 days is fetched on the next round, within five minutes.",
   "ui.epost.eldre.venter_alt": "The whole mailbox is fetched from the next round, within five minutes, about 300 messages an hour.",
   "ui.epost.eldre.bedt_om": "Older email is fetched on the next round.",
-  "ui.epost.eldre.feilet": "Could not request older email. Try again."
+  "ui.epost.eldre.feilet": "Could not request older email. Try again.",
+  "ui.kundeservice.innstillinger": "Settings",
+  "ui.kundeservice.stille.gjor": "Needs no reply — make the sender quiet",
+  "ui.kundeservice.stille.gjort": "The sender is quiet. Email from there goes under “For information” from the next round.",
+  "ui.firma.godkjenning": "Approval"
 }

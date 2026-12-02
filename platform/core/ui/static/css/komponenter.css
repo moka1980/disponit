@@ -1984,9 +1984,20 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   align-items: end; }
 .lf-orgrad .felt { flex: 0 1 16rem; display: grid; gap: var(--sp-1);
   min-width: min(12rem, 100%); }
-.lf-valg { display: flex; flex-wrap: wrap; gap: var(--sp-3) var(--sp-5);
-  align-items: end; }
-.lf-valg .felt { display: grid; gap: var(--sp-1); min-width: 12rem; }
+.lf-valg { display: grid; gap: var(--sp-3) var(--sp-5);
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  align-items: start; max-width: 44rem; }
+.lf-valg .felt { display: grid; gap: var(--sp-1); min-width: 0; }
+.lf-kryss { display: flex; flex-wrap: wrap; gap: var(--sp-2) var(--sp-5); }
+.lf-oppsett > .hjelpetekst { margin: 0; max-width: 44rem; }
+/* En liste av avkryssingsvalg under hverandre, med luft (invitasjonen). */
+.valgliste { display: grid; gap: var(--sp-2); border: 0; padding: 0;
+  margin: 0; }
+.valgliste > legend { padding: 0; margin-bottom: var(--sp-2);
+  font-weight: 600; }
+/* Kundeservice → Innstillinger: tre deler i én fane, uten kort i kort. */
+.ks-innstillinger > .kpi-kort { border: 0; padding: 0; box-shadow: none;
+  background: none; margin-top: var(--sp-5); }
 .lf-funnet { margin: 0; font-weight: 600; }
 
 /* Pliktkatalogen i plattformadmin (237): ett kort per plikt. */

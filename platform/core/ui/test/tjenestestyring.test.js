@@ -238,3 +238,34 @@ test("kundens firmaside er faner uten modulprat", async () => {
   const brudd = await alvorligeBrudd(hoved, { fragment: true });
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));
 });
+
+test("kundens skall viser e-posten, aldri bruker-id-en", () => {
+  const brett = nyttBrett();
+  const ruter = byggRuter({ scopes: ADMINSCOPES, tjenester: STANDARD,
+    plattformeier: false });
+  const ren = AppShell({ tenant: "acme", sprak: "nb", aktiv: "oversikt",
+    renMeny: true, ruter, epost: "kari@acme.example",
+    brukerId: "bid_d2fc61c1dc8245c4" });
+  brett.append(ren.rot);
+  assert.equal(ren.rot.querySelector(".skall-bruker-id"), null);
+  assert.ok(ren.rot.querySelector(".skall-bruker").title
+    .includes("bid_d2fc61c1dc8245c4"));
+  assert.ok(!ren.rot.querySelector(".skall-topp").textContent
+    .includes("bid_"));
+});
+
+test("firmasiden: fanen heter Godkjenning, og rollene i invitasjonen er valg",
+    () => {
+  const brett = nyttBrett();
+  const hoved = document.createElement("main");
+  brett.append(hoved);
+  visKundeadmin(hoved, { tenant: "acme", scopes: ["firma:inviter",
+    "policy:read"], tjenester: STANDARD, plattformeier: false, moduler: [] });
+  const faner = [...hoved.querySelectorAll(
+    ".kpi-kort-liste.en-kolonne > section > h2")].map((h) => h.textContent);
+  assert.deepEqual(faner, [t("ui.firma.brukere"), t("ui.firma.godkjenning")]);
+  const valg = [...hoved.querySelectorAll(".valgliste label.avkryssing")];
+  assert.equal(valg.length, 5);
+  assert.equal(valg[0].textContent, "Leser");
+  assert.ok(valg.every((l) => l.querySelector("input[type=checkbox]")));
+});

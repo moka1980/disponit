@@ -1620,3 +1620,69 @@ test("Kundeservice: ukjent avsender kobles til en kunde fra saken — ny eller e
     assert.ok(lese.textContent.includes(
       t("ui.kundeservice.kobling.ukjent_avsender")));
   });
+
+// RYDDINGEN 2/12. Mutasjoner som dreper disse: la de tre oppsettsdelene
+// bli egne faner igjen, vis masken når navnet følger med, send bare den
+// nye regelen (da slettes de gamle), vis knappen uten skriverett.
+test("Kundeservice: fem faner — oppsettet står samlet under Innstillinger",
+  async () => {
+    SVAR = fullSvar();
+    const h = nyHoved();
+    visKundeservice(h, ctx());
+    await vent(() => h.querySelectorAll("table tbody tr").length === 2);
+    const faner = [...h.querySelectorAll(
+      ".kpi-kort-liste.en-kolonne > section > h2")].map((x) => x.textContent);
+    assert.deepEqual(faner, [t("ui.kundeservice.oversikt.tittel"),
+      t("ui.kundeservice.koe.tittel"), t("ui.kundeservice.sendte.tittel"),
+      t("ui.kundeservice.mal.tittel"), t("ui.kundeservice.innstillinger")]);
+    const inn = h.querySelector(".ks-innstillinger");
+    assert.ok(inn.textContent.includes(t("ui.kundeservice.stille.tittel")));
+    assert.ok(inn.textContent.includes(t("ui.kundeservice.avsender.tittel")));
+  });
+
+test("Kundeservice: navnet vises når det følger med, ellers masken", () => {
+  assert.equal(avsenderTekst({ har_avsender: true,
+    avsender_maske: "k****@acme.example", avsender_navn: "Kari Hansen" }),
+    "Kari Hansen");
+  assert.equal(avsenderTekst({ har_avsender: true,
+    avsender_maske: "k****@acme.example", avsender_navn: null }),
+    "k****@acme.example");
+});
+
+test("Kundeservice: ett trykk gjør avsenderen stille, og de gamle reglene står",
+  async () => {
+    const GAMMEL = { regel_id: "r1", art: "domene", monster: "nyhet.example",
+      handlingstype: "nyhetsbrev" };
+    SVAR = { ...fullSvar(),
+      "/v1/kundeservice": { ...KOEN, koe: [{ ...KOEN.koe[0],
+        har_avsender: true, avsender_maske: "g****@google.example" }] },
+      "/v1/kundeservice/stilleregler": { regler: [GAMMEL] } };
+    SISTE = null;
+    const h = nyHoved();
+    visKundeservice(h, ctx());
+    await vent(() => h.querySelectorAll("table tbody tr").length === 1);
+    [...h.querySelectorAll("tbody button")].find(
+      (b) => b.textContent === t("ui.kundeservice.knapp.apne")).click();
+    const finn = () => [...h.querySelectorAll("button")].find(
+      (b) => b.textContent === t("ui.kundeservice.stille.gjor"));
+    await vent(() => finn());
+    finn().click();
+    await vent(() => SISTE !== null);
+    assert.equal(SISTE.sti, "/v1/kundeservice/stilleregler");
+    assert.deepEqual(SISTE.kropp.regler, [
+      { art: "domene", monster: "nyhet.example", handlingstype: "nyhetsbrev" },
+      { art: "adresse", monster: "a".repeat(64), handlingstype: "til_info" }]);
+    assert.ok(SISTE.headers["Idempotency-Key"]);
+
+    // Uten skriverett finnes knappen ikke.
+    SVAR = { ...SVAR };
+    const les = nyHoved();
+    visKundeservice(les, ctx(["decisions:read", "kundeservice:innhold"]));
+    await vent(() => les.querySelectorAll("table tbody tr").length === 1);
+    const apne = [...les.querySelectorAll("tbody button")].find(
+      (b) => b.textContent === t("ui.kundeservice.knapp.apne"));
+    if (apne) apne.click();
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal([...les.querySelectorAll("button")].find(
+      (b) => b.textContent === t("ui.kundeservice.stille.gjor")), undefined);
+  });

@@ -18,6 +18,7 @@ MUTASJONER SOM DREPER DENNE: la første runde hente alt (2), fjern
 igjen etter en usikker SMTP-feil (5), lagre før innloggingen er prøvd (6).
 """
 import inspect
+import json
 import secrets
 
 import pytest
@@ -716,3 +717,88 @@ def test_tilkoblingen_prover_innloggingen_for_noe_lagres(
     les, _ = token(rolle="leser", scopes=("epost:read",))
     assert _koble(klient, les, {"postboks": postboks,
                                 "passord": PASSORD}).status_code == 403
+
+
+# ---------------------------------------------------------------------------
+# Ryddingen 2/12: køen viser navnet, og en adresseregel kan lagres på nytt.
+# ---------------------------------------------------------------------------
+
+@pg_plan
+def test_koen_viser_avsenderens_navn_bare_med_innholdsscopet(
+        migrator, miljo, app, klient, token, monkeypatch):
+    """Eier 2/12: køen viste «e****@…» mens E-post-siden viste navnet på
+    samme melding. MUTASJONEN SOM DREPER DENNE: gi navnet til den som
+    ikke har `kundeservice:innhold`."""
+    from plan.epost_imap import kjor_en_runde
+    _m365(monkeypatch)
+    kid, _postboks, _dek = _imap_kilde(migrator)
+    boks = _Postboks()
+    pa = _pa()
+    try:
+        kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
+                      sender=lambda *a: None)
+        mid = f"<navn-{secrets.token_hex(5)}@mail.example>"
+        boks.legg_til(_raa(fra="Kari Nordvik <kari@nordvik.example>",
+                           emne="Tilbud", mid=mid))
+        res = kjor_en_runde(app.tjeneste, pa, kobler=boks.kobler(),
+                            sender=lambda *a: None)
+        assert _mine(res, kid)[0]["nye"] == 1, res
+    finally:
+        pa.close()
+
+    def koen(scopes):
+        tok, _ = token(rolle="admin", scopes=scopes)
+        r = klient.get("/v1/kundeservice",
+                       headers={"authorization": f"Bearer {tok}"})
+        assert r.status_code == 200, r.text
+        return [h for h in r.json()["koe"] if h["ekstern_ref"] == mid]
+
+    med = koen(("decisions:read", "kundeservice:innhold"))
+    assert len(med) == 1 and med[0]["avsender_navn"] == "Kari Nordvik"
+    assert med[0]["avsender_maske"] == "k****@nordvik.example"
+    uten = koen(("decisions:read",))
+    assert len(uten) == 1 and "avsender_navn" not in uten[0]
+    assert "Kari" not in json.dumps(uten[0])
+
+
+@pg
+def test_en_adresseregel_kan_lagres_paa_nytt_som_hash(
+        migrator, miljo, klient, token):
+    """«Gjør avsenderen stille» sender sakens `avsender_hash`, og en
+    regel som alt finnes kommer tilbake som hashen. Før ble begge avvist
+    med 400 (kravet om «@»), så et sett med én adresseregel kunne aldri
+    endres. MUTASJONEN: fjern hash-grenen i `sett_stilleregler`."""
+    import hashlib
+    tok, _ = token(rolle="admin",
+                   scopes=("decisions:read", "bestilling:opprett"))
+
+    def sett(regler):
+        return klient.post("/v1/kundeservice/stilleregler",
+                           json={"regler": regler}, headers={
+                               "authorization": f"Bearer {tok}",
+                               "Idempotency-Key": secrets.token_hex(16)})
+
+    def les():
+        r = klient.get("/v1/kundeservice/stilleregler",
+                       headers={"authorization": f"Bearer {tok}"})
+        assert r.status_code == 200, r.text
+        return sorted((x["art"], x["monster"], x["handlingstype"])
+                      for x in r.json()["regler"])
+    adr = f"Varsel-{secrets.token_hex(4)}@Leverandor.example"
+    h = hashlib.sha256(adr.strip().lower().encode()).hexdigest()
+    try:
+        r = sett([{"art": "adresse", "monster": adr}])
+        assert r.status_code in (200, 201), r.text
+        assert les() == [("adresse", h, "til_info")]
+        # Hele settet tilbake, med hashen — pluss en ny regel.
+        r = sett([{"art": "adresse", "monster": h, "handlingstype": "til_info"},
+                  {"art": "domene", "monster": "nyhet.example",
+                   "handlingstype": "nyhetsbrev"}])
+        assert r.status_code in (200, 201), r.text
+        assert les() == [("adresse", h, "til_info"),
+                         ("domene", "nyhet.example", "nyhetsbrev")]
+        # Noe som verken er adresse eller hash, er fortsatt feilformet.
+        assert sett([{"art": "adresse", "monster": "ikke-en-adresse"}]
+                    ).status_code == 400
+    finally:
+        sett([])
