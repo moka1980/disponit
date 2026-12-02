@@ -356,7 +356,54 @@ def bygg_bootstrap_policy(bransje: str, fullmakter: list[str]) -> dict:
         utvidelse = yaml.safe_load((rot / "utvidelser" / FULLMAKTER[navn])
                                    .read_text(encoding="utf-8"))
         policy = flett_utvidelse(policy, utvidelse)
-    return policy
+    return som_produksjon(policy)
+
+
+def som_produksjon(policy: dict) -> dict:
+    """ADR-013: bransjemalen er plattformens egen, kontrollert i CI, og
+    gjelder fra registreringen. Malfilene bærer `status: utkast` (riktig for
+    en MAL); det som skrives for et firma, er en policy i produksjon."""
+    return {**policy, "meta": {**policy["meta"], "status": "produksjon"}}
+
+
+def loft_urort_mal(conn, tenant: str) -> bool:
+    """Firmaet som ALT står på en urørt bransjemal merket noe annet enn
+    `produksjon` (registrert før ADR-013), får den løftet — gjennom samme
+    dør som gjenvalget (208/258), med samme vilkår: én aktiv bootstrap-rad,
+    ingen utkast, ingen attestasjon. Innholdet er det samme; bare
+    `meta.status` byttes. -> True hvis noe ble skrevet (kalleren committer).
+
+    Tenantkonteksten må være satt. Et firma som har gått den styrte veien,
+    røres ikke: døren nekter, og vi spør ikke engang."""
+    from api.policyregister import innholds_hash
+    from policy_validator.schema import valider_ny_policy
+
+    rader = conn.execute(
+        "SELECT innhold, status, aktiv, aktiveringskilde FROM policyer"
+        " WHERE tenant=%s", (tenant,)).fetchall()
+    if len(rader) != 1:
+        return False
+    innhold, status, aktiv, kilde = rader[0]
+    if not aktiv or kilde != "bootstrap" or status == "produksjon":
+        return False
+    if isinstance(innhold, (str, bytes)):
+        innhold = json.loads(innhold)
+    if not isinstance(innhold, dict) \
+            or not isinstance(innhold.get("meta"), dict):
+        return False
+    historikk = conn.execute(
+        "SELECT EXISTS (SELECT 1 FROM policyutkast WHERE tenant=%s)"
+        " OR EXISTS (SELECT 1 FROM aktiveringsattestasjon WHERE tenant=%s)",
+        (tenant, tenant)).fetchone()[0]
+    if historikk:
+        return False
+    ny = som_produksjon(innhold)
+    if valider_ny_policy(ny):
+        return False
+    conn.execute("SELECT firma_bootstrap_gjenvalg(%s,%s,%s)",
+                 (tenant, innholds_hash(ny),
+                  json.dumps(ny, ensure_ascii=False)))
+    return True
 
 
 def _fullmakter_for_bransje() -> dict[str, list[str]]:

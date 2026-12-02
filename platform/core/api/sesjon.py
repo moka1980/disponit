@@ -722,6 +722,7 @@ def sesjon_hvem(tjeneste, request: Request) -> Response:
         if prin is None:
             return _feilsvar("sesjon_ugyldig", rid)
         tenant, bid, scopes, utloper, roller, epost = prin
+        _loft_malen(tjeneste, conn, tenant, bid, rid)
         return kanonisk_json(
             {"tenant": tenant, "bruker_id": bid, "scopes": sorted(scopes),
              "roller": sorted(roller), "epost": epost,
@@ -740,6 +741,32 @@ def sesjon_hvem(tjeneste, request: Request) -> Response:
              "utloper": utloper, "request_id": rid}, 200, {"x-request-id": rid})
     finally:
         tjeneste.pool.gi_tilbake(conn)
+
+
+def _loft_malen(tjeneste, conn, tenant: str, bid: str, rid: str) -> None:
+    """ADR-013: et firma som står på en urørt bransjemal fra FØR malene
+    ble født som `produksjon`, får den løftet første gang noen i firmaet
+    åpner appen. Skallet henter `/v1/sesjon` ved hver oppstart, så dette
+    er stedet hvert firma i bruk garantert kommer innom. Ett oppslag når
+    det ikke er noe å gjøre; en feil her skal aldri stoppe innloggingen."""
+    import psycopg
+
+    from db.pg import sett_kontekst
+
+    from . import firmaregistrering
+
+    if not tenant or tenant.startswith("_"):
+        return
+    try:
+        sett_kontekst(conn, tenant, f"bruker:{bid}", rid)
+        if firmaregistrering.loft_urort_mal(conn, tenant):
+            conn.commit()
+            tjeneste.logg.hendelse("bransjemal_loftet", rid, tenant,
+                                   art="drift", aktor=f"bruker:{bid}")
+        else:
+            conn.rollback()
+    except psycopg.Error:
+        conn.rollback()
 
 
 def _leverandoren_hennes(conn, bid: str) -> str | None:
