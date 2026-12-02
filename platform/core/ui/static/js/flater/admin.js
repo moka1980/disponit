@@ -8,7 +8,7 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          settPliktmal, settPliktfrist, slettPliktfrist,
          settPliktveiledning, hentOppstartssteg, settOppstartssteg,
          sendTestvarsel, hentRegelendringer, settRegelendring,
-         slettRegelendring, hentTjenester, settTjeneste,
+         slettRegelendring, hentTjenester, hentKi, settKi, testKi, settTjeneste,
          settFirmatjeneste }
   from "../api.js";
 import { tekstTilNoder } from "./juridisk.js";
@@ -950,6 +950,118 @@ export function tjenesteseksjon(ctx) {
   return boks;
 }
 
+// KI-MODELLER (260). Eier 2/12: «vi må ha flere modeller, ikke bare
+// Claude». Ett kort per leverandør: nøkkel, modell, av/på og rekkefølge —
+// og «Test», så eieren ser at det virker FØR noe slås på.
+//
+// NØKKELEN SKRIVES INN HER OG VISES ALDRI IGJEN. Feltet er tomt hver gang;
+// står det en nøkkel lagret, sier kortet det med ord.
+export function kiseksjon(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "ki-tittel" });
+  boks.hidden = true;
+  const melding = el("p", { class: "melding", role: "status" });
+  const si = (tekst) => { melding.textContent = tekst; meldLive(tekst); };
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    si(t(e instanceof ApiFeil && e.status === 400
+      ? "ui.ki.feil.skjema" : "ui.plattform.feilet"));
+  };
+  const kort = (l, tegn) => {
+    const id = (f) => `ki-${l.leverandor}-${f}`;
+    const modell = el("input", { id: id("modell"), class: "felt-inp",
+      list: id("forslag"), autocomplete: "off", spellcheck: "false",
+      value: l.modell || "" });
+    const forslag = el("datalist", { id: id("forslag") },
+      ...(l.forslag || []).map((m) => el("option", { value: m })));
+    const nokkel = el("input", { id: id("nokkel"), class: "felt-inp",
+      type: "password", autocomplete: "off", spellcheck: "false",
+      placeholder: t(l.har_nokkel ? "ui.ki.nokkel_lagret"
+        : "ui.ki.nokkel_mangler") });
+    const aktiv = el("input", { type: "checkbox", id: id("aktiv") });
+    aktiv.checked = l.aktiv;
+    const rekke = el("select", { id: id("rekke"), class: "felt-inp" },
+      ...[1, 2, 3].map((n) => el("option", { value: String(n),
+        text: t(`ui.ki.rekke.${n}`) })));
+    rekke.value = String(Math.min(l.rekkefolge || 1, 3));
+    const lagre = el("button", { type: "submit", class: "knapp primar",
+      text: t("ui.ki.lagre") });
+    const test = el("button", { type: "button", class: "knapp",
+      text: t("ui.ki.test") });
+    const utfall = el("p", { class: "muted", role: "status" });
+    const form = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
+      el("h3", { text: t(`ui.ki.leverandor.${l.leverandor}`) }),
+      el("p", { class: "muted", text: (l.aktiv ? t("ui.ki.er_paa")
+        : t("ui.ki.er_av")) + " " + t("ui.ki.bruk")
+        .replace("{kall}", String(l.kall_30d))
+        .replace("{feil}", String(l.feil_30d))
+        .replace("{inn}", String(l.inn_30d))
+        .replace("{ut}", String(l.ut_30d)) }),
+      el("div", { class: "felt" },
+        el("label", { for: id("nokkel"), text: t("ui.ki.nokkel") }), nokkel,
+        el("p", { class: "hjelpetekst", text: t("ui.ki.nokkel_hjelp") })),
+      el("div", { class: "felt" },
+        el("label", { for: id("modell"), text: t("ui.ki.modell") }),
+        modell, forslag,
+        el("p", { class: "hjelpetekst",
+          text: t(`ui.ki.modell_hjelp.${l.leverandor}`) })),
+      el("div", { class: "felt" },
+        el("label", { for: id("rekke"), text: t("ui.ki.rekke") }), rekke),
+      el("label", { class: "avkryssing", for: id("aktiv") }, aktiv,
+        el("span", { text: t("ui.ki.aktiv") })),
+      el("div", { class: "knapperad" }, lagre, test), utfall);
+    form.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      const kropp = { leverandor: l.leverandor, aktiv: aktiv.checked,
+        modell: modell.value.trim(), rekkefolge: Number(rekke.value) };
+      // Tomt felt = behold nøkkelen som står. Verdien forlater feltet
+      // i samme øyeblikk som den er sendt.
+      if (nokkel.value.trim()) kropp.nokkel = nokkel.value.trim();
+      nokkel.value = "";
+      if (aktiv.checked && !kropp.modell) {
+        si(t("ui.ki.feil.modell")); modell.focus(); return;
+      }
+      if (aktiv.checked && !kropp.nokkel && !l.har_nokkel) {
+        si(t("ui.ki.feil.nokkel")); nokkel.focus(); return;
+      }
+      lagre.disabled = true;
+      settKi(kropp).then((d) => tegn(d, t("ui.ki.lagret")))
+        .catch((e) => { lagre.disabled = false; feil(e); });
+    });
+    test.addEventListener("click", () => {
+      test.disabled = true;
+      utfall.textContent = t("ui.ki.tester");
+      testKi(l.leverandor).then((d) => {
+        utfall.textContent = d.ok
+          ? t("ui.ki.test_ok").replace("{modell}", d.modell || "")
+            .replace("{ms}", String(d.ms))
+          : t(`ui.ki.kode.${d.kode}`, t("ui.ki.kode.leverandor_feil"));
+        meldLive(utfall.textContent);
+      }).catch((e) => { utfall.textContent = ""; feil(e); })
+        .finally(() => { test.disabled = false; });
+    });
+    return form;
+  };
+  const tegn = (d, kvittering) => {
+    sett(boks,
+      el("h2", { id: "ki-tittel", text: t("ui.ki.tittel") }),
+      el("p", { text: t("ui.ki.tekst")
+        .replace("{n}", String(d.dagsgrense || "")) }),
+      melding,
+      el("div", { class: "pk-maler" },
+        ...(d.leverandorer || []).map((l) => kort(l, tegn))));
+    melding.textContent = kvittering || "";
+    if (kvittering) meldLive(kvittering);
+    boks.hidden = false;
+  };
+  erPlattformeier()
+    .then((d) => {
+      if (!(d && d.eier === true)) return null;
+      return hentKi().then((x) => tegn(x));
+    })
+    .catch(feil);
+  return boks;
+}
+
 // KUNDENES TJENESTER (256). Velg et firma, kryss av hva det skal ha.
 // Krysset lagres med en gang — ingen «Lagre»-knapp å glemme. Et firma
 // uten egne kryss følger standardpakken.
@@ -1550,6 +1662,7 @@ export function visAdmin(hoved, ctx = {}) {
       regelseksjon(ctx),
       tjenesteseksjon(ctx),
       firmatjenesteseksjon(ctx),
+      kiseksjon(ctx),
       leverandorseksjon(ctx),
       juridiskseksjon(ctx),
       drift));

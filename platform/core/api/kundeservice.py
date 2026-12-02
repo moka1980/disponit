@@ -307,7 +307,15 @@ def svar_for(conn, tenant: str, *, med_emne: bool = False) -> dict:
     # ingenting er besvart; flaten sier det med ord, ikke med «0 min».
     mt = conn.execute("SELECT * FROM m17_maaltall(%s,%s)",
                       (tenant, MAALTALL_DOGN)).fetchone()
+    # 260: KAN FLATEN TILBY «FORESLÅ SVAR»? Firmaet har slått det på, og
+    # minst én leverandør er aktiv. Forslaget krever innholdsscopet, så
+    # uten det er svaret nei uansett.
+    ki_paa = False
+    if med_emne:
+        from . import ki as kimodul
+        ki_paa = kimodul.firmaets(conn, tenant)["tilgjengelig"]
     return {
+        "ki": {"tilgjengelig": ki_paa},
         "sammendrag": {
             "apne": s[0], "uklassifiserte": s[1], "i_unntakskoe": s[2],
             "kritiske": s[3], "apne_funn": s[4],
