@@ -78,7 +78,7 @@ function meldingsliste(ctx, kilde, alle, avkortet, hentDetalj,
   if (!meldinger.length) {
     boks.append(el("p", { class: "muted", text: t("ui.epost.meldinger.bare_slettede") }));
   }
-  const tabell = el("table", { class: "kpi-tabell" },
+  const tabell = el("table", { class: "kpi-tabell tabell-som-kort" },
     el("caption", { text: t("ui.epost.meldinger.caption")
       .replace("{postboks}", kilde.postboks) }));
   // EMNET FØRST (eiers merknad 11/9: «hele epost dashboardet er ikke
@@ -93,7 +93,10 @@ function meldingsliste(ctx, kilde, alle, avkortet, hentDetalj,
     el("th", { scope: "col", text: t("ui.epost.kolonne.handling") }))));
   const tbody = el("tbody");
   for (const m of meldinger) {
-    const knapp = el("button", { type: "button", text: t("ui.epost.meldinger.apne") });
+    // «Åpne» er det man gjør; den sto ustilet ved siden av en rød
+    // «Slett» som så ut som hovedvalget.
+    const knapp = el("button", { type: "button", class: "knapp liten primar",
+      text: t("ui.epost.meldinger.apne") });
     knapp.addEventListener("click", () => hentDetalj(m, kilde));
     // ÉN RAD, IKKE EN STABEL: handlingene hører sammen og står ved siden
     // av hverandre (eiers merknad 10/9).
@@ -101,7 +104,7 @@ function meldingsliste(ctx, kilde, alle, avkortet, hentDetalj,
     // Slettingen er forvaltning (`epost:kilde:administrer`) og enveis:
     // bak en bekreftelse, som kildedeaktiveringen.
     if (kanAdministrere) {
-      const slett = el("button", { class: "knapp fare", type: "button",
+      const slett = el("button", { class: "knapp liten fare", type: "button",
         text: t("ui.epost.meldinger.slett") });
       slett.addEventListener("click", () => paaSlett(m));
       handlinger.append(slett);
@@ -113,8 +116,10 @@ function meldingsliste(ctx, kilde, alle, avkortet, hentDetalj,
       el("th", { scope: "row" },
         el("span", { text: (m.emne || t("ui.epost.meldinger.uten_emne"))
           + (m.har_vedlegg ? " " + t("ui.epost.meldinger.vedlegg") : "") })),
-      el("td", { text: fra, title: m.fra || "" }),
-      el("td", {}, Tidspunkt(m.mottatt_ts, {})),
+      el("td", { text: fra, title: m.fra || "",
+        "data-ledetekst": t("ui.epost.meldinger.kolonne.fra") }),
+      el("td", { "data-ledetekst": t("ui.epost.meldinger.kolonne.mottatt") },
+        Tidspunkt(m.mottatt_ts, {})),
       el("td", {}, handlinger)));
   }
   tabell.append(tbody);
@@ -458,7 +463,9 @@ function kildetabell(kilder, kanAdministrere, paaDeaktiver) {
     return TomTilstand({ tittel: t("ui.epost.tom"),
       tekst: t("ui.epost.tom_tekst") });
   }
-  const tabell = el("table", { class: "kpi-tabell" },
+  // `tabell-som-kort`: på mobil blir hver postboks et kort, så
+  // «Deaktiver» ikke havner utenfor skjermen (komponenter.css).
+  const tabell = el("table", { class: "kpi-tabell tabell-som-kort" },
     el("caption", { text: t("ui.epost.kilder_caption") }));
   const hode = [
     el("th", { scope: "col", text: t("ui.epost.kolonne.postboks") }),
@@ -477,11 +484,16 @@ function kildetabell(kilder, kanAdministrere, paaDeaktiver) {
     // en skjermleser i de andre kolonnene hvilken boks verdien gjelder).
     const celler = [
       el("th", { scope: "row", text: k.postboks }),
-      el("td", { text: statusTekst(k.status) }),
-      el("td", {}, k.sist_hentet_ts
-        ? Tidspunkt(k.sist_hentet_ts, {})
-        : el("span", { text: t("ui.epost.aldri_hentet") })),
-      el("td", {}, Tidspunkt(k.opprettet, {})),
+      // `data-ledetekst`: på mobil står cellene under hverandre, og
+      // kolonneoverskriften følger med som ledetekst.
+      el("td", { "data-ledetekst": t("ui.epost.kolonne.status"),
+        text: statusTekst(k.status) }),
+      el("td", { "data-ledetekst": t("ui.epost.kolonne.sist_hentet") },
+        k.sist_hentet_ts
+          ? Tidspunkt(k.sist_hentet_ts, {})
+          : el("span", { text: t("ui.epost.aldri_hentet") })),
+      el("td", { "data-ledetekst": t("ui.epost.kolonne.opprettet") },
+        Tidspunkt(k.opprettet, {})),
     ];
     if (kanAdministrere) {
       // En deaktivert kilde har ingen handling — reaktivering finnes
@@ -492,7 +504,7 @@ function kildetabell(kilder, kanAdministrere, paaDeaktiver) {
         handling = el("span", { class: "muted",
           text: t("ui.epost.deaktivert") });
       } else {
-        handling = el("button", { class: "knapp fare", type: "button",
+        handling = el("button", { class: "knapp liten fare", type: "button",
           text: t("ui.epost.deaktiver") });
         handling.addEventListener("click", () => paaDeaktiver(k));
       }

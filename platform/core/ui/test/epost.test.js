@@ -382,6 +382,19 @@ test("Epost: meldingene vises per aktiv kilde — avsender, emne, slettefrist, r
   assert.ok(!listetabell.textContent.includes("<per@nordvik.example>"),
     "adressen står fortsatt i lista");
   // EMNET ER RADENS NAVN, altså det man leter etter — ikke tidspunktet.
+  // PÅ MOBIL BLIR RADENE KORT (komponenter.css): begge tabellene bærer
+  // klassen, og cellene bærer ledeteksten som da står foran verdien.
+  for (const tab of h.querySelectorAll("table")) {
+    assert.ok(tab.classList.contains("tabell-som-kort"), tab.className);
+  }
+  assert.deepEqual([...listetabell.querySelectorAll("tbody tr")][0]
+    ? [...listetabell.querySelector("tbody tr").querySelectorAll(
+      "td[data-ledetekst]")].map((c) => c.dataset.ledetekst)
+    : [], [t("ui.epost.meldinger.kolonne.fra"),
+    t("ui.epost.meldinger.kolonne.mottatt")]);
+  // «Åpne» er hovedvalget og ser slik ut; den sto ustilet.
+  assert.ok(listetabell.querySelector("tbody button").classList
+    .contains("primar"));
   const forsteRad = listetabell.querySelector("tbody th");
   assert.ok(forsteRad.textContent.includes("Befaring elbillader"),
     forsteRad.textContent);
