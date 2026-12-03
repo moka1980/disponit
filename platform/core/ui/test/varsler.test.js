@@ -534,3 +534,37 @@ test("Varsler: bekreftelsen er axe-ren og gir fokus til AVBRYT", async () => {
     "fokus sto ikke på avbryt");
   assert.equal((await alvorligeBrudd(h, { fragment: true })).length, 0);
 });
+
+// KUNDENS VARSLER HAR EN VEI TIL SIDEN (eier 3/12). Et varsel om nye
+// anbud sa «Åpne Anbud i Disponit» og hadde ingen knapp dit.
+test("varsler om treff og frister går til siden — uten ressurs-id i adressen",
+  async () => {
+    const { ruteFor } = await import("../static/js/flater/varsler.js");
+    assert.deepEqual(ruteFor({ art: "vakt_treff", ressurs_id: "vakt:anbud" }),
+      { rute: "anbudsvakt", side: true });
+    assert.deepEqual(ruteFor({ art: "vakt_treff",
+      ressurs_id: "vakt:nyefirma" }), { rute: "firmavakt", side: true });
+    assert.equal(ruteFor({ art: "vakt_treff", ressurs_id: "vakt:ukjent" }),
+      null);
+    assert.equal(ruteFor({ art: "pliktfrist" }).rute, "lovfrister");
+    assert.equal(ruteFor({ art: "motpart_endret" }).rute, "kundevakt");
+    assert.deepEqual(ruteFor({ art: "attestering_venter" }),
+      { rute: "policyadmin", side: false });
+    assert.equal(ruteFor({ art: "noe_annet" }), null);
+
+    const v = { ...VARSEL, id: 77, art: "vakt_treff", ressurs_type: "plikt",
+      ressurs_id: "vakt:tilskudd", tekstnokkel: "varsel.vakt.tilskudd",
+      parametre: { antall: 1, tittel: "Næringsfond" } };
+    SVAR = { "/v1/varsel": { varsler: [v], uleste: 1,
+      kanal: "epost_og_portal" } };
+    const h = nyHoved();
+    visVarsler(h, ctx());
+    await vent(() => h.querySelector(".varselrad"));
+    // Teksten tåler ÉN: «1 nye støtteordninger» sto det før.
+    assert.equal(h.querySelector(".varseltekst").textContent,
+      "Tilskudd: 1 nye treff som kan passe for dere, blant dem Næringsfond.");
+    window.location.hash = "#/varsler";
+    finn(h, t("ui.varsler.gaa_til")).dispatchEvent(new window.Event("click"));
+    await vent(() => window.location.hash !== "#/varsler");
+    assert.equal(window.location.hash, "#/tilskuddsvakt");
+  });

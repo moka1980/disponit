@@ -37,6 +37,26 @@ const RUTE_FOR_ART = {
   selvtest_uteblitt: "driftstatus",
 };
 
+// VARSLENE KUNDEN FÅR (eier 3/12: gjøre ferdig det som er bygget). Et
+// varsel om nye anbud sa «Åpne Anbud i Disponit» — og hadde ingen knapp
+// dit. Disse går til SIDEN, uten `ressurs_id` i adressen: målet er lista
+// over treff eller frister, ikke én post.
+const VAKTRUTE = { "vakt:nyefirma": "firmavakt", "vakt:tilskudd":
+  "tilskuddsvakt", "vakt:anbud": "anbudsvakt", "vakt:innsyn": "innsynsvakt" };
+const SIDE_FOR_ART = { pliktfrist: "lovfrister", fristoversikt: "lovfrister",
+  motpart_endret: "kundevakt" };
+
+// -> { rute, side } eller null. `side: true` = uten ressurs_id i adressen.
+export function ruteFor(v) {
+  if (v.art === "vakt_treff") {
+    const r = VAKTRUTE[v.ressurs_id];
+    return r ? { rute: r, side: true } : null;
+  }
+  if (SIDE_FOR_ART[v.art]) return { rute: SIDE_FOR_ART[v.art], side: true };
+  return RUTE_FOR_ART[v.art] ? { rute: RUTE_FOR_ART[v.art], side: false }
+    : null;
+}
+
 function varseltekst(v) {
   // Parametrene fylles inn i nøkkelens egen tekst. Mangler en parameter, står
   // plassholderen igjen — synlig, ikke stille borte: en tom setning skjuler at
@@ -59,9 +79,9 @@ function rad(v, paaLest, paaAapne, paaSlett) {
   const nar = Tidspunkt(v.opprettet);
   const knapper = el("div", { class: "varselknapper" });
 
-  const rute = RUTE_FOR_ART[v.art];
+  const rute = ruteFor(v);
   if (rute) {
-    const g = el("button", { class: "knapp liten", type: "button",
+    const g = el("button", { class: "knapp liten primar", type: "button",
       text: t("ui.varsler.gaa_til") });
     // Å åpne varselet ER å ha sett det. Å kreve to klikk for én erkjennelse
     // gir en innboks full av «uleste» ting folk faktisk har lest.
@@ -267,9 +287,9 @@ export function visVarsler(hoved, ctx) {
       // Ikke ventet på: navigasjonen er poenget med knappen, og skallets
       // teller skal ikke kunne holde eier igjen på veien til handlingen.
       ctx.oppdaterVarseltall?.();
-      window.location.hash = v.ressurs_id
-        ? `#/${rute}/${encodeURIComponent(v.ressurs_id)}`
-        : `#/${rute}`;
+      window.location.hash = v.ressurs_id && !rute.side
+        ? `#/${rute.rute}/${encodeURIComponent(v.ressurs_id)}`
+        : `#/${rute.rute}`;
     });
   }
 
