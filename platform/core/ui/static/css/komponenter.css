@@ -801,7 +801,8 @@ h3 { font-size: var(--fs-h3); font-weight: 700; margin: var(--sp-3) 0 var(--sp-2
 .kpi-tabell thead th{background:none;text-transform:none;letter-spacing:0;
   font-size:var(--fs-sm)}
 .kpi-tabell tbody th{font-weight:400;color:var(--ink)}
-/* TABELLER SOM BLIR KORT PÅ MOBIL (E-post: postboksene og innboksen).
+/* TABELLER SOM BLIR KORT PÅ MOBIL (E-post: postboksene og innboksen;
+   Kundeservice: køen).
    Fire–fem kolonner fikk ikke plass, og handlingene — «Åpne», «Slett»,
    «Deaktiver» — lå utenfor høyre kant uten noe som viste at de fantes.
    På smal skjerm blir hver rad et kort: navnet øverst, så én linje per
@@ -822,6 +823,12 @@ h3 { font-size: var(--fs-h3); font-weight: 700; margin: var(--sp-3) 0 var(--sp-2
   .tabell-som-kort td[data-ledetekst]::before {
     content: attr(data-ledetekst) ": "; color: var(--muted); }
   .tabell-som-kort td:last-child { padding-top: var(--sp-2); }
+  .tabell-som-kort .celle-tekst, .tabell-som-kort .celle-tall {
+    max-width: none; text-align: left; }
+  /* Rullerammen rundt tabellen har ingenting å rulle når radene er kort. */
+  .tablewrap > .tabell-som-kort { width: 100%; min-width: 0; }
+  .tablewrap:has(> .tabell-som-kort) { border: 0; background: none;
+    overflow: visible; }
 }
 .kpi-tabell tfoot th,.kpi-tabell tfoot td{border-top:1px solid
   var(--line);font-weight:600}

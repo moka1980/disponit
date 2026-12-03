@@ -180,7 +180,8 @@ function korad(h, ctx, apneDetalj, medEmne) {
     // som har innholdsscopet (206) — ellers står avsenderen som før.
     rad.append(el("th", { scope: "row", class: "celle-tekst",
                           text: h.emne || "—" }));
-    rad.append(el("td", { class: "celle-tekst", text: avsenderTekst(h) }));
+    rad.append(el("td", { class: "celle-tekst", text: avsenderTekst(h),
+      "data-ledetekst": t("ui.kundeservice.kolonne.avsender") }));
   } else {
     // AVSENDEREN NAVNGIR raden. Masken er alt listen får lov å bære;
     // adressen, emnet og referansen kommer når raden åpnes.
@@ -189,7 +190,10 @@ function korad(h, ctx, apneDetalj, medEmne) {
   }
   // NÅR, som én celle: dato, kanal og alder — og merkene som TEKST
   // (WCAG 1.4.1), for de er flatens viktigste opplysning på raden.
-  const mottatt = el("td", { class: "celle-tekst" },
+  // `data-ledetekst`: på mobil er raden et kort, og kolonneoverskriften
+  // står foran verdien (komponenter.css, `tabell-som-kort`).
+  const mottatt = el("td", { class: "celle-tekst",
+    "data-ledetekst": t("ui.kundeservice.kolonne.mottatt") },
     el("span", { text: h.mottatt.slice(0, 10) }), " ",
     el("span", { class: "muted",
       text: `${t(`ui.kundeservice.kanal.${h.kanal}`)} · `
@@ -207,11 +211,14 @@ function korad(h, ctx, apneDetalj, medEmne) {
   rad.append(mottatt);
 
   rad.append(el("td", { class: "celle-tekst",
-                        text: klassifiseringTekst(h) }));
+    "data-ledetekst": t("ui.kundeservice.kolonne.klassifisering"),
+    text: klassifiseringTekst(h) }));
   // 225: HVEM HAR SAKEN. «Ledig» er et ord, ikke en tom celle — en tom
   // celle leses som «vet ikke».
-  rad.append(el("td", { class: "celle-tekst", text: hvemTekst(h) }));
+  rad.append(el("td", { class: "celle-tekst", text: hvemTekst(h),
+    "data-ledetekst": t("ui.kundeservice.kolonne.hvem") }));
   const utkastcelle = el("td", { class: "celle-tall",
+    "data-ledetekst": t("ui.kundeservice.kolonne.utkast"),
     text: String(h.antall_utkast) });
   if (h.brukt_utkast) {
     utkastcelle.append(" ", el("span", { class: "muted",
@@ -220,7 +227,7 @@ function korad(h, ctx, apneDetalj, medEmne) {
   rad.append(utkastcelle);
 
   const handling = el("td", {});
-  const knapp = el("button", { type: "button", class: "knapp liten",
+  const knapp = el("button", { type: "button", class: "knapp liten primar",
     text: t("ui.kundeservice.knapp.apne") });
   knapp.addEventListener("click", () => apneDetalj(h));
   handling.append(knapp);
@@ -229,7 +236,7 @@ function korad(h, ctx, apneDetalj, medEmne) {
 }
 
 function koTabell(koe, ctx, apneDetalj, captionNokkel, medEmne) {
-  const tb = el("table", { class: "kpi-tabell" },
+  const tb = el("table", { class: "kpi-tabell tabell-som-kort" },
     el("caption", { text: t(captionNokkel) }));
   tb.append(el("thead", {}, el("tr", {},
     medEmne ? el("th", { scope: "col",
