@@ -1142,6 +1142,17 @@ a.skall-bruker:hover .skall-bruker-navn { text-decoration: underline; }
 }
 .seksjonsfane:hover { color: var(--ink); border-bottom-color: var(--line-sterk); }
 .seksjonsfane[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--info); }
+/* Fanene mellom vaktene er LENKER (hver vakt har sin adresse): samme
+   utseende, og «her er du» sies med aria-current i stedet for
+   aria-selected. */
+.vaktfaner { margin: 0 0 var(--sp-4); border-bottom: 1px solid var(--line); }
+.vaktfaner-liste { display: flex; flex-wrap: wrap; gap: var(--sp-1);
+  margin-bottom: -1px; }
+a.seksjonsfane { text-decoration: none; display: inline-flex;
+  align-items: center; }
+a.seksjonsfane[aria-current="page"] { color: var(--ink);
+  border-bottom-color: var(--info); }
+.vakt-fylker { margin: 0 0 var(--sp-4); }
 /* Én seksjon om gangen: den valgte får hele bredden. */
 .kpi-kort-liste[data-faner="ja"] { grid-template-columns: minmax(0, 1fr); }
 

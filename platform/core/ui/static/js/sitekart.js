@@ -730,6 +730,10 @@ export function harRenMeny(sesjon) {
     && !erPlattformdrift(sesjon);
 }
 
+// Vaktene som deler én menylinje, i den rekkefølgen fanene står.
+export const VAKTGRUPPE = ["firmavakt", "tilskuddsvakt", "anbudsvakt",
+  "innsynsvakt"];
+
 export function byggRuter(sesjon) {
   const ren = harRenMeny(sesjon);
   const ruter = BASISRUTER
@@ -752,6 +756,21 @@ export function byggRuter(sesjon) {
     // ...og den heter «Firma» her: «Kundeflate» er vårt ord, ikke hennes.
     if (i >= 0) {
       ruter.push({ ...ruter.splice(i, 1)[0], navn: "ui.nav.firma" });
+    }
+  }
+  // ÉN MENYLINJE FOR VAKTENE (eier 3/12: menyen hadde elleve punkter på
+  // én rad). Har firmaet flere enn én av dem, står den FØRSTE i menyen
+  // som «Vakter», og de andre nås fra fanene på siden. Rutene finnes
+  // fortsatt — dyplenker, varsler og kortene på forsiden virker som før.
+  const vakter = ruter.filter((r) => VAKTGRUPPE.includes(r.nokkel));
+  if (vakter.length > 1) {
+    const forste = vakter[0].nokkel;
+    for (let i = 0; i < ruter.length; i += 1) {
+      const r = ruter[i];
+      if (r.nokkel === forste) ruter[i] = { ...r, navn: "ui.nav.vakter" };
+      else if (VAKTGRUPPE.includes(r.nokkel)) {
+        ruter[i] = { ...r, skjult: true, under: forste };
+      }
     }
   }
   if (kanForvaltePolicy(sesjon) && harTjeneste(sesjon, "policyadmin")) {

@@ -12,6 +12,8 @@ import { visFirmavakt, visTilskuddsvakt, visAnbudsvakt, visInnsynsvakt,
   from "../static/js/flater/vakt.js";
 import { vaktseksjon } from "../static/js/flater/admin.js";
 import { byggRuter } from "../static/js/sitekart.js";
+import { AppShell } from "../static/js/komponenter.js";
+import { seksjonsfaner } from "../static/js/seksjonsfaner.js";
 
 settI18nForTest(NB, "nb");
 
@@ -88,6 +90,86 @@ test("vaktene er sider i menyen, bak lesescopet", () => {
   const uten = byggRuter({ scopes: ["decisions:read"], tjenester: [],
     plattformeier: false }).map((r) => r.nokkel);
   assert.ok(!uten.includes("firmavakt"));
+});
+
+test("flere vakter deler ÉN menylinje, og fanene på siden bytter mellom dem",
+  async () => {
+    const sesjon = { scopes: ["decisions:read", "frist:read",
+      "bestilling:opprett"],
+      tjenester: ["lovfrister", "firmavakt", "anbudsvakt", "innsynsvakt"],
+      plattformeier: false };
+    const ruter = byggRuter(sesjon);
+    // Rutene finnes (dyplenker virker), men bare den første står i menyen.
+    const vakter = ruter.filter((r) => /vakt$/.test(r.nokkel));
+    assert.deepEqual(vakter.map((r) => [r.nokkel, !!r.skjult, r.under]), [
+      ["firmavakt", false, undefined], ["anbudsvakt", true, "firmavakt"],
+      ["innsynsvakt", true, "firmavakt"]]);
+    assert.equal(vakter[0].navn, "ui.nav.vakter");
+    const skall = AppShell({ tenant: "Akme", ruter, aktiv: "anbudsvakt",
+      sprak: "nb", renMeny: true, paaSprak() {}, paaLoggUt() {} });
+    const meny = () => [...skall.rot.querySelectorAll(".skall-nav a")];
+    assert.deepEqual(meny().map((a) => a.textContent),
+      ["Oversikt", "Frister", "Vakter", "Firma"]);
+    // «Her er du»: en dyplenke rett til Anbud markerer «Vakter».
+    const her = () => meny().filter((a) => a.getAttribute("aria-current"))
+      .map((a) => a.textContent);
+    assert.deepEqual(her(), ["Vakter"]);
+    skall.settAktiv("lovfrister");
+    assert.deepEqual(her(), ["Frister"]);
+    skall.settAktiv("innsynsvakt");
+    assert.deepEqual(her(), ["Vakter"]);
+
+    SVAR = { vakt: "anbud", profil: null, treff: [], fylker: ["Troms"] };
+    const h = nyHoved();
+    // Med seksjonsfanene PÅ, som i appen: første utgave lånte klassen
+    // deres, og raden ble ryddet bort i det siden var tegnet — testen
+    // uten dem var grønn.
+    const stopp = seksjonsfaner(h);
+    visAnbudsvakt(h, { ...ctx(), ...sesjon });
+    assert.ok(await vent(() => h.querySelector("form")));
+    await new Promise((r) => setTimeout(r, 30));
+    stopp?.();
+    assert.ok(h.querySelector(".vaktfaner"), "fanene ble ryddet bort");
+    const faner = [...h.querySelectorAll(".vaktfaner a")];
+    assert.deepEqual(faner.map((a) => [a.textContent, a.getAttribute("href"),
+      a.getAttribute("aria-current")]), [
+      ["Nye firmaer", "#/firmavakt", null], ["Anbud", "#/anbudsvakt", "page"],
+      ["Innsyn", "#/innsynsvakt", null]]);
+    const brudd = await alvorligeBrudd(h, { fragment: true });
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+
+    // ÉN vakt: ingen gruppe, ingen fanerad — den heter det den er.
+    const en = { ...sesjon, tjenester: ["anbudsvakt"] };
+    const alene = byggRuter(en).find((r) => r.nokkel === "anbudsvakt");
+    assert.ok(!alene.navn && !alene.skjult);
+    const h2 = nyHoved();
+    visAnbudsvakt(h2, { ...ctx(), ...en });
+    assert.ok(await vent(() => h2.querySelector("form")));
+    assert.equal(h2.querySelector(".vaktfaner"), null);
+  });
+
+test("Anbud: fylkene krysses av, og valget sendes som navn", async () => {
+  POSTER.length = 0;
+  SVAR = { vakt: "anbud", profil: { sokeord: ["rørlegger"],
+    steder: ["Troms"], naeringer: [], varsle: true }, treff: [],
+    fylker: ["Finnmark", "Nordland", "Troms"] };
+  const h = nyHoved();
+  visAnbudsvakt(h, ctx());
+  assert.ok(await vent(() => h.querySelector(".vakt-fylker")));
+  assert.equal(h.querySelector("#vakt-anbudsvakt-steder"), null,
+    "fritekst ville latt henne skrive en kommune");
+  const bokser = [...h.querySelectorAll(".vakt-fylker input")];
+  assert.deepEqual(bokser.map((b) => [b.value, b.checked]),
+    [["Finnmark", false], ["Nordland", false], ["Troms", true]]);
+  assert.equal(h.querySelector(".vakt-fylker legend").textContent,
+    t("ui.anbudsvakt.steder"));
+  bokser[1].checked = true;
+  const brudd = await alvorligeBrudd(h, { fragment: true });
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+  h.querySelector("form").dispatchEvent(new window.Event("submit",
+    { cancelable: true, bubbles: true }));
+  assert.ok(await vent(() => POSTER.length === 1));
+  assert.deepEqual(POSTER[0].kropp.steder, ["Nordland", "Troms"]);
 });
 
 test("Nye firmaer: uten profil sier siden hva som trengs, og en tom profil sendes ikke",

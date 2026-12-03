@@ -346,6 +346,10 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // verdien. Startverdien er `aktiv`, så en dyplenke rett inn i flaten er
   // markert fra første tegning — ikke først ved neste navigasjon.
   let aktivFlate = aktiv;
+  // En rute som bor UNDER en annen i menyen (vaktene: `under`), markerer
+  // menylinjen den hører til — ellers sto du på «Anbud» uten at menyen sa
+  // hvor du var.
+  const menylinje = (n) => ruter.find((r) => r.nokkel === n)?.under || n;
   // Toppnavigasjonen er PLATTFORMFLATENE: modulflater (r.modulflate)
   // bor i venstremenyen som selve inngangen (eiers vedtak 24/8). Ruten
   // finnes fortsatt — dyplenker og bokmerker virker som før.
@@ -353,7 +357,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     ruter.filter((r) => !r.modulflate && !r.skjult).map((r) => {
       const attrs = { href: `#/${r.nokkel}`,
         text: t(r.navn || `ui.nav.${r.nokkel}`) };
-      if (r.nokkel === aktiv) attrs["aria-current"] = "page";
+      if (r.nokkel === menylinje(aktiv)) attrs["aria-current"] = "page";
       const a = el("a", attrs);
       lenker.set(r.nokkel, a);
       return a;
@@ -390,7 +394,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // er halvferdig uansett hvilken av de to sonene ruten bor i.
   function settAktiv(nokkel) {
     for (const [k, a] of lenker) {
-      if (k === nokkel) a.setAttribute("aria-current", "page");
+      if (k === menylinje(nokkel)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
     aktivFlate = nokkel;

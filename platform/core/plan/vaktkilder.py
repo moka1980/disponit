@@ -34,6 +34,47 @@ SIDESTORRELSE = 100
 AAD = "vakt:anbud"
 
 
+#: STEDET ET ANBUD GJELDER. Doffin oppgir NUTS-koder (`locationId`), på
+#: fylkesnivå (NUTS 3) eller landsdel (NUTS 2). Navnene er EU-kodelista
+#: `nuts-nor-lvl3` (eForms 1.13), lest 3.12.2026; de tre siste er fylker
+#: som ble delt i 2024 og fortsatt forekommer i eldre kunngjøringer.
+NUTS3 = {
+    "NO020": ("Innlandet",), "NO060": ("Trøndelag",),
+    "NO071": ("Nordland",), "NO072": ("Troms",), "NO073": ("Finnmark",),
+    "NO081": ("Oslo",), "NO083": ("Østfold",), "NO084": ("Akershus",),
+    "NO085": ("Buskerud",), "NO092": ("Agder",), "NO093": ("Vestfold",),
+    "NO094": ("Telemark",), "NO0A1": ("Rogaland",), "NO0A2": ("Vestland",),
+    "NO0A3": ("Møre og Romsdal",),
+    "NO074": ("Troms", "Finnmark"),
+    "NO082": ("Østfold", "Akershus", "Buskerud"),
+    "NO091": ("Vestfold", "Telemark"),
+}
+
+
+def fylker_for(koder) -> str:
+    """NUTS-kodene til en kunngjøring -> «Troms, Finnmark».
+
+    TOM STRENG = HELE LANDET, og den passer derfor ethvert fylkesvalg
+    (`vakt_passer`). Det gjelder når kunngjøringen ikke oppgir sted, når
+    den sier «hvor som helst» (`anyw`) eller hele Norge (`NO`, `NO0`), og
+    når ALLE kodene er ukjente: et anbud vi ikke kan plassere, skal vises
+    — å skjule det ville vært å gjette at det ikke angår firmaet.
+    En landsdel (`NO07`) er alle fylkene som begynner med koden.
+    """
+    navn: list[str] = []
+    for k in koder if isinstance(koder, list) else []:
+        k = str(k).strip()
+        if k.lower().startswith("anyw") or k in ("NO", "NO0"):
+            return ""
+        treff = NUTS3.get(k) or tuple(
+            n for kode, ns in sorted(NUTS3.items())
+            if len(k) == 4 and kode.startswith(k) for n in ns)
+        for n in treff:
+            if n not in navn:
+                navn.append(n)
+    return ", ".join(navn)[:200]
+
+
 class Kildefeil(Exception):
     """`kode`: nokkel_avvist, kvote, nett, leverandor_feil."""
 
@@ -78,7 +119,8 @@ def anbud_post(h: dict) -> dict | None:
     frist = h.get("deadline")
     return {"ekstern_id": nid, "tittel": tittel[:300],
             "tekst": str(h.get("description") or "")[:4000],
-            "part": kjopere[:300], "sted": kjopere[:200], "naering": cpv,
+            "part": kjopere[:300], "sted": fylker_for(h.get("locationId")),
+            "naering": cpv,
             "dato": str(h.get("publicationDate") or h.get("issueDate")
                         or date.today().isoformat())[:10],
             "frist": str(frist) if isinstance(frist, str) and frist else None,

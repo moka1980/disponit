@@ -351,17 +351,29 @@ def test_journalposten_og_kunngjoringen_blir_poster():
     h = {"id": "2026-112233", "heading": "Rammeavtale rørleggertjenester",
          "description": "Kommunen skal inngå rammeavtale.",
          "buyer": [{"name": "Tromsø kommune"}, {"name": "Karlsøy kommune"}],
-         "cpvCodes": ["45330000", "45332000"],
+         "cpvCodes": ["45330000", "45332000"], "locationId": ["NO072"],
          "publicationDate": "2026-12-01", "deadline": "2027-01-15T11:00:00Z"}
     assert anbud_post(h) == {
         "ekstern_id": "2026-112233",
         "tittel": "Rammeavtale rørleggertjenester",
         "tekst": "Kommunen skal inngå rammeavtale.",
         "part": "Tromsø kommune, Karlsøy kommune",
-        "sted": "Tromsø kommune, Karlsøy kommune",
+        "sted": "Troms",
         "naering": "45330000,45332000", "dato": "2026-12-01",
         "frist": "2027-01-15T11:00:00Z",
         "url": "https://doffin.no/notices/2026-112233"}
+    # STEDET er fylket Doffin oppgir (264), aldri oppdragsgiverens navn.
+    from api.vakter import FYLKER
+    from plan.vaktkilder import NUTS3, fylker_for
+    assert {n for ns in NUTS3.values() for n in ns} == set(FYLKER), \
+        "kunden krysser av i en liste innhentingen ikke skriver"
+    assert fylker_for(["NO072", "NO073", "NO072"]) == "Troms, Finnmark"
+    assert fylker_for(["NO074"]) == "Troms, Finnmark", "delt i 2024"
+    assert fylker_for(["NO07"]) == "Nordland, Troms, Finnmark", "landsdel"
+    # Hele landet = tomt sted, som passer ethvert fylkesvalg.
+    for hele in (None, [], ["anyw"], ["NO072", "anyw"], ["NO0"], ["NO"],
+                 ["anyw-eea"], ["XX999"], "NO072"):
+        assert fylker_for(hele) == "", hele
     assert anbud_post({"id": "x y", "heading": "t"}) is None
     assert anbud_post({"id": "1", "heading": ""}) is None
     # Mange CPV-koder kuttes ved HELE koder.
@@ -533,20 +545,44 @@ def test_doffin_nokkelen_kommer_inn_og_aldri_ut_og_planrunden_henter(
         assert klient.post("/v1/anbudsvakt/profil", cookies=c,
                            headers=_idem(h), json={"naeringer": ["43.2"]}
                            ).status_code == 400, "CPV er bare sifre"
+        # FYLKE (264): bare navn fra lista, og serveren sender lista ut.
+        assert klient.post("/v1/anbudsvakt/profil", cookies=c,
+                           headers=_idem(h), json={
+                               "sokeord": ["rørlegger"], "steder": ["Tromsø"]}
+                           ).status_code == 400, "en kommune er ikke et fylke"
+        svar = klient.post("/v1/anbudsvakt/profil", cookies=c,
+                           headers=_idem(h), json={
+                               "sokeord": ["rørlegger"], "steder": ["troms"]})
+        assert svar.status_code == 200
+        assert svar.json()["profil"]["steder"] == ["Troms"]
+        assert "Troms" in svar.json()["fylker"] \
+            and len(svar.json()["fylker"]) == 15
+        assert "fylker" not in klient.get("/v1/innsynsvakt",
+                                          cookies=c).json()
         hentet = []
+        om30 = (datetime.datetime.now(datetime.timezone.utc)
+                + datetime.timedelta(days=30)).isoformat()
 
         def hent(nokkel, fra):
             hentet.append((nokkel, fra))
-            return [vaktkilder.anbud_post({
+            andre = [vaktkilder.anbud_post({
+                "id": i, "heading": f"Rørleggertjenester {i}",
+                "description": "x", "buyer": [{"name": "Oppdragsgiver"}],
+                "cpvCodes": ["45330000"], "locationId": lok,
+                "publicationDate": datetime.date.today().isoformat(),
+                "deadline": om30})
+                for i, lok in (("2026-rogaland", ["NO0A1"]),
+                               ("2026-landet", ["anyw"]))]
+            return andre + [vaktkilder.anbud_post({
                 "id": "2026-112233", "heading":
                 "Rammeavtale rørleggertjenester", "description": "x",
                 "buyer": [{"name": "Tromsø kommune"}],
-                "cpvCodes": ["45330000"],
+                "cpvCodes": ["45330000"], "locationId": ["NO072"],
                 "publicationDate": datetime.date.today().isoformat(),
                 "deadline": (datetime.datetime.now(datetime.timezone.utc)
                              + datetime.timedelta(days=30)).isoformat()})]
         ut = vaktkilder.kjor_en_runde(None, pa, hent=hent)
-        assert ut == {"utfall": "ok", "hentet": 1, "nye": 1}
+        assert ut == {"utfall": "ok", "hentet": 3, "nye": 3}
         assert hentet[0][0] == HEMMELIG
         # Fem minutter senere: ikke hentet på nytt.
         assert vaktkilder.kjor_en_runde(None, pa, hent=hent) == {
@@ -574,6 +610,11 @@ def test_doffin_nokkelen_kommer_inn_og_aldri_ut_og_planrunden_henter(
     finally:
         rp.close()
     t = klient.get("/v1/anbudsvakt", cookies=c).json()["treff"]
-    assert [x["tittel"] for x in t] == ["Rammeavtale rørleggertjenester"]
-    assert t[0]["url"] == "https://doffin.no/notices/2026-112233"
-    assert t[0]["frist"] is not None
+    # Troms er valgt: anbudet i Troms og det som gjelder hele landet kommer
+    # med, det i Rogaland gjør ikke.
+    assert sorted(x["ekstern_id"] for x in t) == ["2026-112233",
+                                                  "2026-landet"]
+    egen = next(x for x in t if x["ekstern_id"] == "2026-112233")
+    assert egen["sted"] == "Troms"
+    assert egen["url"] == "https://doffin.no/notices/2026-112233"
+    assert egen["frist"] is not None
