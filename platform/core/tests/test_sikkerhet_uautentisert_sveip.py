@@ -102,3 +102,35 @@ def test_onboarding_innlosning_avviser_feil_hemmelighet(klient):
         r = klient.post("/v1/modul/onboarding/innlos", json=kropp)
         assert r.status_code in (400, 401, 403, 429), (kropp, r.status_code)
         assert "token" not in r.text.lower()
+
+
+# ---------------------------------------------------------------------------
+# Bak innlogging: en KUNDE er ikke plattformeier.
+# ---------------------------------------------------------------------------
+
+#: Det en kunde har lov til å lese under /v1/plattform, og hvorfor.
+KUNDE_KAN_LESE = {
+    # «Er JEG eier?» — svarer bare om kalleren selv.
+    "/v1/plattform/meg",
+}
+
+
+@pg
+def test_en_kundeadmin_leser_ingenting_under_plattform(klient):
+    """Admin i sitt eget firma, med full kundeøkt: hver GET under
+    /v1/plattform skal svare 403 — ikke 200 med alle firmaers data."""
+    from api.app import RUTESCOPE
+
+    from .test_lovfrister_port import _kunde
+    _tenant, c, _h = _kunde()
+    ruter = sorted(s for (m, s) in RUTESCOPE if m == "GET"
+                   and s.startswith("/v1/plattform/"))
+    assert len(ruter) >= 10
+    lekker = []
+    for sti in ruter:
+        if sti in KUNDE_KAN_LESE:
+            continue
+        r = klient.get(next(_varianter(sti)), cookies=c)
+        if r.status_code != 403:
+            lekker.append((sti, r.status_code, r.text[:200]))
+    assert lekker == [], "\n".join(map(str, lekker))
