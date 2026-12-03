@@ -131,6 +131,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'plattform_vaktkilde_nokkel(text,text)', 'disponit_plattform_eier'),
     ('FUNCTION', 'vakt_sokeord(text,integer)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_kilde_nokkel(text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'vakt_tilskudd_synk(jsonb)', 'disponit_m37_claimer'),
     ('FUNCTION', 'plattform_regelendringer()', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_regelendring_sett(text,uuid,text,text,text,date,text,text,text[],text[],boolean,boolean,boolean)', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_regelendring_slett(text,uuid)', 'disponit_plattform_eier'),

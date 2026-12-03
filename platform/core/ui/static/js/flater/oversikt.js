@@ -562,15 +562,62 @@ export function fristkort(hoved, ctx) {
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
   "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
-function tjenestekort(ctx) {
+// HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
+// kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
+// der. Vaktene og Kundeservice sier det selv: «3 nye», «Ingen nye» eller
+// «Ikke satt opp» — og da heter lenken «Sett opp».
+// Hvert kort spør for seg. Feiler ett, står kortet som før.
+const VAKTKORT = ["firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+
+function kortstatus(n) {
+  if (VAKTKORT.includes(n)) {
+    return hentJson(`/v1/${n}`).then((d) => {
+      if (!d.profil) return { oppsett: true };
+      const nye = (d.treff || []).filter((x) => x.status === "ny").length;
+      return { antall: nye, tekst: nye ? "ui.start.nye" : "ui.start.ingen_nye" };
+    });
+  }
+  if (n === "kundeservice") {
+    return hentJson("/v1/kundeservice").then((d) => {
+      const apne = Number((d.sammendrag || {}).apne) || 0;
+      return { antall: apne,
+        tekst: apne ? "ui.start.apne" : "ui.start.ingen_apne" };
+    });
+  }
+  return null;
+}
+
+function tjenestekort(hoved, ctx) {
   const ruter = new Set(byggRuter(ctx).map((r) => r.nokkel));
-  const kort = SNARVEIER.filter((n) => ruter.has(n)).map((n) =>
-    el("article", { class: "kort start-kort" },
+  const minRute = visningsToken(hoved);
+  const kort = SNARVEIER.filter((n) => ruter.has(n)).map((n) => {
+    const venter = kortstatus(n);
+    // Bare kortene som HAR et tall, holder av plass til det.
+    const status = venter ? el("p", { class: "start-status" }) : null;
+    const lenke = el("a", { class: "lenkeknapp", href: `#/${n}`,
+      text: t("ui.start.aapne"),
+      "aria-label": `${t("ui.start.aapne")}: ${t(`ui.nav.${n}`)}` });
+    venter?.then((x) => {
+      if (!erGjeldendeVisning(hoved, minRute)) return;
+      if (x.oppsett) {
+        sett(status, el("span", { class: "merke ukjent",
+          text: t("ui.start.ikke_satt_opp") }));
+        lenke.textContent = t("ui.start.sett_opp");
+        lenke.setAttribute("aria-label",
+          `${t("ui.start.sett_opp")}: ${t(`ui.nav.${n}`)}`);
+        return;
+      }
+      const tekst = t(x.tekst).replace("{n}", String(x.antall));
+      sett(status, x.antall
+        ? el("span", { class: "merke unntak", text: tekst })
+        : el("span", { class: "muted", text: tekst }));
+    }).catch((e) => {
+      if (e instanceof UautorisertFeil) ctx.paaUautorisert();
+    });
+    return el("article", { class: "kort start-kort" },
       el("h2", { text: t(`ui.nav.${n}`) }),
-      el("p", { text: t(`ui.start.${n}`) }),
-      el("a", { class: "lenkeknapp", href: `#/${n}`,
-        text: t("ui.start.aapne"),
-        "aria-label": `${t("ui.start.aapne")}: ${t(`ui.nav.${n}`)}` })));
+      el("p", { text: t(`ui.start.${n}`) }), status, lenke);
+  });
   return el("div", { class: "start-kortliste" }, ...kort);
 }
 
@@ -580,7 +627,7 @@ export function visOversikt(hoved, ctx) {
       ...flateHode(t("ui.oversikt.tittel"), t("ui.start.undertittel")),
       fristkort(hoved, ctx),
       postboksvarsel(hoved, ctx),
-      tjenestekort(ctx));
+      tjenestekort(hoved, ctx));
     return;
   }
   // KPI-kortene beholder heltside-semantikken de alltid har hatt: feiler

@@ -278,6 +278,59 @@ test("tre faner, og den valgte fanen overlever et trykk på et treff",
     stopp?.();
   });
 
+test("forsiden sier hva som venter på hvert vaktkort", async () => {
+  const { visOversikt } = await import("../static/js/flater/oversikt.js");
+  const sesjon = { ...ctx(["decisions:read", "frist:read"]),
+    tjenester: ["lovfrister", "kundeservice", "anbudsvakt", "tilskuddsvakt"],
+    plattformeier: false };
+  const tegn = async () => {
+    const h = nyHoved();
+    visOversikt(h, sesjon);
+    const kort = (navn) => [...h.querySelectorAll(".start-kort")]
+      .find((k) => k.querySelector("h2").textContent === t(navn));
+    await vent(() => kort("ui.nav.anbudsvakt")
+      .querySelector(".start-status").textContent !== "");
+    return { h, kort };
+  };
+  // UTEN PROFIL: kortet sier det, og lenken heter «Sett opp».
+  SVAR = { vakt: "anbud", profil: null, treff: [] };
+  let { h, kort } = await tegn();
+  let k = kort("ui.nav.anbudsvakt");
+  assert.equal(k.querySelector(".start-status").textContent,
+    t("ui.start.ikke_satt_opp"));
+  assert.equal(k.querySelector("a").textContent, t("ui.start.sett_opp"));
+  assert.equal(k.querySelector("a").getAttribute("href"), "#/anbudsvakt");
+  assert.equal(k.querySelector("a").getAttribute("aria-label"),
+    `${t("ui.start.sett_opp")}: ${t("ui.nav.anbudsvakt")}`);
+  // Frister har ikke noe tall på kortet, og holder ikke av plass til det.
+  assert.equal(kort("ui.nav.lovfrister").querySelector(".start-status"),
+    null);
+  // Kundeservice svarte ikke (404 i riggen): kortet står som før.
+  assert.equal(kort("ui.nav.kundeservice").querySelector(".start-status")
+    .textContent, "");
+  assert.equal(kort("ui.nav.kundeservice").querySelector("a").textContent,
+    t("ui.start.aapne"));
+
+  // MED PROFIL: bare de NYE telles — det lagrede venter ikke på noen.
+  SVAR = { vakt: "anbud", profil: { sokeord: ["rør"], steder: [],
+    naeringer: [], varsle: true }, treff: [TREFF(), TREFF({
+    ekstern_id: "2" }), TREFF({ ekstern_id: "3", status: "lagret" })] };
+  ({ h, kort } = await tegn());
+  k = kort("ui.nav.tilskuddsvakt");
+  assert.equal(k.querySelector(".start-status").textContent,
+    t("ui.start.nye").replace("{n}", "2"));
+  assert.ok(k.querySelector(".start-status .merke"));
+  assert.equal(k.querySelector("a").textContent, t("ui.start.aapne"));
+  const brudd = await alvorligeBrudd(h, { fragment: true });
+  assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+
+  SVAR = { ...SVAR, treff: [TREFF({ status: "lagret" })] };
+  ({ kort } = await tegn());
+  assert.equal(kort("ui.nav.anbudsvakt").querySelector(".start-status")
+    .textContent, t("ui.start.ingen_nye"));
+  assert.equal(kort("ui.nav.anbudsvakt").querySelector(".merke"), null);
+});
+
 test("en leser ser treffene, men kan verken lagre eller endre profilen",
   async () => {
     SVAR = { vakt: "tilskudd", profil: { sokeord: ["energi"], steder: [],

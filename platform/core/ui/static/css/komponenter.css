@@ -2167,3 +2167,5 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .start-kort h2 { margin: 0; font-size: var(--fs-lg); }
 .start-kort p { margin: 0; }
 .start-kort .lenkeknapp { justify-self: start; margin-top: var(--sp-2); }
+/* Plassen står der før tallet kommer, så kortene ikke hopper. */
+.start-status { min-height: 1.6rem; display: flex; align-items: center; }
