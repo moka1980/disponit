@@ -20,39 +20,85 @@ from .test_api import app, klient, miljo  # noqa: F401
 from .test_plattform_http import pg
 
 UUID = "00000000-0000-4000-8000-000000000000"
+#: Hemmeligheten i kroppen ER credentialet (api/modulonboarding.py); ruten
+#: har ingen økt å kreve. Den prøves for seg under.
+HEMMELIGHET_I_KROPPEN = {("POST", "/v1/modul/onboarding/innlos")}
+#: Kroppene som slipper forbi formsjekken i de handlerne som MÅ lese
+#: kroppen før de vet hvilket scope som kreves (unntakshandling,
+#: domeneattestasjon). Uten en velformet kropp svarer de 400 og sier
+#: ingenting om døra bak.
+KROPPER = ({}, {"operatorhandling": "godkjenn", "saksversjon": 1},
+           {"utfall": "avvis", "vinnende_tenant": "x", "saksrevisjon": 0})
 
 
-def _fyll(sti: str) -> str:
-    def bytt(m):
-        typ = (m.group(2) or "str")
-        return {"uuid": UUID, "int": "1", "path": "x/y"}.get(typ, "x")
-    return re.sub(r"\{(\w+)(?::(\w+))?\}", bytt, sti)
+def _varianter(sti: str):
+    """Samme rute med ulike gjetninger på utypede parametre: noen
+    handlere krever en UUID, andre et tall, og sjekker formen først."""
+    for utypet in (UUID, "1"):
+        def bytt(m, utypet=utypet):
+            return {"uuid": UUID, "int": "1", "path": "x/y",
+                    "str": utypet, None: utypet}[m.group(2)]
+        fylt = re.sub(r"\{(\w+)(?::(\w+))?\}", bytt, sti)
+        for sporring in ("", f"?prosess_id={UUID}"):
+            yield fylt + sporring
 
 
 def _ruter():
     from api.app import RUTESCOPE
     return sorted((m, s) for (m, s), scope in RUTESCOPE.items()
-                  if scope is not None)
+                  if scope is not None
+                  and (m, s) not in HEMMELIGHET_I_KROPPEN)
+
+
+FORSOK = {
+    "uten noe": {},
+    "ugyldig kake": {"cookies": {"disponit_sesjon": "x" * 43,
+                                 "__Host-disponit_sesjon": "x" * 43}},
+    "ugyldig token": {"headers": {"authorization": "Bearer " + "x" * 43}},
+}
 
 
 @pg
 def test_ingen_rute_med_scope_svarer_uten_okt(klient):
+    """For hver rute og hvert forsøk: INGEN variant får svare noe annet
+    enn 401 eller 400 (formfeil før døra), og MINST ÉN velformet variant
+    skal ha nådd døra og fått 401. En rute der alt endte i 400, er en
+    rute porten ikke har målt — og det er en feil i porten, ikke et pass.
+    """
     ruter = _ruter()
     assert len(ruter) > 600, "registeret er tomt — porten måler ingenting"
-    forsok = {
-        "uten noe": {},
-        "ugyldig kake": {"cookies": {"disponit_sesjon": "x" * 43,
-                                     "__Host-disponit_sesjon": "x" * 43}},
-        "ugyldig token": {"headers": {"authorization": "Bearer " + "x" * 43}},
-    }
-    aapne = []
+    aapne, umaalt = [], []
     for metode, sti in ruter:
-        for navn, ekstra in forsok.items():
-            kw = dict(ekstra)
-            if metode in ("POST", "PUT"):
-                kw["json"] = {}
-            r = klient.request(metode, _fyll(sti), **kw)
-            if r.status_code != 401:
-                aapne.append((metode, sti, navn, r.status_code,
-                              r.text[:80]))
-    assert aapne == [], "\n".join(map(str, aapne))
+        for navn, ekstra in FORSOK.items():
+            kropper = KROPPER if metode in ("POST", "PUT") else (None,)
+            naadde_dora = False
+            for url in _varianter(sti):
+                for kropp in kropper:
+                    kw = {k: dict(v) for k, v in ekstra.items()}
+                    kw.setdefault("headers", {})["idempotency-key"] = \
+                        "sveip-" + UUID
+                    if kropp is not None:
+                        kw["json"] = kropp
+                    r = klient.request(metode, url, **kw)
+                    if r.status_code == 401:
+                        naadde_dora = True
+                    elif r.status_code != 400:
+                        aapne.append((metode, url, navn, r.status_code,
+                                      r.text[:80]))
+                if naadde_dora:
+                    break
+            if not naadde_dora:
+                umaalt.append((metode, sti, navn))
+    assert aapne == [], "svarte uten økt:\n" + "\n".join(map(str, aapne))
+    assert umaalt == [], "nådde aldri døra:\n" + "\n".join(map(str, umaalt))
+
+
+@pg
+def test_onboarding_innlosning_avviser_feil_hemmelighet(klient):
+    for kropp in ({}, {"hemmelighet": "x"},
+                  {"hemmelighet": f"onb_{UUID}." + "x" * 43},
+                  {"hemmelighet": f"onb_{UUID}." + "x" * 43,
+                   "modul_id": "m-1"}):
+        r = klient.post("/v1/modul/onboarding/innlos", json=kropp)
+        assert r.status_code in (400, 401, 403, 429), (kropp, r.status_code)
+        assert "token" not in r.text.lower()
