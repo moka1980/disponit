@@ -1,4 +1,5 @@
-"""Porten for 261: vaktene — nye firmaer og tilskudd på én motor.
+"""Porten for 261–265: vaktene — nye firmaer, tilskudd, anbud og innsyn
+på én motor.
 
   1. Kilden: Enhetsregisterets enheter blir poster. ENKELTPERSONFORETAK
      OG SELSKAPER UNDER AVVIKLING KOMMER ALDRI MED.
@@ -256,7 +257,7 @@ def test_stotteordningene_er_eierens_og_et_utkast_gir_ingen_treff(
     o = r.json()["tilskudd"][0]
     assert o["synlig"] is False and o["frist"] == frist
     assert [k["vakt"] for k in r.json()["kilder"]] == [
-        "anbud", "innsyn", "nyefirma"]
+        "anbud", "innsyn", "nyefirma", "tilskudd"]
 
     # UTKAST: firmaet får ingen treff.
     r1 = klient.post("/v1/tilskuddsvakt/profil", cookies=c, headers=_idem(h),
@@ -325,8 +326,12 @@ def test_journalposten_og_kunngjoringen_blir_poster():
     assert p == {"ekstern_id": "jp_01abc", "tittel": "Asfaltering Borgarveien",
                  "tekst": "Søkeord: asfaltering",
                  "part": "Fredrikstad kommune", "sted": "Fredrikstad kommune",
-                 "naering": "", "dato": "2026-11-26",
+                 # Datoen er når posten ble LAGT UT: det er da den er ny
+                 # for firmaet, uansett når den ble journalført.
+                 "naering": "", "dato": "2026-11-30",
                  "url": "https://einnsyn.no/journalpost/jp_01abc"}
+    assert innsyn_post({**j, "publisertDato": None},
+                       "asfaltering")["dato"] == "2026-11-26"
     # Den skjermede tittelen brukes ALDRI.
     assert "Per Hansen" not in json.dumps(p)
     assert innsyn_post({"id": "sm_1", "offentligTittel": "x"}, "o") is None
@@ -618,3 +623,302 @@ def test_doffin_nokkelen_kommer_inn_og_aldri_ut_og_planrunden_henter(
     assert egen["sted"] == "Troms"
     assert egen["url"] == "https://doffin.no/notices/2026-112233"
     assert egen["frist"] is not None
+
+
+# ---------------------------------------------------------------------------
+# 265: Tilskudd fyller seg selv fra Støtteregisteret.
+# ---------------------------------------------------------------------------
+
+def _ordning(nr="1000415055", **o):
+    return {"stoettetiltaksnummer": nr, "opprettet": "2026-12-03T08:39:01+01:00",
+            "status": "stoettetiltaksstatus.registrert",
+            "navn": [{"tekst": "Grant for social entrepreneurship",
+                      "spraak": "ENG"},
+                     {"tekst": "Tilskudd til sosialt entreprenørskap",
+                      "spraak": "NOR"}],
+            "stoerrelseStoettemottaker": ["foretakskategori.liteForetak",
+                                          "foretakskategori.mellomstortForetak"],
+            "gjelderAlleNaeringer": True, "naering": [],
+            "stoetteinstrument": ["stoetteinstrumenttype.tilskudd"],
+            "regionsnivaa": "spesifiktValgteRegioner", "region": ["42"],
+            "varighet": {"fraDato": "2026-01-01", "tilDato": "2026-12-31"},
+            "nettadresse": ["www.agderfk.example/tilskudd"],
+            "stoetteordningstype": "ordinaer",
+            "rolle": [{"type": "rolletype.stoettegiver",
+                       "rolleinnehaver": {"navn": "AGDER FYLKESKOMMUNE"}}],
+            "statsstoettegrunnlag": [{"eoesRettsligGrunnlag": {
+                "primaerrettsligGrunnlag": {"formaal": [
+                    "formaalstype.innovasjon", "formaalstype.ukjent"]},
+                "artikkel": [{"formaal": "formaalstype.groennOmstilling"}]}}],
+            **o}
+
+
+_NAVN = {"stoetteinstrumenttype.tilskudd": "Tilskudd",
+         "formaalstype.innovasjon": "Innovasjon",
+         "formaalstype.groennOmstilling": "Grønn omstilling"}
+
+
+def test_stotteordningen_blir_en_post_og_bare_det_noen_kan_soke_paa():
+    from api.vakter import FYLKER
+    from drift.vakter import ANTALL_FYLKER, FYLKESNUMMER, stotte_post
+    i_dag = datetime.date(2026, 12, 3)
+    p = stotte_post(_ordning(), i_dag, _NAVN)
+    assert p == {
+        "ekstern_id": "sr-1000415055",
+        # Det norske navnet, selv om det engelske står først.
+        "tittel": "Tilskudd til sosialt entreprenørskap",
+        # Teksten er registerets egne koder med norske navn. En kode uten
+        # navn («formaalstype.ukjent») vises ikke rå.
+        "tekst": "Tilskudd. Formål: Innovasjon, Grønn omstilling."
+                 " For små og mellomstore foretak.",
+        # Giveren står med store bokstaver i registeret.
+        "part": "Agder fylkeskommune", "sted": "Agder", "naering": "",
+        "dato": "2026-12-03", "frist": "2026-12-31T23:59:59+01:00",
+        # «www.x.no» uten skjema blir en https-lenke.
+        "url": "https://www.agderfk.example/tilskudd"}
+    # MANGE GIVERE blir tre navn og et tall; forkortelser står som de er.
+    from drift.vakter import _formaal, _givere, _pent
+    assert _pent("MØRE OG ROMSDAL FYLKESKOMMUNE") \
+        == "Møre og Romsdal fylkeskommune"
+    assert _pent("ENOVA SF") == "Enova SF"
+    assert _pent("AUST-AGDER UTVIKLINGS- OG KOMPETANSEFOND") \
+        == "Aust-Agder Utviklings- og Kompetansefond"
+    assert _pent("Innovasjon Norge") == "Innovasjon Norge"
+    assert _givere(["A KOMMUNE", "B KOMMUNE", "A KOMMUNE", "", "C KOMMUNE",
+                    "D KOMMUNE", "E KOMMUNE"]) \
+        == "A kommune, B kommune, C kommune og 2 andre"
+    # Det felles forleddet sies én gang.
+    assert _formaal(["Støtte til FoU - Grunnforskning", "Innovasjon",
+                     "Støtte til FoU - Industriell forskning"]) \
+        == "Støtte til FoU (grunnforskning, industriell forskning), Innovasjon"
+    # Fylkene kunden krysser av, er de samme navnene.
+    assert {f for fs in FYLKESNUMMER.values() for f in fs} == set(FYLKER)
+    assert ANTALL_FYLKER == len(FYLKER)
+    # Gamle fylkesnumre blir dagens fylker; hele landet er tom streng.
+    assert stotte_post(_ordning(region=["54", "18", "99"]), i_dag)["sted"] \
+        == "Troms, Finnmark, Nordland"
+    assert stotte_post(_ordning(
+        regionsnivaa="alleRegionerUtenomSvalbard", region=[]),
+        i_dag)["sted"] == ""
+    alle = [k for k, v in FYLKESNUMMER.items() if len(v) == 1
+            and int(k) > 20 or k in ("03", "11", "15", "18")]
+    assert stotte_post(_ordning(region=alle), i_dag)["sted"] == ""
+    # Næring: gruppene slik registeret skriver dem; «00» er «uoppgitt».
+    assert stotte_post(_ordning(gjelderAlleNaeringer=False,
+                                naering=["43.2", "00.0", "41.1"]),
+                       i_dag)["naering"] == "43.2,41.1"
+    # For mange grupper for feltet: fall til næringene («43»), hele koder.
+    mange = [f"{a:02d}.{b}" for a in range(1, 31) for b in range(1, 3)]
+    assert stotte_post(_ordning(gjelderAlleNaeringer=False, naering=mange),
+                       i_dag)["naering"] == ",".join(
+        f"{a:02d}" for a in range(1, 31))
+    # Fortsatt for mange: ordningen gjelder så bredt at den vises for alle.
+    enda = [f"{a:02d}.1" for a in range(1, 90)]
+    assert stotte_post(_ordning(gjelderAlleNaeringer=False, naering=enda),
+                       i_dag)["naering"] == ""
+    # Uten sluttdato: ingen frist. http blir https. Ingen lenke: tom.
+    assert stotte_post(_ordning(varighet={"fraDato": "2026-01-01"}),
+                       i_dag)["frist"] is None
+    assert stotte_post(_ordning(nettadresse=["http://x.example/a b"]),
+                       i_dag)["url"] == "https://x.example/a"
+    assert stotte_post(_ordning(nettadresse=[]), i_dag)["url"] == ""
+
+    # DET SOM IKKE KOMMER MED.
+    for navn, o in (
+            # Støtte til ett navngitt foretak er ikke en ordning å søke på.
+            ("adhoc", _ordning(stoetteordningstype="adHoc")),
+            ("utgått", _ordning(status="stoettetiltaksstatus.utgaatt")),
+            ("slutt", _ordning(varighet={"fraDato": "2025-01-01",
+                                         "tilDato": "2026-12-02"})),
+            ("ikke startet", _ordning(varighet={"fraDato": "2027-01-01"})),
+            ("uten navn", _ordning(navn=[])),
+            ("rart nummer", _ordning(nr="12; DROP"))):
+        assert stotte_post(o, i_dag, _NAVN) is None, navn
+    # Siste dag er ordningen fortsatt åpen.
+    assert stotte_post(_ordning(), datetime.date(2026, 12, 31)) is not None
+
+
+def test_stotteregisteret_hentes_helt_eller_ikke_i_det_hele_tatt():
+    from drift import vakter
+    i_dag = datetime.date(2026, 12, 3)
+    kall = []
+
+    def les(url):
+        kall.append(url)
+        return [{"identifikator": k, "navn": v} for k, v in _NAVN.items()]
+
+    def post(url, kropp):
+        kall.append(url)
+        assert kropp == []
+        return {"stoetteordning": [_ordning(), _ordning("2"),
+                                   _ordning("3", stoetteordningstype="adHoc")]}
+    p = vakter.hent_stotteordninger(i_dag, les=les, post=post)
+    assert [x["ekstern_id"] for x in p] == ["sr-1000415055", "sr-2"]
+    assert p[0]["tekst"].startswith("Tilskudd. Formål: Innovasjon")
+    assert sum("soek/stoetteordning" in u for u in kall) == 1
+    assert all(u.startswith("https://stottetiltak-registerinfo-api"
+                            ".app.brreg.no/api/v1/") for u in kall)
+
+    # Flere sider leses til en side ikke er full.
+    sider = []
+
+    def post_sider(url, kropp):
+        sider.append(url)
+        n = vakter.STOTTE_PER_SIDE if len(sider) == 1 else 1
+        return {"stoetteordning": [_ordning(str(len(sider) * 10000 + i))
+                                   for i in range(n)]}
+    assert len(vakter.hent_stotteordninger(i_dag, les=les, post=post_sider)) \
+        == vakter.STOTTE_PER_SIDE + 1
+    assert "page=1" in sider[0] and "page=2" in sider[1]
+
+    # ET UVENTET SVAR ER EN FEIL, ikke en tom liste: lista er hele
+    # sannheten, og en halv liste ville tatt ut den andre halvparten.
+    with pytest.raises(ValueError):
+        vakter.hent_stotteordninger(i_dag, les=les,
+                                    post=lambda u, k: {"feil": "x"})
+
+    def brutt(url, kropp):
+        raise urllib.error.URLError("nede")
+    with pytest.raises(urllib.error.URLError):
+        vakter.hent_stotteordninger(i_dag, les=les, post=brutt)
+    assert vakter.KILDER.keys() >= {"tilskudd", "nyefirma", "innsyn"}
+    assert vakter.HELLISTE == {"tilskudd": "vakt_tilskudd_synk"}
+
+
+@pg
+def test_tilskudd_fyller_seg_selv_og_eierens_egne_ordninger_staar(
+        klient, rene_vakter):
+    from drift import vakter
+
+    from .test_outbox_bestilling import _reaperkobling
+    ec, eh = _eier()
+    tenant, c, h = _kunde()
+    i_dag = datetime.date.today()
+    gammel = (i_dag - datetime.timedelta(days=400)).isoformat()
+
+    def post(nr, **o):
+        return vakter.stotte_post(_ordning(nr, **{
+            "varighet": {"fraDato": "2020-01-01"}, **o}), i_dag, _NAVN)
+    liste = [
+        # Opprettet for over et år siden — og fortsatt åpen.
+        post("101", navn=[{"tekst": "Næringsfond Agder", "spraak": "NOR"}],
+             opprettet=gammel + "T10:00:00+01:00"),
+        post("102", navn=[{"tekst": "Næringsfond Troms", "spraak": "NOR"}],
+             region=["55"]),
+        post("103", navn=[{"tekst": "Grønn plattform", "spraak": "NOR"}],
+             regionsnivaa="alleRegionerUtenomSvalbard", region=[]),
+        post("104", navn=[{"tekst": "Bare for bygg", "spraak": "NOR"}],
+             gjelderAlleNaeringer=False, naering=["43.2"]),
+        post("105", navn=[{"tekst": "Bare for fiske", "spraak": "NOR"}],
+             gjelderAlleNaeringer=False, naering=["03.1"])]
+    assert all(liste)
+
+    # Eierens egen ordning, lagt inn for hånd.
+    assert klient.post("/v1/plattform/vakter/tilskudd", cookies=ec,
+                       headers=_idem(eh), json={
+                           "tittel": "Kommunalt fond", "part": "Kommunen",
+                           "sted": "Agder", "url": "https://k.example/",
+                           "synlig": True}).status_code == 200
+
+    def kjor(poster, timer=0):
+        rp, _rolle = _reaperkobling()
+        try:
+            r = vakter.kjor(rp, kilder={"tilskudd": lambda f, o: poster},
+                            naa=datetime.datetime.now(datetime.timezone.utc)
+                            + datetime.timedelta(hours=timer))
+            assert not r.feilet, "timerrollen mangler en dør"
+            return r
+        finally:
+            rp.close()
+    r = kjor(liste)
+    assert (r.hentet, r.nye) == (5, 5)
+
+    # Kunden krysser av fylke og bransje. Fritekst godtas ikke: «Arendal»
+    # ville aldri gitt et treff, uten at noe sa hvorfor.
+    assert klient.get("/v1/tilskuddsvakt", cookies=c).json()["fylker"][0] \
+        == "Agder"
+    assert klient.post("/v1/tilskuddsvakt/profil", cookies=c,
+                       headers=_idem(h), json={"steder": ["Arendal"]}
+                       ).status_code == 400
+    r1 = klient.post("/v1/tilskuddsvakt/profil", cookies=c, headers=_idem(h),
+                     json={"steder": ["agder"], "naeringer": ["43"]})
+    assert r1.status_code == 200, r1.text
+    assert r1.json()["profil"]["steder"] == ["Agder"]
+    # Agder + hele landet + bygg. Ikke Troms, ikke fiske. Den over et år
+    # gamle er med: en ordning er åpen til den stenger.
+    assert sorted(x["tittel"] for x in r1.json()["treff"]) == [
+        "Bare for bygg", "Grønn plattform", "Kommunalt fond",
+        "Næringsfond Agder"]
+    t = {x["tittel"]: x for x in r1.json()["treff"]}
+    assert t["Næringsfond Agder"]["ekstern_id"] == "sr-101"
+    assert t["Næringsfond Agder"]["dato"] == gammel
+    assert t["Næringsfond Agder"]["part"] == "Agder fylkeskommune"
+
+    # PLATTFORMEIEREN ser bare det hun selv har lagt inn — og kan ikke
+    # skrive over eller slette registerets poster.
+    pv = klient.get("/v1/plattform/vakter", cookies=ec).json()
+    assert [x["tittel"] for x in pv["tilskudd"]] == ["Kommunalt fond"]
+    kilde = [k for k in pv["kilder"] if k["vakt"] == "tilskudd"][0]
+    assert kilde["sist_utfall"] == "ok" and kilde["sist_antall"] == 5 \
+        and kilde["poster"] == 6 and kilde["trenger_nokkel"] is False
+    assert klient.post("/v1/plattform/vakter/tilskudd", cookies=ec,
+                       headers=_idem(eh), json={
+                           "ekstern_id": "sr-101", "tittel": "Kapret",
+                           "part": "x", "url": "https://x.example/"}
+                       ).status_code == 400
+    assert klient.post("/v1/plattform/vakter/tilskudd/slett", cookies=ec,
+                       headers=_idem(eh), json={"ekstern_id": "sr-101"}
+                       ).status_code == 400
+    # Døra i basen holder også om API-et skulle glippe.
+    import psycopg
+    rp, _rolle = _reaperkobling()
+    try:
+        with pytest.raises(psycopg.errors.InvalidParameterValue):
+            rp.execute("SELECT vakt_tilskudd_synk(%s::jsonb)", (json.dumps(
+                [{"ekstern_id": "t-egen", "tittel": "x"}]),))
+        rp.rollback()
+    finally:
+        rp.close()
+
+    # INNEN SEKS TIMER hentes ikke kilden på nytt.
+    assert kjor([], timer=1).hentet == 0
+    assert _m("SELECT count(*) FROM vaktpost WHERE vakt='tilskudd'") == [(6,)]
+
+    # NESTE HENTING: 101 er lagt ned, 106 er ny, 103 har fått nytt navn.
+    liste2 = [liste[1], {**liste[2], "tittel": "Grønn plattform 2027"},
+              liste[3], liste[4],
+              post("106", navn=[{"tekst": "Ny i Agder", "spraak": "NOR"}])]
+    r = kjor(liste2, timer=7)
+    assert (r.hentet, r.nye) == (5, 1)
+    assert r.treff >= 1 and r.varsler >= 1
+    assert _varsler(tenant) == [("varsel.vakt.tilskudd", "1", "koet")]
+    titler = sorted(x["tittel"] for x in klient.get(
+        "/v1/tilskuddsvakt", cookies=c).json()["treff"])
+    assert titler == ["Bare for bygg", "Grønn plattform 2027",
+                      "Kommunalt fond", "Ny i Agder"]
+    # Eierens egen sto urørt gjennom det hele.
+    assert _m("SELECT ekstern_id LIKE 't-%%', synlig FROM vaktpost"
+              " WHERE vakt='tilskudd' AND tittel='Kommunalt fond'") == [
+        (True, True)]
+
+    # SPERREN: en liste under halvparten ser ut som en feil hos kilden.
+    # Den oppdaterer, men tar ingenting ut.
+    kjor([liste2[0]], timer=14)
+    assert _m("SELECT count(*) FROM vaktpost WHERE vakt='tilskudd'"
+              " AND ekstern_id LIKE 'sr-%%'") == [(5,)]
+    # Og et nettverksbrudd rører ingenting og er ikke en feil i kjøringen.
+
+    def brutt(fra, ordene):
+        raise urllib.error.URLError("nede")
+    rp, _rolle = _reaperkobling()
+    try:
+        r = vakter.kjor(rp, kilder={"tilskudd": brutt},
+                        naa=datetime.datetime.now(datetime.timezone.utc)
+                        + datetime.timedelta(hours=21))
+        assert r.feilet is False
+    finally:
+        rp.close()
+    assert _m("SELECT sist_utfall FROM vaktkilde WHERE vakt='tilskudd'") \
+        == [("nett",)]
+    assert _m("SELECT count(*) FROM vaktpost WHERE vakt='tilskudd'"
+              " AND ekstern_id LIKE 'sr-%%'") == [(5,)]

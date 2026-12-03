@@ -1,5 +1,5 @@
-"""Vaktene (261): nye firmaer og tilskudd — firmaets profil og treff, og
-plattformeierens katalog over støtteordninger.
+"""Vaktene (261–265): nye firmaer, tilskudd, anbud og innsyn — firmaets
+profil og treff, og plattformeierens kilder og egne støtteordninger.
 
 Hver vakt er sin egen TJENESTE med sitt eget prefiks (`/v1/firmavakt`,
 `/v1/tilskuddsvakt`), så tjenestestyringen (256) stenger API-et for et
@@ -25,11 +25,16 @@ VAKTER = {"firmavakt": "nyefirma", "tilskuddsvakt": "tilskudd",
           "anbudsvakt": "anbud", "innsynsvakt": "innsyn"}
 #: Kildene eieren kan legge inn en nøkkel for.
 MED_NOKKEL = ("anbud",)
-#: Fylkene et anbud kan gjelde (Doffin oppgir NUTS 3, se
-#: `plan/vaktkilder.py`). Kunden krysser av i denne lista.
+#: Fylkene et anbud eller en støtteordning kan gjelde (Doffin oppgir
+#: NUTS 3, se `plan/vaktkilder.py`; Støtteregisteret fylkesnummer, se
+#: `drift/vakter.py`). Kunden krysser av i denne lista.
 FYLKER = ("Agder", "Akershus", "Buskerud", "Finnmark", "Innlandet",
           "Møre og Romsdal", "Nordland", "Oslo", "Rogaland", "Telemark",
           "Troms", "Trøndelag", "Vestfold", "Vestland", "Østfold")
+#: Vaktene der «sted» er et fylke fra lista, ikke fritekst.
+MED_FYLKER = ("anbud", "tilskudd")
+#: Støtteregisterets poster. Eieren skriver ikke over dem.
+REGISTERPREFIKS = "sr-"
 STATUSER = ("ny", "lagret", "forkastet")
 MAKS_PER_LISTE = 20
 #: Ett kriterium: 2–60 tegn, uten linjeskift og uten jokertegn.
@@ -78,7 +83,7 @@ def svar_for(conn, tenant: str, vakt: str) -> dict:
                 "endret": p[4].isoformat()},
             "treff": treff}
     # Flaten tegner avkryssingene av lista serveren regner mot.
-    if vakt == "anbud":
+    if vakt in MED_FYLKER:
         svar["fylker"] = list(FYLKER)
     return svar
 
@@ -111,9 +116,10 @@ def profil_endepunkt(tjeneste, request: Request, vakt: str) -> Response:
         steder = _liste(k.get("steder"), _ORD)
         naeringer = _liste(k.get("naeringer"),
                            _CPV if vakt == "anbud" else _NAERING)
-        # Anbud: «sted» er et FYLKE fra lista. Fritekst ville latt henne
-        # lagre «Tromsø» og aldri få et treff, uten at noe sa hvorfor.
-        if vakt == "anbud" and steder is not None:
+        # Anbud og tilskudd: «sted» er et FYLKE fra lista. Fritekst ville
+        # latt henne lagre «Tromsø» og aldri få et treff, uten at noe sa
+        # hvorfor.
+        if vakt in MED_FYLKER and steder is not None:
             kjent = {f.lower(): f for f in FYLKER}
             steder = ([kjent[x.lower()] for x in steder]
                       if all(x.lower() in kjent for x in steder) else None)
@@ -221,7 +227,8 @@ def tilskudd_sett_endepunkt(tjeneste, request: Request) -> Response:
         _tenant, bid = _bid(tjeneste, request, conn, rid)
         k = _kropp(request)
         eid = k.get("ekstern_id") or ("t-" + uuidlib.uuid4().hex[:16])
-        if not isinstance(eid, str) or not _ID.fullmatch(eid):
+        if not isinstance(eid, str) or not _ID.fullmatch(eid) \
+                or eid.startswith(REGISTERPREFIKS):
             return _feil("request_feilformet", rid, 400, detalj="ekstern_id")
 
         def tekst(navn, maks, kreves=False):
@@ -276,7 +283,8 @@ def tilskudd_slett_endepunkt(tjeneste, request: Request) -> Response:
         import psycopg
         _tenant, bid = _bid(tjeneste, request, conn, rid)
         eid = _kropp(request).get("ekstern_id")
-        if not isinstance(eid, str) or not _ID.fullmatch(eid):
+        if not isinstance(eid, str) or not _ID.fullmatch(eid) \
+                or eid.startswith(REGISTERPREFIKS):
             return _feil("request_feilformet", rid, 400, detalj="ekstern_id")
         try:
             with conn.transaction():

@@ -1,15 +1,21 @@
-// VAKTENE (261) — nye firmaer og tilskudd, på én flate.
+// VAKTENE (261–265) — nye firmaer, tilskudd, anbud og innsyn, på én flate.
 //
 // Eier 2/12: «hva kan selges til firmaer som de ikke får andre steder?»
 // En chatbot svarer når du spør. Den ser ikke hvilke selskaper som ble
 // registrert i kommunen din i går, eller at en støtteordning for bransjen
 // din nettopp ble lagt ut — og den sier ikke ifra.
 //
-// TO FANER (eier: «husk alltid bruke tabmeny i dashboard»):
+// TRE FANER (eier: «husk alltid bruke tabmeny i dashboard»). Flaten
+// tegner tre seksjoner; seksjonsfaner.js gjør dem til faner:
 //
-// * «Treff» — det som passer profilen. Ett trykk lagrer, ett forkaster.
+// * «Nye treff» — det som passer profilen og som hun ikke har tatt
+//   stilling til. Ett trykk lagrer, ett forkaster.
+// * «Lagret» — det hun har tatt vare på.
 // * «Hva vi ser etter» — profilen: ord, steder og bransjer. Lagres den,
-//   regnes treffene med en gang, så hun ser hva valget ga.
+//   regnes treffene med en gang, og hun lander på «Nye treff».
+//
+// Har firmaet ikke sagt hva det ser etter, står profilen FØRST: det er
+// det eneste hun kan gjøre der.
 //
 // INGEN RANGERING. Et treff er et ord, et sted eller en bransje firmaet
 // selv har valgt — flaten sier aldri at noe er «bedre» enn noe annet.
@@ -29,12 +35,12 @@ export function vaktfaner(ctx, tj) {
   const mine = new Set(byggRuter(ctx).map((r) => r.nokkel));
   const valg = VAKTGRUPPE.filter((n) => mine.has(n));
   if (valg.length < 2) return null;
-  // EGNE KLASSER, ikke `seksjonsfaner`: den raden eies av
-  // seksjonsfaner.js, som rydder bort alt med det navnet når siden
-  // tegnes om.
+  // BRIKKER, ikke en fanerad til: fanene inne i vakten står rett under.
+  // (Og aldri klassen `seksjonsfaner`: den raden eies av seksjonsfaner.js,
+  // som rydder bort alt med det navnet når siden tegnes om.)
   return el("nav", { class: "vaktfaner", "aria-label": t("ui.nav.vakter") },
     el("div", { class: "vaktfaner-liste" }, ...valg.map((n) => {
-      const a = el("a", { class: "seksjonsfane", href: `#/${n}`,
+      const a = el("a", { class: "vaktfane", href: `#/${n}`,
         text: t(`ui.nav.${n}`) });
       if (n === tj) a.setAttribute("aria-current", "page");
       return a;
@@ -50,7 +56,10 @@ export const deler = (tekst) => String(tekst || "").split(/[,\n]/)
 
 function treffkort(tj, x, ctx, etter) {
   const meta = [x.part, x.sted,
-    x.frist ? t("ui.vakt.frist").replace("{dato}", dato(x.frist))
+    // En støtteordning har ingen søknadsfrist i kilden; datoen er når
+    // ordningen slutter å gjelde.
+    x.frist ? t(tj === "tilskuddsvakt" ? "ui.tilskuddsvakt.frist"
+      : "ui.vakt.frist").replace("{dato}", dato(x.frist))
       : t(`ui.${tj}.dato`).replace("{dato}", dato(x.dato))]
     .filter(Boolean).join(" · ");
   const kort = el("article", { class: "kort vakt-treff" },
@@ -195,26 +204,40 @@ function profilskjema(tj, d, ctx, etter) {
 
 function visVakt(hoved, ctx, tj) {
   const kvittering = el("p", { class: "muted", role: "status" });
+  // LISTA GJENBRUKES mellom tegninger: seksjonsfaner.js husker den valgte
+  // fanen per liste-node, så «Lagre» på et treff ikke kaster henne
+  // tilbake til første fane. En NY node (etter at profilen er lagret)
+  // starter på første fane — og det er «Nye treff», som er det hun vil se.
+  let liste = null;
+  const nyListe = () => el("div", { class: "kpi-kort-liste en-kolonne" });
   const tegn = (d, tekst) => {
     const treff = d.treff || [];
-    const nye = treff.filter((x) => x.status === "ny").length;
+    const nye = treff.filter((x) => x.status === "ny");
+    const lagret = treff.filter((x) => x.status === "lagret");
+    if (tekst || !liste) liste = nyListe();
+    const etter = (ny) => tegn(ny);
+    const kort = (rader, tom) => (rader.length
+      ? el("div", { class: "vakt-liste" },
+        ...rader.map((x) => treffkort(tj, x, ctx, etter)))
+      : el("p", { text: tom }));
+    const seksjon = (navn, tittel, ...barn) =>
+      el("section", { class: "kort", "aria-labelledby": `${tj}-${navn}-t` },
+        el("h2", { id: `${tj}-${navn}-t`, text: tittel }), ...barn);
+    const sNye = seksjon("treff", t("ui.vakt.nye"),
+      el("p", { class: "muted", text: t("ui.vakt.antall")
+        .replace("{n}", String(nye.length)) }),
+      kort(nye, t(d.profil ? `ui.${tj}.ingen_treff`
+        : `ui.${tj}.ingen_profil`)));
+    const sLagret = seksjon("lagret", t("ui.vakt.lagrede"),
+      kort(lagret, t("ui.vakt.ingen_lagret")));
+    const sProfil = seksjon("profil", t("ui.vakt.profil"),
+      el("p", { text: t(`ui.${tj}.profil_tekst`) }),
+      profilskjema(tj, d, ctx, tegn));
+    sett(liste, ...(d.profil ? [sNye, sLagret, sProfil]
+      : [sProfil, sNye, sLagret]));
     sett(hoved,
       ...flateHode(t(`ui.nav.${tj}`), t(`ui.${tj}.undertittel`)),
-      vaktfaner(ctx, tj),
-      kvittering,
-      el("div", { class: "kpi-kort-liste en-kolonne" },
-        el("section", { class: "kort", "aria-labelledby": `${tj}-treff-t` },
-          el("h2", { id: `${tj}-treff-t`, text: t("ui.vakt.treff")
-            .replace("{n}", String(nye)) }),
-          !d.profil ? el("p", { text: t(`ui.${tj}.ingen_profil`) })
-            : treff.length ? el("div", { class: "vakt-liste" },
-              ...treff.map((x) => treffkort(tj, x, ctx,
-                (ny) => tegn(ny))))
-            : el("p", { text: t(`ui.${tj}.ingen_treff`) })),
-        el("section", { class: "kort", "aria-labelledby": `${tj}-profil-t` },
-          el("h2", { id: `${tj}-profil-t`, text: t("ui.vakt.profil") }),
-          el("p", { text: t(`ui.${tj}.profil_tekst`) }),
-          profilskjema(tj, d, ctx, tegn))));
+      vaktfaner(ctx, tj), kvittering, liste);
     kvittering.textContent = tekst || "";
     if (tekst) meldLive(tekst);
   };
