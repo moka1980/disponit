@@ -352,9 +352,12 @@ test("Kundeservice: en uklassifisert rad arver ikke forrige rads dom",
     await vent(() => h.querySelector("#ks-prioritet") !== null);
     assert.equal(h.querySelector("#ks-prioritet").value, "kritisk");
     assert.equal(h.querySelector("#ks-handlingstype").value, "mistenkelig");
-    // Rad 1 er UKLASSIFISERT. Skjemaet skal stå på standardverdiene.
+    assert.equal(h.querySelector("details.hv-klass").open, false);
+    // Rad 1 er UKLASSIFISERT. Skjemaet skal stå på standardverdiene —
+    // og ÅPENT: det er klassifiseringen som mangler.
     apne[0].click();
     await vent(() => h.querySelector("#ks-prioritet").value === "normal");
+    assert.equal(h.querySelector("details.hv-klass").open, true);
     assert.equal(h.querySelector("#ks-prioritet").value, "normal");
     assert.notEqual(h.querySelector("#ks-handlingstype").value,
       "mistenkelig");
@@ -1240,8 +1243,14 @@ test("Kundeservice: avsluttede utkast og de sjeldne handlingene er"
   assert.ok(flere && flere.querySelector("#ks-koe"));
   assert.ok(flere.textContent.includes(
     t("ui.kundeservice.knapp.lukk_besvart")));
-  // Klassifiseringen står som én linje i hodet, ikke i handlingskolonnen.
-  assert.ok(h.querySelector(".hv-hode form.kv-skjema-linje #ks-prioritet"));
+  // Klassifiseringen står i hodet, ikke i handlingskolonnen, bak en
+  // «Endre»-linje: hun kom for å lese og svare.
+  const klass = h.querySelector(".hv-hode details.hv-klass");
+  assert.ok(klass.querySelector("form.kv-skjema-linje #ks-prioritet"));
+  // (Åpen eller lukket følger om henvendelsen er klassifisert; det måles
+  // i «skjemaet bærer ikke forrige henvendelses dom».)
+  assert.ok(klass.querySelector("button[type=submit]").classList
+    .contains("knapp"), "knappen sto ustilet");
   const brudd = await alvorligeBrudd(h);
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));
 });

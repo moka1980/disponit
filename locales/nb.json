@@ -3295,7 +3295,7 @@
   "ui.kundeservice.skjema.avsender_tittel": "Sett avsender",
   "ui.kundeservice.skjema.handlingstype": "Handlingstype",
   "ui.kundeservice.skjema.handlingstypehjelp": "«Svar kreves» er det som gjør en ubesvart henvendelse til et funn. «Til info» blir aldri det — den ba ikke om svar.",
-  "ui.kundeservice.skjema.klassifisering": "Klassifisering",
+  "ui.kundeservice.skjema.klassifisering_endre": "Endre prioritet, tema eller om den trenger svar",
   "ui.kundeservice.skjema.klassifisering_ok": "Klassifiseringen er lagret.",
   "ui.kundeservice.skjema.prioritet": "Prioritet",
   "ui.kundeservice.skjema.signatur": "Signatur (valgfri)",

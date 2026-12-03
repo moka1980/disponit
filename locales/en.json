@@ -3295,7 +3295,7 @@
   "ui.kundeservice.skjema.avsender_tittel": "Set sender",
   "ui.kundeservice.skjema.handlingstype": "Action type",
   "ui.kundeservice.skjema.handlingstypehjelp": "'Reply required' is what turns an unanswered enquiry into a finding. 'For information' never does - it did not ask for a reply.",
-  "ui.kundeservice.skjema.klassifisering": "Classification",
+  "ui.kundeservice.skjema.klassifisering_endre": "Change priority, topic or whether it needs a reply",
   "ui.kundeservice.skjema.klassifisering_ok": "The classification is saved.",
   "ui.kundeservice.skjema.prioritet": "Priority",
   "ui.kundeservice.skjema.signatur": "Signature (optional)",

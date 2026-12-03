@@ -876,8 +876,16 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
     handlingstype.append(el("option", { value: v,
       text: t(`ui.kundeservice.handlingstype.${v}`) }));
   }
-  const kKnapp = el("button", { type: "submit",
+  const kKnapp = el("button", { type: "submit", class: "knapp",
     text: t("ui.kundeservice.knapp.klassifiser") });
+  // SAMMENKLAPPET (eier 3/12: «brukervennlig dashboard»). Hun åpner en
+  // henvendelse for å lese den og svare. Dommen står alt som en brikke i
+  // hodet; tre nedtrekk og en knapp over selve meldingen skjøv det hun
+  // kom for, ned under kanten. Er henvendelsen IKKE klassifisert, står
+  // skjemaet åpent: da er det nettopp dette som mangler.
+  const kDetaljer = el("details", { class: "hv-flere hv-klass" },
+    el("summary", { text: t("ui.kundeservice.skjema.klassifisering_endre") }),
+    kSkjema);
   kSkjema.append(
     felt("ks-prioritet", "ui.kundeservice.skjema.prioritet", prioritet),
     felt("ks-tema", "ui.kundeservice.skjema.tema", tema),
@@ -1284,11 +1292,11 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
   };
   hode.append(hvem, tildelrad, spor);
   if (skriver) {
-    // DOMMEN ER ÉN LINJE UNDER HODET: prioritet · tema · handlingstype ·
-    // lagre. Svaret er det man gjør oftest og står øverst til høyre;
-    // det sjeldne — unntakskøen og lukkingen — ligger sammenklappet.
-    hode.append(el("h4", { text: t("ui.kundeservice.skjema.klassifisering") }),
-                kSkjema, stillrad);
+    // DOMMEN LIGGER SAMMENKLAPPET I HODET (prioritet · tema ·
+    // handlingstype · lagre). Svaret er det man gjør oftest og står
+    // øverst til høyre; det sjeldne — unntakskøen og lukkingen — ligger
+    // også sammenklappet.
+    hode.append(stillrad, kDetaljer);
     rutenett.append(el("aside", { class: "hv-handlinger" },
       el("h4", { text: t("ui.kundeservice.skjema.utkast_tittel") }),
       uSkjema,
@@ -1402,6 +1410,7 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
       ref.textContent = `${t("ui.kundeservice.kolonne.referanse")}: `
         + kortref(h.ekstern_ref);
       ref.setAttribute("title", h.ekstern_ref);
+      kDetaljer.open = !h.prioritet;
       if (h.prioritet) {
         prioritet.value = h.prioritet;
         tema.value = h.tema;
