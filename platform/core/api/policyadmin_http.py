@@ -280,6 +280,37 @@ def _gjenopprett_kontekst(conn, tenant: str, bid: str, rid: str) -> None:
     sett_kontekst(conn, tenant, bid, rid)
 
 
+#: Den ene plattformruten en kunde får svar fra: «er JEG eier?».
+_PLATTFORM_FOR_ALLE = frozenset({"/v1/plattform/meg"})
+
+
+def _krev_eier_under_plattform(request, conn, bid: str, rid: str) -> None:
+    """ALT UNDER /v1/plattform ER EIERENS — avgjort HER, i døra.
+
+    Sikkerhetssveipen 3/12/2026 (eier: «tette alle hull»): fem GET-ruter
+    under /v1/plattform svarte enhver innlogget kundeadmin —
+    innstillingene, leverandøren, pliktkatalogen med utkast,
+    oppstartsstegene og regelendringene. Skrivedørene var stengt lenger
+    inne (`plattform_krev_eier` i basen), men først ETTER at kroppen var
+    validert, så en kunde fikk «feltet mangler» der svaret skulle vært
+    nei.
+
+    Regelen står på STIEN, ikke i hver handler: en ny rute under
+    /v1/plattform er stengt fra den dagen den finnes, og
+    `test_sikkerhet_uautentisert_sveip.py` går hver dør som kunde.
+    Basens egen sjekk står som før — dette er døra foran den.
+    """
+    sti = request.url.path
+    if not sti.startswith("/v1/plattform/") or sti in _PLATTFORM_FOR_ALLE:
+        return
+    # ETTER `_gjenopprett_kontekst`, og uten commit: `plattform_er_eier`
+    # svarer bare om KALLEREN selv (199) og leser derfor konteksten, som
+    # er transaksjonslokal. Samme form som `/v1/plattform/meg`.
+    eier = conn.execute("SELECT plattform_er_eier(%s)", (bid,)).fetchone()[0]
+    if not eier:
+        raise _Avbrudd(_feil("ikke_plattformeier", rid, 403))
+
+
 def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
     """auth (browsersesjon, gitt scope) + CSRF. -> (tenant, bid). Reiser
     `_Avbrudd` med ferdig feilsvar. Speiler `handling_endepunkt` (PR-012).
@@ -309,6 +340,7 @@ def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
         tenant = auth.tenant
         bid = f"token:{token_id}"
         _gjenopprett_kontekst(conn, tenant, bid, rid)
+        _krev_eier_under_plattform(request, conn, bid, rid)
         return tenant, bid
     rad = conn.execute("SELECT csrf_hash FROM slaa_opp_sesjon(%s)",
                        (sesjonmodul._hash(sesjon_cookie),)).fetchone() \
@@ -320,6 +352,7 @@ def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
     tenant = auth.tenant
     bid = token_id.split("sesjon:", 1)[-1]
     _gjenopprett_kontekst(conn, tenant, bid, rid)
+    _krev_eier_under_plattform(request, conn, bid, rid)
     return tenant, bid
 
 
@@ -336,6 +369,7 @@ def _leseauth(tjeneste, request, conn, rid: str):
     bid = auth.token_id.split("sesjon:", 1)[-1]
     conn.rollback()
     _gjenopprett_kontekst(conn, auth.tenant, bid, rid)
+    _krev_eier_under_plattform(request, conn, bid, rid)
     return auth.tenant, bid
 
 

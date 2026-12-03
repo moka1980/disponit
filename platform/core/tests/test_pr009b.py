@@ -135,9 +135,11 @@ def test_responsheadere_og_ingen_hsts_i_forste_deploy():
               "X-Frame-Options DENY",
               "Content-Security-Policy"):
         assert h in https, h
-    # HSTS er BEVISST utelatt i første deploy (v2 §6) — egen auditert port.
+    # HSTS settes av APPEN på UI-svarene (ui/server.py, 3/12/2026), ikke
+    # her: nginx-malen rulles ikke ut av den vanlige deployen, og to
+    # steder som setter samme hode gir to hoder.
     assert "Strict-Transport-Security" not in https, \
-        "HSTS skal IKKE være i første deploy"
+        "HSTS settes av appen — ikke også i nginx"
     assert "server_tokens off;" in https
 
 
