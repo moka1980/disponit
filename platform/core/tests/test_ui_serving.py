@@ -41,6 +41,8 @@ def test_skall_har_eksakt_ui_csp_og_sikkerhetsheadere():
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
     assert r.headers["cache-control"] == "no-store"
+    # HSTS: én uke, ikke underdomener, ikke preload (se ui/server.py).
+    assert r.headers["strict-transport-security"] == "max-age=604800"
 
 
 def test_ui_csp_forbyr_inline_og_eval():

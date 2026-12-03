@@ -140,9 +140,21 @@ UI_CSP = bygg_ui_csp(_IDP_ORIGINS)
 #: Provider-ID: samme lukkede mønster som backendens oidc_provider-check.
 _PROVIDER_RE = re.compile(r"^[a-z0-9_-]{1,64}$")
 
+#: HSTS (sikkerhetssveipen 3/12/2026). PR-009b utsatte den til TLS var
+#: stabil i drift: «separat aktiveringsport etter stabil TLS». Det er den
+#: nå — HTTPS siden 20/11, all HTTP svarer 301, og sertifikatet har fornyet
+#: seg selv (8/10). Uten hodet kan en som står mellom kunden og oss,
+#: holde den FØRSTE forespørselen på http og aldri slippe henne videre.
+#: ÉN UKE, uten `includeSubDomains` og uten `preload`: lenge nok til å
+#: beskytte den som kommer tilbake, kort nok til at en feil går over av
+#: seg selv. Settes på UI-svarene; nettleseren husker verten uansett
+#: hvilken side den så hodet på. (Over http ser nettleseren bort fra det.)
+HSTS = "max-age=604800"
+
 #: Speiler nginx' øvrige responsheadere (PR-009b) — settes her fordi UI-svar
 #: forlater appen, og UI-location i nginx bevisst IKKE re-erklærer CSP.
 _SIKKERHET = {
+    "Strict-Transport-Security": HSTS,
     "Content-Security-Policy": UI_CSP,
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
@@ -196,6 +208,7 @@ TIDSVALG_CSP = (
 )
 
 _TIDSVALG_SIKKERHET = {
+    "Strict-Transport-Security": HSTS,
     "Content-Security-Policy": TIDSVALG_CSP,
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff",
