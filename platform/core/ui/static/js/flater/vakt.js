@@ -35,12 +35,12 @@ export function vaktfaner(ctx, tj) {
   const mine = new Set(byggRuter(ctx).map((r) => r.nokkel));
   const valg = VAKTGRUPPE.filter((n) => mine.has(n));
   if (valg.length < 2) return null;
-  // EGNE KLASSER, ikke `seksjonsfaner`: den raden eies av
-  // seksjonsfaner.js, som rydder bort alt med det navnet når siden
-  // tegnes om.
+  // BRIKKER, ikke en fanerad til: fanene inne i vakten står rett under.
+  // (Og aldri klassen `seksjonsfaner`: den raden eies av seksjonsfaner.js,
+  // som rydder bort alt med det navnet når siden tegnes om.)
   return el("nav", { class: "vaktfaner", "aria-label": t("ui.nav.vakter") },
     el("div", { class: "vaktfaner-liste" }, ...valg.map((n) => {
-      const a = el("a", { class: "seksjonsfane", href: `#/${n}`,
+      const a = el("a", { class: "vaktfane", href: `#/${n}`,
         text: t(`ui.nav.${n}`) });
       if (n === tj) a.setAttribute("aria-current", "page");
       return a;

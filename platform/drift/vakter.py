@@ -233,6 +233,59 @@ def _stotte_url(adresser) -> str:
     return ""
 
 
+_SMAAORD = frozenset({"og", "i", "for", "av", "på", "til", "ved",
+                      "kommune", "fylkeskommune"})
+
+
+def _pent(navn: str) -> str:
+    """«MØRE OG ROMSDAL FYLKESKOMMUNE» -> «Møre og Romsdal fylkeskommune».
+    Registeret skriver giverne med store bokstaver. Korte ord uten vokal-
+    veksling («SF», «AS», «KF») er forkortelser og står som de er."""
+    if navn != navn.upper():
+        return navn
+    ut = []
+    for i, o in enumerate(navn.split()):
+        if o.lower() in _SMAAORD and i:
+            ut.append(o.lower())
+        elif len(o) <= 3 and o.isalpha():
+            ut.append(o)
+        else:
+            ut.append("-".join(d[:1] + d[1:].lower() for d in o.split("-")))
+    return " ".join(ut)
+
+
+def _givere(navn: list[str]) -> str:
+    """Høyst tre navn; resten telles. En bredbåndsordning har tolv
+    fylkeskommuner som givere, og det er ikke en linje noen leser."""
+    unike = []
+    for n in navn:
+        if n and n not in unike:
+            unike.append(n)
+    vist = ", ".join(_pent(n) for n in unike[:3])
+    if len(unike) > 3:
+        vist += f" og {len(unike) - 3} andre"
+    return vist
+
+
+def _formaal(navn: list[str]) -> str:
+    """Formålene, med det felles forleddet sagt én gang:
+    «Støtte til FoU-prosjekter - Grunnforskning» og «… - Industriell
+    forskning» blir «Støtte til FoU-prosjekter (grunnforskning,
+    industriell forskning)»."""
+    grupper: dict[str, list[str]] = {}
+    for n in navn:
+        hode, _, hale = n.partition(" - ")
+        g = grupper.setdefault(hode.strip(), [])
+        hale = hale.strip()
+        if hale and hale not in g:
+            g.append(hale)
+    biter = []
+    for hode, haler in list(grupper.items())[:6]:
+        biter.append(hode + (" (" + ", ".join(
+            h[:1].lower() + h[1:] for h in haler) + ")" if haler else ""))
+    return ", ".join(biter)
+
+
 def stotte_post(o: dict, i_dag: date, navn: dict | None = None) -> dict | None:
     """Én støtteordning fra registeret -> en `vaktpost`. None når den ikke
     er aktiv i dag, er støtte til ett enkelt foretak, eller mangler nummer
@@ -268,11 +321,10 @@ def stotte_post(o: dict, i_dag: date, navn: dict | None = None) -> dict | None:
     if not titler:
         return None
     tittel = str((norsk or titler)[0]["tekst"]).strip()
-    givere = ", ".join(
-        str((r.get("rolleinnehaver") or {}).get("navn") or "")
+    givere = _givere([
+        str((r.get("rolleinnehaver") or {}).get("navn") or "").strip()
         for r in (o.get("rolle") or []) if isinstance(r, dict)
-        and str(r.get("type") or "").endswith(".stoettegiver")
-        and (r.get("rolleinnehaver") or {}).get("navn"))
+        and str(r.get("type") or "").endswith(".stoettegiver")])
     # STED. Tom = hele landet. Alle femten fylkene er også hele landet.
     fylker: list[str] = []
     if o.get("regionsnivaa") == "spesifiktValgteRegioner":
@@ -299,10 +351,10 @@ def stotte_post(o: dict, i_dag: date, navn: dict | None = None) -> dict | None:
              if k in navn]
     if typer:
         biter.append(", ".join(typer) + ".")
-    formaal = [navn[k] for k in _koder(o.get("statsstoettegrunnlag"),
-                                       "formaalstype.") if k in navn]
+    formaal = _formaal([navn[k] for k in _koder(
+        o.get("statsstoettegrunnlag"), "formaalstype.") if k in navn])
     if formaal:
-        biter.append("Formål: " + ", ".join(formaal[:8]) + ".")
+        biter.append("Formål: " + formaal + ".")
     for_ = [STORRELSER[k] for k in (o.get("stoerrelseStoettemottaker") or [])
             if k in STORRELSER]
     if for_ and len(for_) < len(STORRELSER):

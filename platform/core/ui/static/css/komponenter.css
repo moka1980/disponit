@@ -1142,16 +1142,21 @@ a.skall-bruker:hover .skall-bruker-navn { text-decoration: underline; }
 }
 .seksjonsfane:hover { color: var(--ink); border-bottom-color: var(--line-sterk); }
 .seksjonsfane[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--info); }
-/* Fanene mellom vaktene er LENKER (hver vakt har sin adresse): samme
-   utseende, og «her er du» sies med aria-current i stedet for
-   aria-selected. */
-.vaktfaner { margin: 0 0 var(--sp-4); border-bottom: 1px solid var(--line); }
-.vaktfaner-liste { display: flex; flex-wrap: wrap; gap: var(--sp-1);
-  margin-bottom: -1px; }
-a.seksjonsfane { text-decoration: none; display: inline-flex;
-  align-items: center; }
-a.seksjonsfane[aria-current="page"] { color: var(--ink);
-  border-bottom-color: var(--info); }
+/* VALGET MELLOM VAKTENE er brikker, ikke en fanerad til: rett under står
+   fanene INNE i vakten (Nye treff, Lagret, Hva vi ser etter), og to like
+   rader oppå hverandre sa ikke hva som hørte til hva. De er LENKER (hver
+   vakt har sin adresse); «her er du» sies med aria-current. Raden BRYTES
+   på mobil: en rulle sidelengs gjemte den valgte vakten utenfor kanten. */
+.vaktfaner { margin: 0 0 var(--sp-3); }
+.vaktfaner-liste { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.vaktfane { flex: 0 0 auto; display: inline-flex; align-items: center;
+  min-height: var(--touch-min); padding: 0 var(--sp-4);
+  border: 1px solid var(--line-sterk); border-radius: 999px;
+  background: var(--card); color: var(--ink); font-weight: 600;
+  text-decoration: none; white-space: nowrap; }
+.vaktfane:hover { border-color: var(--ink); }
+.vaktfane[aria-current="page"] { background: var(--ink);
+  border-color: var(--ink); color: var(--card); }
 .vakt-fylker { margin: 0 0 var(--sp-4); }
 /* Én seksjon om gangen: den valgte får hele bredden. */
 .kpi-kort-liste[data-faner="ja"] { grid-template-columns: minmax(0, 1fr); }

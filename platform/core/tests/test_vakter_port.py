@@ -671,10 +671,26 @@ def test_stotteordningen_blir_en_post_og_bare_det_noen_kan_soke_paa():
         # navn («formaalstype.ukjent») vises ikke rå.
         "tekst": "Tilskudd. Formål: Innovasjon, Grønn omstilling."
                  " For små og mellomstore foretak.",
-        "part": "AGDER FYLKESKOMMUNE", "sted": "Agder", "naering": "",
+        # Giveren står med store bokstaver i registeret.
+        "part": "Agder fylkeskommune", "sted": "Agder", "naering": "",
         "dato": "2026-12-03", "frist": "2026-12-31T23:59:59+01:00",
         # «www.x.no» uten skjema blir en https-lenke.
         "url": "https://www.agderfk.example/tilskudd"}
+    # MANGE GIVERE blir tre navn og et tall; forkortelser står som de er.
+    from drift.vakter import _formaal, _givere, _pent
+    assert _pent("MØRE OG ROMSDAL FYLKESKOMMUNE") \
+        == "Møre og Romsdal fylkeskommune"
+    assert _pent("ENOVA SF") == "Enova SF"
+    assert _pent("AUST-AGDER UTVIKLINGS- OG KOMPETANSEFOND") \
+        == "Aust-Agder Utviklings- og Kompetansefond"
+    assert _pent("Innovasjon Norge") == "Innovasjon Norge"
+    assert _givere(["A KOMMUNE", "B KOMMUNE", "A KOMMUNE", "", "C KOMMUNE",
+                    "D KOMMUNE", "E KOMMUNE"]) \
+        == "A kommune, B kommune, C kommune og 2 andre"
+    # Det felles forleddet sies én gang.
+    assert _formaal(["Støtte til FoU - Grunnforskning", "Innovasjon",
+                     "Støtte til FoU - Industriell forskning"]) \
+        == "Støtte til FoU (grunnforskning, industriell forskning), Innovasjon"
     # Fylkene kunden krysser av, er de samme navnene.
     assert {f for fs in FYLKESNUMMER.values() for f in fs} == set(FYLKER)
     assert ANTALL_FYLKER == len(FYLKER)
@@ -836,7 +852,7 @@ def test_tilskudd_fyller_seg_selv_og_eierens_egne_ordninger_staar(
     t = {x["tittel"]: x for x in r1.json()["treff"]}
     assert t["Næringsfond Agder"]["ekstern_id"] == "sr-101"
     assert t["Næringsfond Agder"]["dato"] == gammel
-    assert t["Næringsfond Agder"]["part"] == "AGDER FYLKESKOMMUNE"
+    assert t["Næringsfond Agder"]["part"] == "Agder fylkeskommune"
 
     # PLATTFORMEIEREN ser bare det hun selv har lagt inn — og kan ikke
     # skrive over eller slette registerets poster.
