@@ -1503,7 +1503,11 @@ function sendteSeksjon(ctx) {
         text: t("ui.kundeservice.sendte.ingen") }));
       return;
     }
-    const tb = el("table", { class: "kpi-tabell" },
+    // `tabell-som-kort`: seks kolonner får ikke plass på en telefon;
+    // der blir hver rad et kort med ledeteksten foran verdien.
+    const led = (k) => ({ class: "celle-tekst",
+      "data-ledetekst": t(`ui.kundeservice.sendte.${k}`) });
+    const tb = el("table", { class: "kpi-tabell tabell-som-kort" },
       el("caption", { text: t("ui.kundeservice.sendte.caption") }),
       el("thead", {}, el("tr", {},
         medEmne ? el("th", { scope: "col",
@@ -1516,15 +1520,16 @@ function sendteSeksjon(ctx) {
     const tbody = el("tbody");
     for (const r of rader) {
       tbody.append(el("tr", {},
-        medEmne ? el("td", { class: "celle-tekst",
+        // Emnet NAVNGIR raden, som i køen.
+        medEmne ? el("th", { scope: "row", class: "celle-tekst",
           text: r.emne || t("ui.kundeservice.detalj.uten_emne") }) : null,
-        el("td", { class: "celle-tekst", text: sendtStatus(r)
+        el("td", { ...led("status"), text: sendtStatus(r)
           + (r.grunn ? ` (${r.grunn})` : "") }),
-        el("td", { class: "celle-tekst", text: r.postboks
+        el("td", { ...led("fra"), text: r.postboks
           || t("ui.kundeservice.sendte.fra_huset") }),
-        el("td", { class: "celle-tekst", text: r.mottaker_maske || "–" }),
-        el("td", { class: "celle-tekst", text: sporHvem(r) }),
-        el("td", { class: "celle-tekst",
+        el("td", { ...led("til"), text: r.mottaker_maske || "–" }),
+        el("td", { ...led("av"), text: sporHvem(r) }),
+        el("td", { ...led("naar"),
           text: r.ts.slice(0, 16).replace("T", " ") })));
     }
     tb.append(tbody);

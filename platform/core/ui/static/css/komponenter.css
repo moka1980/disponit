@@ -822,7 +822,9 @@ h3 { font-size: var(--fs-h3); font-weight: 700; margin: var(--sp-3) 0 var(--sp-2
   .tabell-som-kort td { white-space: normal; overflow-wrap: anywhere; }
   .tabell-som-kort td[data-ledetekst]::before {
     content: attr(data-ledetekst) ": "; color: var(--muted); }
-  .tabell-som-kort td:last-child { padding-top: var(--sp-2); }
+  /* Knapperaden nederst får luft; en ren tekstcelle trenger det ikke. */
+  .tabell-som-kort td:last-child:not([data-ledetekst]) {
+    padding-top: var(--sp-2); }
   .tabell-som-kort .celle-tekst, .tabell-som-kort .celle-tall {
     max-width: none; text-align: left; }
   /* Rullerammen rundt tabellen har ingenting å rulle når radene er kort. */
