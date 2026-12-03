@@ -46,7 +46,8 @@ def les_endepunkt(tjeneste, request):
     rid = _rid(request)
 
     def kjor(conn):
-        _leseauth(tjeneste, request, conn, rid)
+        from .plattform_http import _eierles
+        _eierles(tjeneste, request, conn, rid)
         return kanonisk_json({"endringer": alle(conn), "request_id": rid},
                              200, {"x-request-id": rid})
     return _med_conn(tjeneste, rid, kjor)

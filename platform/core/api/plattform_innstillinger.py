@@ -61,7 +61,8 @@ def eier_endepunkt(tjeneste, request):
     rid = _rid(request)
 
     def kjor(conn):
-        _leseauth(tjeneste, request, conn, rid)
+        from .plattform_http import _eierles
+        _eierles(tjeneste, request, conn, rid)
         return kanonisk_json({"innstillinger": les(conn),
                               "alle_bransjer": list(ALLE_BRANSJER),
                               "grenser": {"prove_dogn": [MIN_DOGN, MAKS_DOGN]},

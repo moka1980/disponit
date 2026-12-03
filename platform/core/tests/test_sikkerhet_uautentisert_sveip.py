@@ -134,3 +134,24 @@ def test_en_kundeadmin_leser_ingenting_under_plattform(klient):
         if r.status_code != 403:
             lekker.append((sti, r.status_code, r.text[:200]))
     assert lekker == [], "\n".join(map(str, lekker))
+
+
+@pg
+def test_en_kundeadmin_skriver_ingenting_under_plattform(klient):
+    """Hver POST under /v1/plattform fra en kundeadmin (ekte økt, CSRF og
+    idempotensnøkkel på plass) skal svare 403 — FØR kroppen leses. En dør
+    som først sier «feltet mangler», har ikke sagt om den er stengt."""
+    from api.app import RUTESCOPE
+
+    from .test_lovfrister_port import _idem, _kunde
+    _tenant, c, h = _kunde()
+    ruter = sorted(s for (m, s) in RUTESCOPE if m == "POST"
+                   and s.startswith("/v1/plattform/"))
+    assert len(ruter) >= 20
+    feil = []
+    for sti in ruter:
+        r = klient.post(next(_varianter(sti)), cookies=c, headers=_idem(h),
+                        json={})
+        if r.status_code != 403:
+            feil.append((sti, r.status_code, r.text[:120]))
+    assert feil == [], "\n".join(map(str, feil))
