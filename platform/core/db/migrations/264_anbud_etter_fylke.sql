@@ -1,0 +1,24 @@
+-- 264 — ANBUD ETTER FYLKE.
+--
+-- Eier 3/12/2026: et rørleggerfirma i Tromsø fikk anbud fra hele landet.
+--
+-- Til nå la innhentingen OPPDRAGSGIVERENS NAVN i `vaktpost.sted` for
+-- anbud, fordi vi ikke hadde lest hva Doffins `locationId` inneholder.
+-- Det er NUTS-koder på fylkesnivå, og `plan/vaktkilder.py` oversetter dem
+-- nå til fylkesnavn. Kunden krysser av fylker i stedet for å skrive
+-- oppdragsgivere (oppdragsgiveren treffes fortsatt av søkeordene, som
+-- alltid har lest `part`).
+--
+-- TO OPPRYDDINGER, så de 427 postene som alt er hentet ikke står igjen
+-- med et «sted» som er et navn på en kommune eller et direktorat:
+--
+--   1. Stedet på anbudspostene tømmes. Tomt sted = hele landet, så en
+--      post passer ethvert fylkesvalg til den er hentet på nytt.
+--   2. Kilden settes som aldri hentet. Neste planrunde henter da de
+--      siste fjorten dagene om igjen og skriver riktig fylke
+--      (`vakt_ta_imot` oppdaterer en post som finnes).
+--
+-- Ingen profil røres: det finnes ingen anbudsprofil med «steder» i drift
+-- (lest 3.12.2026), og en profil uten steder betyr det samme som før.
+UPDATE vaktpost SET sted = '' WHERE vakt = 'anbud' AND sted <> '';
+UPDATE vaktkilde SET sist_hentet = NULL WHERE vakt = 'anbud';

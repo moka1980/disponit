@@ -25,6 +25,11 @@ VAKTER = {"firmavakt": "nyefirma", "tilskuddsvakt": "tilskudd",
           "anbudsvakt": "anbud", "innsynsvakt": "innsyn"}
 #: Kildene eieren kan legge inn en nøkkel for.
 MED_NOKKEL = ("anbud",)
+#: Fylkene et anbud kan gjelde (Doffin oppgir NUTS 3, se
+#: `plan/vaktkilder.py`). Kunden krysser av i denne lista.
+FYLKER = ("Agder", "Akershus", "Buskerud", "Finnmark", "Innlandet",
+          "Møre og Romsdal", "Nordland", "Oslo", "Rogaland", "Telemark",
+          "Troms", "Trøndelag", "Vestfold", "Vestland", "Østfold")
 STATUSER = ("ny", "lagret", "forkastet")
 MAKS_PER_LISTE = 20
 #: Ett kriterium: 2–60 tegn, uten linjeskift og uten jokertegn.
@@ -66,12 +71,16 @@ def svar_for(conn, tenant: str, vakt: str) -> dict:
               "frist": r[9].isoformat() if r[9] else None, "url": r[10]}
              for r in conn.execute("SELECT * FROM vakt_treff(%s,%s,%s)",
                                    (tenant, vakt, 200)).fetchall()]
-    return {"vakt": vakt,
+    svar = {"vakt": vakt,
             "profil": None if p is None else {
                 "sokeord": list(p[0]), "steder": list(p[1]),
                 "naeringer": list(p[2]), "varsle": bool(p[3]),
                 "endret": p[4].isoformat()},
             "treff": treff}
+    # Flaten tegner avkryssingene av lista serveren regner mot.
+    if vakt == "anbud":
+        svar["fylker"] = list(FYLKER)
+    return svar
 
 
 def les_endepunkt(tjeneste, request: Request, vakt: str) -> Response:
@@ -102,6 +111,12 @@ def profil_endepunkt(tjeneste, request: Request, vakt: str) -> Response:
         steder = _liste(k.get("steder"), _ORD)
         naeringer = _liste(k.get("naeringer"),
                            _CPV if vakt == "anbud" else _NAERING)
+        # Anbud: «sted» er et FYLKE fra lista. Fritekst ville latt henne
+        # lagre «Tromsø» og aldri få et treff, uten at noe sa hvorfor.
+        if vakt == "anbud" and steder is not None:
+            kjent = {f.lower(): f for f in FYLKER}
+            steder = ([kjent[x.lower()] for x in steder]
+                      if all(x.lower() in kjent for x in steder) else None)
         varsle = k.get("varsle", True)
         for navn, v in (("sokeord", ord_), ("steder", steder),
                         ("naeringer", naeringer)):

@@ -19,6 +19,27 @@ import { ApiFeil, UautorisertFeil, hentVakt, settVaktprofil,
          settVaktstatus } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode, medStatus } from "./felles.js";
+import { VAKTGRUPPE, byggRuter } from "../sitekart.js";
+
+// FANENE MELLOM VAKTENE (eier 3/12: én menylinje, «Vakter», i stedet for
+// fire). De er LENKER, ikke knapper: hver vakt har sin egen adresse, så
+// et varsel eller et bokmerke lander på riktig fane. Har firmaet bare én
+// vakt, er det ingenting å velge mellom, og raden tegnes ikke.
+export function vaktfaner(ctx, tj) {
+  const mine = new Set(byggRuter(ctx).map((r) => r.nokkel));
+  const valg = VAKTGRUPPE.filter((n) => mine.has(n));
+  if (valg.length < 2) return null;
+  // EGNE KLASSER, ikke `seksjonsfaner`: den raden eies av
+  // seksjonsfaner.js, som rydder bort alt med det navnet når siden
+  // tegnes om.
+  return el("nav", { class: "vaktfaner", "aria-label": t("ui.nav.vakter") },
+    el("div", { class: "vaktfaner-liste" }, ...valg.map((n) => {
+      const a = el("a", { class: "seksjonsfane", href: `#/${n}`,
+        text: t(`ui.nav.${n}`) });
+      if (n === tj) a.setAttribute("aria-current", "page");
+      return a;
+    })));
+}
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -96,8 +117,32 @@ function profilskjema(tj, d, ctx, etter) {
       el("p", { id: id(`${navn}-h`), class: "hjelpetekst",
         text: t(`ui.${tj}.${navn}_hjelp`) })) };
   };
+  // FYLKER SOM AVKRYSSING (anbud): Doffin oppgir fylke, ikke kommune, og
+  // et fritekstfelt ville latt henne skrive «Tromsø» og få null treff.
+  // Lista kommer fra serveren, så den er den samme som treffene regnes mot.
+  const kryss = (navn, valg, verdi) => {
+    const valgt = new Set(verdi.map((x) => x.toLowerCase()));
+    const bokser = valg.map((v, i) => {
+      const b = el("input", { type: "checkbox", id: id(`${navn}-${i}`),
+        value: v });
+      b.checked = valgt.has(v.toLowerCase());
+      return b;
+    });
+    const inp = { get value() {
+      return bokser.filter((b) => b.checked).map((b) => b.value).join(",");
+    }, focus() { bokser[0]?.focus(); } };
+    return { inp, rad: el("fieldset", { class: "valgliste vakt-fylker",
+      "aria-describedby": id(`${navn}-h`) },
+      el("legend", { text: t(`ui.${tj}.${navn}`) }),
+      el("div", { class: "lf-kryss" }, ...bokser.map((b) =>
+        el("label", { class: "avkryssing", for: b.id }, b,
+          el("span", { text: b.value })))),
+      el("p", { id: id(`${navn}-h`), class: "hjelpetekst",
+        text: t(`ui.${tj}.${navn}_hjelp`) })) };
+  };
   const ord = felt("sokeord", p.sokeord);
-  const steder = felt("steder", p.steder);
+  const steder = Array.isArray(d.fylker) && d.fylker.length
+    ? kryss("steder", d.fylker, p.steder) : felt("steder", p.steder);
   const naeringer = felt("naeringer", p.naeringer);
   const varsle = el("input", { type: "checkbox", id: id("varsle") });
   varsle.checked = p.varsle !== false;
@@ -155,6 +200,7 @@ function visVakt(hoved, ctx, tj) {
     const nye = treff.filter((x) => x.status === "ny").length;
     sett(hoved,
       ...flateHode(t(`ui.nav.${tj}`), t(`ui.${tj}.undertittel`)),
+      vaktfaner(ctx, tj),
       kvittering,
       el("div", { class: "kpi-kort-liste en-kolonne" },
         el("section", { class: "kort", "aria-labelledby": `${tj}-treff-t` },
