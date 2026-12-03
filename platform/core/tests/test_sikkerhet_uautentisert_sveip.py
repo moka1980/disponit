@@ -155,3 +155,74 @@ def test_en_kundeadmin_skriver_ingenting_under_plattform(klient):
         if r.status_code != 403:
             feil.append((sti, r.status_code, r.text[:120]))
     assert feil == [], "\n".join(map(str, feil))
+
+
+# ---------------------------------------------------------------------------
+# Bak innlogging: en LESER skriver ikke.
+# ---------------------------------------------------------------------------
+
+def _medlem(rolle: str):
+    """En bruker med ÉN rolle i et eget firma, med en ekte browserøkt."""
+    import secrets
+
+    from api import sesjon as sesjonmodul
+    from db.pg import koble, sett_kontekst
+
+    from .test_api import MIGRATOR_DSN
+    tenant = "t-lovf-" + secrets.token_hex(3)
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "sikkerhetssveip")
+        bid = m.execute(
+            "INSERT INTO brukeridentitet (issuer, sub) VALUES (%s,%s)"
+            " RETURNING bruker_id",
+            ("https://idp.example", f"{tenant}-{rolle}")).fetchone()[0]
+        m.execute("INSERT INTO brukermedlemskap (tenant,bruker_id,roller)"
+                  " VALUES (%s,%s,ARRAY[%s])", (tenant, bid, rolle))
+        ver = m.execute("SELECT authz_version FROM brukermedlemskap"
+                        " WHERE tenant=%s AND bruker_id=%s",
+                        (tenant, bid)).fetchone()[0]
+        cookie, csrf = secrets.token_urlsafe(24), secrets.token_urlsafe(24)
+        m.execute(
+            "INSERT INTO brukersesjon (sesjon_id_hash, tenant, bruker_id,"
+            " authz_snapshot, csrf_hash, utloper) VALUES"
+            " (%s,%s,%s,%s,%s, now() + interval '2 hours')",
+            (sesjonmodul._hash(cookie), tenant, bid, ver,
+             sesjonmodul._hash(csrf)))
+        m.commit()
+    finally:
+        m.close()
+    return tenant, {sesjonmodul.C_SESJON: cookie}, {"x-disponit-csrf": csrf}
+
+
+@pg
+@pytest.mark.parametrize("rolle", ["leser", "regnskapsforer"])
+def test_en_rolle_uten_scopet_kommer_ikke_gjennom(klient, rolle):
+    """Hver rute som krever et scope rollen IKKE har: aldri 2xx. Økten er
+    ekte, CSRF og idempotensnøkkel er på plass — det eneste som mangler,
+    er retten."""
+    import secrets
+
+    from api.app import RUTESCOPE
+    from api.autorisasjon import ROLLE_TIL_SCOPES
+    har = ROLLE_TIL_SCOPES[rolle]
+    _tenant, c, h = _medlem(rolle)
+    slapp, antall = [], 0
+    for (metode, sti), scope in sorted(RUTESCOPE.items()):
+        if not isinstance(scope, str) or scope in har \
+                or "<" in scope or scope == "onboarding-hemmelighet":
+            continue
+        antall += 1
+        kropper = KROPPER if metode in ("POST", "PUT") else (None,)
+        for url in _varianter(sti):
+            for kropp in kropper:
+                kw = {"cookies": c, "headers": {
+                    **h, "Idempotency-Key": secrets.token_hex(16)}}
+                if kropp is not None:
+                    kw["json"] = kropp
+                r = klient.request(metode, url, **kw)
+                if 200 <= r.status_code < 300:
+                    slapp.append((metode, url, scope, r.status_code,
+                                  r.text[:100]))
+    assert antall > 300, f"bare {antall} ruter målt for {rolle}"
+    assert slapp == [], "\n".join(map(str, sorted(set(slapp))))
