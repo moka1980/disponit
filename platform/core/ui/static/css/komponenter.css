@@ -801,6 +801,35 @@ h3 { font-size: var(--fs-h3); font-weight: 700; margin: var(--sp-3) 0 var(--sp-2
 .kpi-tabell thead th{background:none;text-transform:none;letter-spacing:0;
   font-size:var(--fs-sm)}
 .kpi-tabell tbody th{font-weight:400;color:var(--ink)}
+/* TABELLER SOM BLIR KORT PÅ MOBIL (E-post: postboksene og innboksen;
+   Kundeservice: køen).
+   Fire–fem kolonner fikk ikke plass, og handlingene — «Åpne», «Slett»,
+   «Deaktiver» — lå utenfor høyre kant uten noe som viste at de fantes.
+   På smal skjerm blir hver rad et kort: navnet øverst, så én linje per
+   opplysning med ledeteksten foran, og knappene nederst. */
+.tabell-som-kort tbody th { overflow-wrap: anywhere; }
+@media (max-width: 719px) {
+  .tabell-som-kort, .tabell-som-kort caption, .tabell-som-kort tbody,
+  .tabell-som-kort tr, .tabell-som-kort tbody th, .tabell-som-kort td {
+    display: block; }
+  .tabell-som-kort thead { position: absolute; width: 1px; height: 1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tabell-som-kort tbody tr { border: 1px solid var(--line);
+    border-radius: var(--radius-sm); background: var(--card);
+    padding: var(--sp-2) var(--sp-3); margin-top: var(--sp-2); }
+  .tabell-som-kort tbody th, .tabell-som-kort td { border: 0; padding: 2px 0; }
+  .tabell-som-kort tbody th { font-weight: 600; white-space: normal; }
+  .tabell-som-kort td { white-space: normal; overflow-wrap: anywhere; }
+  .tabell-som-kort td[data-ledetekst]::before {
+    content: attr(data-ledetekst) ": "; color: var(--muted); }
+  .tabell-som-kort td:last-child { padding-top: var(--sp-2); }
+  .tabell-som-kort .celle-tekst, .tabell-som-kort .celle-tall {
+    max-width: none; text-align: left; }
+  /* Rullerammen rundt tabellen har ingenting å rulle når radene er kort. */
+  .tablewrap > .tabell-som-kort { width: 100%; min-width: 0; }
+  .tablewrap:has(> .tabell-som-kort) { border: 0; background: none;
+    overflow: visible; }
+}
 .kpi-tabell tfoot th,.kpi-tabell tfoot td{border-top:1px solid
   var(--line);font-weight:600}
 /* Søylen er presentasjon (aria-hidden): 8rem er full bredde, ikke minste. */
