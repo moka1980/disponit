@@ -303,8 +303,10 @@ def _krev_eier_under_plattform(request, conn, bid: str, rid: str) -> None:
     sti = request.url.path
     if not sti.startswith("/v1/plattform/") or sti in _PLATTFORM_FOR_ALLE:
         return
+    # ETTER `_gjenopprett_kontekst`, og uten commit: `plattform_er_eier`
+    # svarer bare om KALLEREN selv (199) og leser derfor konteksten, som
+    # er transaksjonslokal. Samme form som `/v1/plattform/meg`.
     eier = conn.execute("SELECT plattform_er_eier(%s)", (bid,)).fetchone()[0]
-    conn.commit()
     if not eier:
         raise _Avbrudd(_feil("ikke_plattformeier", rid, 403))
 
@@ -337,8 +339,8 @@ def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
         # og cookie+Bearer samtidig er fortsatt 400 (v2 §8).
         tenant = auth.tenant
         bid = f"token:{token_id}"
-        _krev_eier_under_plattform(request, conn, bid, rid)
         _gjenopprett_kontekst(conn, tenant, bid, rid)
+        _krev_eier_under_plattform(request, conn, bid, rid)
         return tenant, bid
     rad = conn.execute("SELECT csrf_hash FROM slaa_opp_sesjon(%s)",
                        (sesjonmodul._hash(sesjon_cookie),)).fetchone() \
@@ -349,8 +351,8 @@ def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
         raise _Avbrudd(_feil("csrf_ugyldig", rid))
     tenant = auth.tenant
     bid = token_id.split("sesjon:", 1)[-1]
-    _krev_eier_under_plattform(request, conn, bid, rid)
     _gjenopprett_kontekst(conn, tenant, bid, rid)
+    _krev_eier_under_plattform(request, conn, bid, rid)
     return tenant, bid
 
 
@@ -366,8 +368,8 @@ def _leseauth(tjeneste, request, conn, rid: str):
         raise _Avbrudd(_feil(f.kode, rid))
     bid = auth.token_id.split("sesjon:", 1)[-1]
     conn.rollback()
-    _krev_eier_under_plattform(request, conn, bid, rid)
     _gjenopprett_kontekst(conn, auth.tenant, bid, rid)
+    _krev_eier_under_plattform(request, conn, bid, rid)
     return auth.tenant, bid
 
 
