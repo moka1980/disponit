@@ -1,4 +1,4 @@
-// Vaktene (261) — jsdom + axe.
+// Vaktene (261–265) — jsdom + axe.
 //
 // MUTASJONER SOM DREPER DISSE: send en tom profil, vis forkastede treff,
 // la «Lagre» finnes for en leser, vis utkast som synlig i katalogen, la
@@ -181,7 +181,9 @@ test("Nye firmaer: uten profil sier siden hva som trengs, og en tom profil sende
     assert.ok(await vent(() => h.querySelector("form")));
     assert.deepEqual([...h.querySelectorAll(
       ".kpi-kort-liste.en-kolonne > section > h2")].map((x) => x.textContent),
-      [t("ui.vakt.treff").replace("{n}", "0"), t("ui.vakt.profil")]);
+      // Uten profil står «Hva vi ser etter» FØRST: det er det eneste hun
+      // kan gjøre her.
+      [t("ui.vakt.profil"), t("ui.vakt.nye"), t("ui.vakt.lagrede")]);
     assert.ok(h.textContent.includes(t("ui.firmavakt.ingen_profil")));
     h.querySelector("form").requestSubmit();
     await vent(() => h.querySelector("form .melding").textContent !== "");
@@ -202,6 +204,12 @@ test("Nye firmaer: uten profil sier siden hva som trengs, og en tom profil sende
     assert.ok(await vent(() => h.querySelectorAll(".vakt-treff").length === 2));
     assert.ok(h.textContent.includes(
       t("ui.vakt.profil_lagret").replace("{n}", "3")));
+    // Med en profil er treffene først.
+    assert.deepEqual([...h.querySelectorAll(
+      ".kpi-kort-liste.en-kolonne > section > h2")].map((x) => x.textContent),
+      [t("ui.vakt.nye"), t("ui.vakt.lagrede"), t("ui.vakt.profil")]);
+    assert.ok(h.textContent.includes(
+      t("ui.vakt.antall").replace("{n}", "2")));
     const brudd = await alvorligeBrudd(h, { fragment: true });
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));
 
@@ -211,6 +219,12 @@ test("Nye firmaer: uten profil sier siden hva som trengs, og en tom profil sende
     assert.deepEqual(POSTER[1].kropp,
       { ekstern_id: "938960593", status: "lagret" });
     assert.ok(await vent(() => h.querySelector(".merke")));
+    // Det lagrede flytter til «Lagret»; det andre står igjen som nytt.
+    const iSeksjon = (navn) => [...h.querySelectorAll(
+      `[aria-labelledby="firmavakt-${navn}-t"] .vakt-treff h3`)]
+      .map((x) => x.textContent);
+    assert.deepEqual(iSeksjon("lagret"), ["3D TEGNING OG BYGG AS"]);
+    assert.deepEqual(iSeksjon("treff"), ["NORD BYGG AS"]);
     [...h.querySelectorAll("button")].filter(
       (b) => b.textContent === t("ui.vakt.forkast"))[1].click();
     assert.ok(await vent(() => h.querySelectorAll(".vakt-treff").length === 1));
@@ -218,6 +232,50 @@ test("Nye firmaer: uten profil sier siden hva som trengs, og en tom profil sende
     const lenke = h.querySelector(".vakt-treff a");
     assert.equal(lenke.getAttribute("rel"), "noopener noreferrer");
     assert.ok(lenke.href.startsWith("https://virksomhet.brreg.no/"));
+  });
+
+test("tre faner, og den valgte fanen overlever et trykk på et treff",
+  async () => {
+    POSTER.length = 0;
+    SVAR = { vakt: "tilskudd", profil: { sokeord: [], steder: ["Troms"],
+      naeringer: [], varsle: true }, fylker: ["Nordland", "Troms"],
+      treff: [TREFF({ ekstern_id: "sr-1", tittel: "Næringsfond" }),
+        TREFF({ ekstern_id: "sr-2", tittel: "Grønn plattform",
+          status: "lagret" }),
+        TREFF({ ekstern_id: "sr-3", tittel: "Bredbånd",
+          status: "lagret" })] };
+    const h = nyHoved();
+    const stopp = seksjonsfaner(h);
+    visTilskuddsvakt(h, ctx());
+    const faner = () => [...h.querySelectorAll(".seksjonsfaner [role=tab]")];
+    assert.ok(await vent(() => faner().length === 3), "ingen fanerad");
+    assert.deepEqual(faner().map((f) => [f.textContent,
+      f.getAttribute("aria-selected")]), [[t("ui.vakt.nye"), "true"],
+      [t("ui.vakt.lagrede"), "false"], [t("ui.vakt.profil"), "false"]]);
+    const synlige = () => [...h.querySelectorAll(".vakt-treff")]
+      .filter((k) => !k.closest("section").hidden)
+      .map((k) => k.querySelector("h3").textContent);
+    assert.deepEqual(synlige(), ["Næringsfond"]);
+    // Tilskudd har fylker som avkryssing, som Anbud.
+    assert.deepEqual([...h.querySelectorAll(".vakt-fylker input")]
+      .map((b) => [b.value, b.checked]),
+      [["Nordland", false], ["Troms", true]]);
+
+    faner()[1].click();
+    assert.deepEqual(synlige(), ["Grønn plattform", "Bredbånd"]);
+    // «Ikke aktuelt» på et lagret treff tegner siden på nytt. Hun skal
+    // fortsatt stå i «Lagret», ikke kastes tilbake til første fane.
+    [...h.querySelectorAll("button")].filter((b) => !b.closest("[hidden]")
+      && b.textContent === t("ui.vakt.forkast"))[0].click();
+    assert.ok(await vent(() => POSTER.length === 1
+      && h.querySelectorAll(".vakt-treff").length === 2));
+    await new Promise((r) => setTimeout(r, 30));
+    assert.equal(faner().find((f) => f.getAttribute("aria-selected")
+      === "true").textContent, t("ui.vakt.lagrede"));
+    assert.deepEqual(synlige(), ["Bredbånd"]);
+    const brudd = await alvorligeBrudd(h, { fragment: true });
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+    stopp?.();
   });
 
 test("en leser ser treffene, men kan verken lagre eller endre profilen",
@@ -230,7 +288,10 @@ test("en leser ser treffene, men kan verken lagre eller endre profilen",
     visTilskuddsvakt(h, ctx(["decisions:read"]));
     assert.ok(await vent(() => h.querySelector(".vakt-treff")));
     assert.equal(knapp(h, t("ui.vakt.lagre")), undefined);
-    assert.ok(h.textContent.includes("Frist 01.02.2027"));
+    // Støtteregisteret har ingen søknadsfrist: datoen er når ordningen
+    // slutter å gjelde, og flaten sier det.
+    assert.ok(h.textContent.includes("Gjelder til 01.02.2027"));
+    assert.ok(!h.textContent.includes("Frist 01.02.2027"));
     assert.ok([...h.querySelectorAll("form input, form button")]
       .every((x) => x.disabled));
   });

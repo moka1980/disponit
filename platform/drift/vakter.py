@@ -9,6 +9,14 @@ firmaenes ord sendes til søket, og posten bærer ordet den ble funnet på.
 ANBUD hentes IKKE her: Doffin krever en nøkkel, og KEK-en som åpner den
 finnes bare hos planarbeideren (`plan/vaktkilder.py`).
 
+TILSKUDD kommer fra Støtteregisteret hos Brønnøysundregistrene (åpent,
+ingen nøkkel). Der står ordningene som er statsstøtte: navnet, hvem som
+gir støtten, fylke, næring, hvor lenge ordningen varer og lenken til den.
+Kilden har INGEN SØKNADSFRIST og ingen beskrivelse; teksten vi viser er
+satt sammen av registerets egne koder (type støtte, formål, størrelse).
+Hele lista hentes hver gang, og ordninger som ikke lenger er aktive tas
+ut (`vakt_tilskudd_synk`). Det eieren har lagt inn selv, røres ikke.
+
 NYE FIRMAER kommer fra Enhetsregisterets åpne API (ingen nøkkel).
 ENKELTPERSONFORETAK HENTES IKKE: et ENK er en privatperson, og en liste
 over nystartede privatpersoner er ikke kundeemner vi skal dele ut. Bare
@@ -120,8 +128,11 @@ def innsyn_post(j: dict, ordet: str) -> dict | None:
         return None
     enhet = j.get("journalenhet")
     navn = str(enhet.get("navn") or "") if isinstance(enhet, dict) else ""
-    dato = str(j.get("journaldato") or "")[:10] \
-        or str(j.get("publisertDato") or "")[:10] \
+    # NÅR DEN BLE SYNLIG, ikke når den ble journalført: en post fra i
+    # fjor som legges ut i dag, er ny for firmaet i dag — og treffene
+    # regnes mot de siste 60 dagene.
+    dato = str(j.get("publisertDato") or "")[:10] \
+        or str(j.get("journaldato") or "")[:10] \
         or date.today().isoformat()
     return {"ekstern_id": jid, "tittel": tittel[:300],
             "tekst": f"Søkeord: {ordet}", "part": navn[:300],
@@ -152,9 +163,202 @@ def hent_innsyn(fra: date, ordene, *, les=_les_json,
     return poster
 
 
+STOTTE = "https://stottetiltak-registerinfo-api.app.brreg.no/api/v1"
+STOTTE_SIDER = 10
+STOTTE_PER_SIDE = 1000
+#: Fylkesnumrene registeret bruker (kodelista `region`, lest 3.12.2026)
+#: -> dagens fylker. Numre fra før 2020 og 2024 forekommer fortsatt.
+#: Svalbard (21) står ikke her: ingen av fylkene kundene krysser av.
+FYLKESNUMMER = {
+    "03": ("Oslo",), "11": ("Rogaland",), "15": ("Møre og Romsdal",),
+    "18": ("Nordland",), "31": ("Østfold",), "32": ("Akershus",),
+    "33": ("Buskerud",), "34": ("Innlandet",), "39": ("Vestfold",),
+    "40": ("Telemark",), "42": ("Agder",), "46": ("Vestland",),
+    "50": ("Trøndelag",), "55": ("Troms",), "56": ("Finnmark",),
+    "30": ("Østfold", "Akershus", "Buskerud"),
+    "38": ("Vestfold", "Telemark"), "54": ("Troms", "Finnmark"),
+    "01": ("Østfold",), "02": ("Akershus",), "04": ("Innlandet",),
+    "05": ("Innlandet",), "06": ("Buskerud",), "07": ("Vestfold",),
+    "08": ("Telemark",), "09": ("Agder",), "10": ("Agder",),
+    "12": ("Vestland",), "14": ("Vestland",), "16": ("Trøndelag",),
+    "17": ("Trøndelag",), "19": ("Troms",), "20": ("Finnmark",),
+}
+ANTALL_FYLKER = 15
+STORRELSER = {"foretakskategori.liteForetak": "små",
+              "foretakskategori.mellomstortForetak": "mellomstore",
+              "foretakskategori.stortForetak": "store"}
+
+
+def _post_json(url: str, kropp):
+    req = urllib.request.Request(
+        url, data=json.dumps(kropp).encode("utf-8"), method="POST",
+        headers={"accept": "application/json",
+                 "content-type": "application/json",
+                 "user-agent": "disponit-vakt/1"})
+    with urllib.request.urlopen(req, timeout=FRIST_S * 2) as svar:
+        return json.loads(svar.read().decode("utf-8"))
+
+
+def _koder(verdi, prefiks: str) -> list[str]:
+    """Alle strenger som begynner med `prefiks`, hvor dypt de enn står.
+    Formålene ligger tre–fire nivåer nede, på ulik plass per rettsgrunnlag."""
+    ut: list[str] = []
+
+    def gaa(v):
+        if isinstance(v, str):
+            if v.startswith(prefiks) and v not in ut:
+                ut.append(v)
+        elif isinstance(v, dict):
+            for x in v.values():
+                gaa(x)
+        elif isinstance(v, list):
+            for x in v:
+                gaa(x)
+    gaa(verdi)
+    return ut
+
+
+def _stotte_url(adresser) -> str:
+    """Første lenke som kan vises. Registeret har «www.x.no» uten skjema
+    og noen http-lenker; begge gjøres til https. Ingen brukbar = tom."""
+    import re
+    for u in adresser if isinstance(adresser, list) else []:
+        u = str(u or "").strip().split()[0] if str(u or "").strip() else ""
+        if u.lower().startswith("http://"):
+            u = "https://" + u[7:]
+        elif u and "://" not in u:
+            u = "https://" + u
+        if re.fullmatch(r"https://[^\s]{4,490}", u):
+            return u
+    return ""
+
+
+def stotte_post(o: dict, i_dag: date, navn: dict | None = None) -> dict | None:
+    """Én støtteordning fra registeret -> en `vaktpost`. None når den ikke
+    er aktiv i dag, er støtte til ett enkelt foretak, eller mangler nummer
+    eller navn.
+
+    `navn` er kodelistene (kode -> norsk navn). Mangler en kode der,
+    utelates den — en rå kode er ikke noe en kunde skal lese.
+    """
+    navn = navn or {}
+    nr = str(o.get("stoettetiltaksnummer") or "")
+    if not nr.isdigit() or len(nr) > 20:
+        return None
+    if not str(o.get("status") or "").endswith(".registrert"):
+        return None
+    # BARE ORDNINGER NOEN KAN SØKE PÅ. «adHoc» er støtte til ett navngitt
+    # foretak («Investeringsstøtte til FK Bodø/Glimt») — offentlig, men
+    # ikke noe et annet firma kan få.
+    if o.get("stoetteordningstype") != "ordinaer":
+        return None
+    var = o.get("varighet") if isinstance(o.get("varighet"), dict) else {}
+    fra, til = str(var.get("fraDato") or "")[:10], \
+        str(var.get("tilDato") or "")[:10]
+    try:
+        if fra and date.fromisoformat(fra) > i_dag:
+            return None
+        if til and date.fromisoformat(til) < i_dag:
+            return None
+    except ValueError:
+        return None
+    titler = [x for x in (o.get("navn") or []) if isinstance(x, dict)
+              and str(x.get("tekst") or "").strip()]
+    norsk = [x for x in titler if x.get("spraak") in ("NOR", "NOB", "NNO")]
+    if not titler:
+        return None
+    tittel = str((norsk or titler)[0]["tekst"]).strip()
+    givere = ", ".join(
+        str((r.get("rolleinnehaver") or {}).get("navn") or "")
+        for r in (o.get("rolle") or []) if isinstance(r, dict)
+        and str(r.get("type") or "").endswith(".stoettegiver")
+        and (r.get("rolleinnehaver") or {}).get("navn"))
+    # STED. Tom = hele landet. Alle femten fylkene er også hele landet.
+    fylker: list[str] = []
+    if o.get("regionsnivaa") == "spesifiktValgteRegioner":
+        for k in o.get("region") or []:
+            for f in FYLKESNUMMER.get(str(k), ()):
+                if f not in fylker:
+                    fylker.append(f)
+    sted = "" if len(fylker) >= ANTALL_FYLKER else ", ".join(fylker)
+    # NÆRING. Registeret oppgir næringsgrupper («43.2»). Blir lista for
+    # lang for feltet, faller vi til næringene («43»); er også den for
+    # lang, gjelder ordningen så bredt at den vises for alle.
+    naering = ""
+    if not o.get("gjelderAlleNaeringer"):
+        import re
+        koder = [str(k) for k in (o.get("naering") or [])
+                 if re.fullmatch(r"[0-9]{2}(\.[0-9]{1,3})?", str(k))
+                 and not str(k).startswith("00")]
+        for kandidat in (koder, sorted({k[:2] for k in koder})):
+            if len(",".join(kandidat)) <= 200:
+                naering = ",".join(kandidat)
+                break
+    biter = []
+    typer = [navn[k] for k in (o.get("stoetteinstrument") or [])
+             if k in navn]
+    if typer:
+        biter.append(", ".join(typer) + ".")
+    formaal = [navn[k] for k in _koder(o.get("statsstoettegrunnlag"),
+                                       "formaalstype.") if k in navn]
+    if formaal:
+        biter.append("Formål: " + ", ".join(formaal[:8]) + ".")
+    for_ = [STORRELSER[k] for k in (o.get("stoerrelseStoettemottaker") or [])
+            if k in STORRELSER]
+    if for_ and len(for_) < len(STORRELSER):
+        biter.append("For " + " og ".join(for_) + " foretak.")
+    return {"ekstern_id": "sr-" + nr, "tittel": tittel[:300],
+            "tekst": " ".join(biter)[:4000], "part": givere[:300],
+            "sted": sted[:200], "naering": naering,
+            "dato": str(o.get("opprettet") or "")[:10]
+            or i_dag.isoformat(),
+            "frist": f"{til}T23:59:59+01:00" if til else None,
+            "url": _stotte_url(o.get("nettadresse"))}
+
+
+def _kodenavn(les) -> dict:
+    """Kodelistene teksten bygges av: type støtte og formål."""
+    ut = {}
+    for liste in ("stoetteinstrumenttype", "formaalstype"):
+        for k in les(f"{STOTTE}/kodeliste/{liste}?language=NOB") or []:
+            if isinstance(k, dict) and k.get("identifikator") \
+                    and str(k.get("navn") or "").strip():
+                ut[str(k["identifikator"])] = str(k["navn"]).strip()
+    return ut
+
+
+def hent_stotteordninger(i_dag: date | None = None, *, les=_les_json,
+                         post=_post_json) -> list[dict]:
+    """ALLE aktive ordninger. Lista er hele sannheten: det som ikke står
+    i den, tas ut av vakten. Derfor kastes enhver feil underveis videre —
+    en halv liste ville slettet den andre halvparten."""
+    i_dag = i_dag or date.today()
+    navn = _kodenavn(les)
+    sett: dict[str, dict] = {}
+    for side in range(1, STOTTE_SIDER + 1):
+        q = urllib.parse.urlencode({"pageSize": STOTTE_PER_SIDE,
+                                    "page": side, "sortBy": "OPPRETTET",
+                                    "sortDirection": "ASC"})
+        d = post(f"{STOTTE}/soek/stoetteordning?{q}", [])
+        rader = (d or {}).get("stoetteordning") if isinstance(d, dict) \
+            else None
+        if not isinstance(rader, list):
+            raise ValueError("stotteregisteret: uventet svar")
+        for o in rader:
+            p = stotte_post(o, i_dag, navn) if isinstance(o, dict) else None
+            if p:
+                sett[p["ekstern_id"]] = p
+        if len(rader) < STOTTE_PER_SIDE:
+            return list(sett.values())
+    raise ValueError("stotteregisteret: flere sider enn ventet")
+
+
 #: Kildene som hentes. Hver gir (fra-dato, ord) -> liste av poster.
 KILDER = {"nyefirma": lambda fra, _ord: hent_nye_firmaer(fra),
-          "innsyn": hent_innsyn}
+          "innsyn": hent_innsyn,
+          "tilskudd": lambda _fra, _ord: hent_stotteordninger()}
+#: Kildene der lista er HELE sannheten: det som mangler, tas ut.
+HELLISTE = {"tilskudd": "vakt_tilskudd_synk"}
 #: Kildene som søker på firmaenes egne ord.
 ORDSTYRT = frozenset({"innsyn"})
 
@@ -200,7 +404,11 @@ def kjor(conn, *, kilder=None, naa: datetime | None = None) -> Resultat:
             poster, utfall = [], "nett"
         try:
             nye = 0
-            if poster:
+            if poster and vakt in HELLISTE:
+                nye = conn.execute(
+                    f"SELECT {HELLISTE[vakt]}(%s::jsonb)",
+                    (json.dumps(poster),)).fetchone()[0]
+            elif poster:
                 nye = conn.execute(
                     "SELECT vakt_ta_imot(%s,%s::jsonb)",
                     (vakt, json.dumps(poster))).fetchone()[0]
