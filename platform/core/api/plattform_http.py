@@ -45,27 +45,6 @@ def _bid(tjeneste, request, conn, rid):
     return _browserkontekst(tjeneste, request, conn, rid, SCOPE)
 
 
-def _eierles(tjeneste, request, conn, rid):
-    """Auth for en LESENDE plattformrute: innlogget OG plattformeier.
-    -> (tenant, bid). Reiser `_Avbrudd` med 403 for alle andre.
-
-    HVORFOR DEN FINNES (sikkerhetssveipen 3/12/2026): fem GET-ruter under
-    /v1/plattform brukte bare `_leseauth` — «innlogget med policy:read» —
-    og svarte derfor ENHVER kundeadmin: innstillingene, leverandøren,
-    pliktkatalogen med utkast, oppstartsstegene og regelendringene.
-    Skrivedørene var stengt i basen (`plattform_krev_eier`); lesedørene
-    hadde ingen slik sjekk, fordi lesefunksjonene også brukes av
-    kundesidene som viser det PUBLISERTE utvalget. Eierens fulle bilde
-    stenges derfor her, i døra.
-    """
-    from .policyadmin_http import _Avbrudd, _feil, _leseauth
-    tenant, bid = _leseauth(tjeneste, request, conn, rid)
-    if not conn.execute("SELECT plattform_er_eier(%s)",
-                        (bid,)).fetchone()[0]:
-        raise _Avbrudd(_feil("ikke_plattformeier", rid, 403))
-    return tenant, bid
-
-
 def meg_endepunkt(tjeneste, request):
     """GET /v1/plattform/meg — «er JEG plattformeier?»
 
@@ -291,7 +270,7 @@ def leverandor_endepunkt(tjeneste, request):
     rid = _rid(request)
 
     def kjor(conn):
-        _eierles(tjeneste, request, conn, rid)
+        _leseauth(tjeneste, request, conn, rid)
         return kanonisk_json({"leverandor": leverandor_for(conn),
                               "request_id": rid}, 200,
                              {"x-request-id": rid})

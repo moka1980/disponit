@@ -280,6 +280,35 @@ def _gjenopprett_kontekst(conn, tenant: str, bid: str, rid: str) -> None:
     sett_kontekst(conn, tenant, bid, rid)
 
 
+#: Den ene plattformruten en kunde får svar fra: «er JEG eier?».
+_PLATTFORM_FOR_ALLE = frozenset({"/v1/plattform/meg"})
+
+
+def _krev_eier_under_plattform(request, conn, bid: str, rid: str) -> None:
+    """ALT UNDER /v1/plattform ER EIERENS — avgjort HER, i døra.
+
+    Sikkerhetssveipen 3/12/2026 (eier: «tette alle hull»): fem GET-ruter
+    under /v1/plattform svarte enhver innlogget kundeadmin —
+    innstillingene, leverandøren, pliktkatalogen med utkast,
+    oppstartsstegene og regelendringene. Skrivedørene var stengt lenger
+    inne (`plattform_krev_eier` i basen), men først ETTER at kroppen var
+    validert, så en kunde fikk «feltet mangler» der svaret skulle vært
+    nei.
+
+    Regelen står på STIEN, ikke i hver handler: en ny rute under
+    /v1/plattform er stengt fra den dagen den finnes, og
+    `test_sikkerhet_uautentisert_sveip.py` går hver dør som kunde.
+    Basens egen sjekk står som før — dette er døra foran den.
+    """
+    sti = request.url.path
+    if not sti.startswith("/v1/plattform/") or sti in _PLATTFORM_FOR_ALLE:
+        return
+    eier = conn.execute("SELECT plattform_er_eier(%s)", (bid,)).fetchone()[0]
+    conn.commit()
+    if not eier:
+        raise _Avbrudd(_feil("ikke_plattformeier", rid, 403))
+
+
 def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
     """auth (browsersesjon, gitt scope) + CSRF. -> (tenant, bid). Reiser
     `_Avbrudd` med ferdig feilsvar. Speiler `handling_endepunkt` (PR-012).
@@ -308,6 +337,7 @@ def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
         # og cookie+Bearer samtidig er fortsatt 400 (v2 §8).
         tenant = auth.tenant
         bid = f"token:{token_id}"
+        _krev_eier_under_plattform(request, conn, bid, rid)
         _gjenopprett_kontekst(conn, tenant, bid, rid)
         return tenant, bid
     rad = conn.execute("SELECT csrf_hash FROM slaa_opp_sesjon(%s)",
@@ -319,6 +349,7 @@ def _browserkontekst(tjeneste, request, conn, rid: str, scope: str):
         raise _Avbrudd(_feil("csrf_ugyldig", rid))
     tenant = auth.tenant
     bid = token_id.split("sesjon:", 1)[-1]
+    _krev_eier_under_plattform(request, conn, bid, rid)
     _gjenopprett_kontekst(conn, tenant, bid, rid)
     return tenant, bid
 
@@ -335,6 +366,7 @@ def _leseauth(tjeneste, request, conn, rid: str):
         raise _Avbrudd(_feil(f.kode, rid))
     bid = auth.token_id.split("sesjon:", 1)[-1]
     conn.rollback()
+    _krev_eier_under_plattform(request, conn, bid, rid)
     _gjenopprett_kontekst(conn, auth.tenant, bid, rid)
     return auth.tenant, bid
 
