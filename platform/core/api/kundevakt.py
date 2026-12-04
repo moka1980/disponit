@@ -224,6 +224,16 @@ def flagg(t: dict | None, idag: datetime.date) -> list[dict]:
     r = t.get("regnskap") or {}
     if isinstance(r.get("egenkapital"), int) and r["egenkapital"] < 0:
         ut.append({"niva": "gul", "kode": "negativ_egenkapital"})
+    # ENKELTPERSONFORETAK (eier 4/12/2026: «også viktig for å sjekke om de
+    # går konkurs, når de ble opprettet og om de har god økonomi»).
+    # Konkurs og alder svarer registeret på som for alle andre. ØKONOMIEN
+    # gjør det ikke: et ENK har som regel ingen plikt til å sende
+    # årsregnskap, så det finnes ikke noe å vise. Å tie om det ville sett
+    # ut som «ingen anmerkninger». Flagget sier hva som mangler og hvorfor
+    # det betyr noe — eieren hefter personlig.
+    if t.get("orgform") == "ENK" and not t.get("siste_aarsregnskap") \
+            and not r:
+        ut.append({"niva": "gul", "kode": "enk_uten_regnskap"})
     return ut
 
 
