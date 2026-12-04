@@ -907,6 +907,22 @@ def test_tilskudd_fyller_seg_selv_og_eierens_egne_ordninger_staar(
         "Bare for bygg", "Grønn plattform", "Kommunalt fond",
         "Næringsfond Agder"]
     t = {x["tittel"]: x for x in r1.json()["treff"]}
+    # Uten søkeord i profilen finnes det ingenting å telle per ord.
+    assert "per_ord" not in r1.json()
+    rp1 = klient.post("/v1/tilskuddsvakt/profil", cookies=c,
+                      headers=_idem(h), json={
+                          "sokeord": ["NÆRINGSFOND", "romfart", "bygg"],
+                          "steder": ["Agder"]})
+    # TREFF PER ORD: store og små bokstaver teller ikke. «Næringsfond
+    # Troms» finnes, men ikke i Agder, så ordet teller én; «romfart»
+    # finnes ikke — og det er nettopp null hun trenger å se.
+    assert rp1.json()["per_ord"] == [
+        {"ord": "NÆRINGSFOND", "antall": 1}, {"ord": "romfart", "antall": 0},
+        {"ord": "bygg", "antall": 1}]
+    assert klient.get("/v1/tilskuddsvakt", cookies=c).json()["per_ord"] \
+        == rp1.json()["per_ord"]
+    r1 = klient.post("/v1/tilskuddsvakt/profil", cookies=c, headers=_idem(h),
+                     json={"steder": ["agder"], "naeringer": ["43"]})
     assert t["Næringsfond Agder"]["ekstern_id"] == "sr-101"
     assert t["Næringsfond Agder"]["dato"] == gammel
     assert t["Næringsfond Agder"]["part"] == "Agder fylkeskommune"

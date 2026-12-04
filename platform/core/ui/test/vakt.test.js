@@ -278,6 +278,41 @@ test("tre faner, og den valgte fanen overlever et trykk på et treff",
     stopp?.();
   });
 
+test("treff per ord: et ord som gir null, synes — og sies i ord",
+  async () => {
+    SVAR = { vakt: "anbud", profil: { sokeord: ["rørlegger", "vvs"],
+      steder: [], naeringer: [], varsle: true }, treff: [TREFF()],
+      per_ord: [{ ord: "rørlegger", antall: 1 }, { ord: "vvs", antall: 0 }] };
+    const h = nyHoved();
+    visAnbudsvakt(h, ctx());
+    assert.ok(await vent(() => h.querySelector(".vakt-per-ord")));
+    const brikker = [...h.querySelectorAll(".vakt-per-ord li")]
+      .map((li) => li.textContent);
+    assert.deepEqual(brikker, [
+      "rørlegger" + t("ui.vakt.per_ord_antall").replace("{n}", "1"),
+      "vvs" + t("ui.vakt.per_ord_null")]);
+    // Null er merket — ikke bare med farge, men med ord (WCAG 1.4.1).
+    assert.ok(h.querySelectorAll(".vakt-per-ord li")[1]
+      .querySelector(".merke"));
+    assert.equal(h.querySelector(".vakt-per-ord").getAttribute("aria-label"),
+      t("ui.vakt.per_ord"));
+    const brudd = await alvorligeBrudd(h, { fragment: true });
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+
+    // ETT ord som gir treff: tallet over sier det samme, ingen brikker.
+    SVAR = { ...SVAR, profil: { ...SVAR.profil, sokeord: ["rørlegger"] },
+      per_ord: [{ ord: "rørlegger", antall: 1 }] };
+    const h2 = nyHoved();
+    visAnbudsvakt(h2, ctx());
+    assert.ok(await vent(() => h2.querySelector(".vakt-treff")));
+    assert.equal(h2.querySelector(".vakt-per-ord"), null);
+    // …men gir det ene ordet null, vises det.
+    SVAR = { ...SVAR, treff: [], per_ord: [{ ord: "rørlegger", antall: 0 }] };
+    const h3 = nyHoved();
+    visAnbudsvakt(h3, ctx());
+    assert.ok(await vent(() => h3.querySelector(".vakt-per-ord")));
+  });
+
 test("forsiden sier hva som venter på hvert vaktkort", async () => {
   const { visOversikt } = await import("../static/js/flater/oversikt.js");
   const sesjon = { ...ctx(["decisions:read", "frist:read"]),
