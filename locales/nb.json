@@ -3214,7 +3214,7 @@
   "ui.kundeservice.bestilling.utfall.tillat": "bestilt og gitt til utføreren",
   "ui.kundeservice.detalj.avsluttede": "{n} avsluttede utkast",
   "ui.kundeservice.detalj.emne": "Emne",
-  "ui.kundeservice.detalj.flere": "Flere handlinger: unntakskøen og lukking",
+  "ui.kundeservice.detalj.mer": "Mer om saken: hvem som har den, kunden, klassifisering og lukking",
   "ui.kundeservice.detalj.ingen_utkast": "Ingen utkast er skrevet ennå.",
   "ui.kundeservice.detalj.innhold": "Innhold",
   "ui.kundeservice.detalj.tittel": "Henvendelse",

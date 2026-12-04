@@ -3214,7 +3214,7 @@
   "ui.kundeservice.bestilling.utfall.tillat": "ordered and handed to the executor",
   "ui.kundeservice.detalj.avsluttede": "{n} finished drafts",
   "ui.kundeservice.detalj.emne": "Subject",
-  "ui.kundeservice.detalj.flere": "More actions: the exception queue and closing",
+  "ui.kundeservice.detalj.mer": "More about the case: who has it, the customer, classification and closing",
   "ui.kundeservice.detalj.ingen_utkast": "No drafts written yet.",
   "ui.kundeservice.detalj.innhold": "Content",
   "ui.kundeservice.detalj.tittel": "Enquiry",
