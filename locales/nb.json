@@ -7953,6 +7953,7 @@
   "ui.tilskuddsvakt.naeringer_hjelp": "De første sifrene holder, for eksempel «43». Ordninger for alle bransjer vises uansett.",
   "varsel.vakt.nyefirma": "Nye firmaer: {antall} nye treff som passer det dere ser etter, blant dem {tittel}.",
   "varsel.vakt.tilskudd": "Tilskudd: {antall} nye treff som kan passe for dere, blant dem {tittel}.",
+  "varsel.vakt.samlet": "Nytt i vaktene: {antall} treff — {anbud} anbud, {tilskudd} støtteordninger, {nyefirma} nye firmaer og {innsyn} journalposter. Blant dem {tittel}.",
   "ui.vaktadmin.tittel": "Vakter",
   "ui.vaktadmin.tekst": "Kildene vaktene henter fra, og støtteordningene du legger til selv.",
   "ui.vaktadmin.kilde.nyefirma": "Nye firmaer (Enhetsregisteret):",

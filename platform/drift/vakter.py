@@ -3,6 +3,7 @@
 Kalles fra `kjor_evidensreaper` — timeren som alt går hvert femte minutt.
 Hver kilde hentes høyst hver sjette time; sveipen (`vakt_sveip`) går hver
 gang og er billig: den regner bare treff for firmaer som har en profil.
+Firmaet får ÉN melding om morgenen (267): hva som er nytt i hver vakt.
 
 INNSYN kommer fra eInnsyns åpne søk (ingen nøkkel) og er SØKEDREVET:
 firmaenes ord sendes til søket, og posten bærer ordet den ble funnet på.
@@ -424,8 +425,13 @@ HELLISTE = {"tilskudd": "vakt_tilskudd_synk"}
 ORDSTYRT = frozenset({"innsyn"})
 
 
-def kjor(conn, *, kilder=None, naa: datetime | None = None) -> Resultat:
-    """`kilder` er testsnittet: {vakt: funksjon(fra, ord) -> poster}."""
+def kjor(conn, *, kilder=None, naa: datetime | None = None,
+         sammendrag_naa: datetime | None = None) -> Resultat:
+    """`kilder` er testsnittet: {vakt: funksjon(fra, ord) -> poster}.
+
+    `sammendrag_naa` er testsnittet for KLOKKA i det daglige sammendraget
+    (267): det sendes fra kl. 07 norsk tid, og en test som kjøres om
+    natten skal ikke bli rød av det. None = nå."""
     r = Resultat()
     naa = naa or datetime.now(timezone.utc)
     for vakt, hent in (kilder if kilder is not None else KILDER).items():
@@ -482,7 +488,8 @@ def kjor(conn, *, kilder=None, naa: datetime | None = None) -> Resultat:
             _rull(conn)
             r.feilet = True
     try:
-        rad = conn.execute("SELECT * FROM vakt_sveip()").fetchone()
+        rad = conn.execute("SELECT * FROM vakt_sveip(%s, %s)",
+                           (500, sammendrag_naa)).fetchone()
         conn.commit()
         r.treff, r.varsler = int(rad[1]), int(rad[2])
     except Exception:

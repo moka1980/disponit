@@ -122,7 +122,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'vakt_ta_imot(text,jsonb)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_kilde(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_kilde_bokfor(text,text,integer)', 'disponit_m37_claimer'),
-    ('FUNCTION', 'vakt_sveip(integer)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'vakt_sveip(integer,timestamp with time zone)', 'disponit_m37_claimer'),
     ('FUNCTION', 'plattform_vaktposter(text,text)', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_vaktpost_sett(text,text,text,text,text,text,text,timestamp with time zone,text,boolean)', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_vaktpost_slett(text,text)', 'disponit_plattform_eier'),
