@@ -1253,8 +1253,11 @@ test("Kundeservice: avsluttede utkast og de sjeldne handlingene er"
   const innhold = h.querySelector(".hv-detalj-innhold");
   assert.deepEqual([...innhold.children].map((n) => n.className), [
     "hv-topp", "hv-hode", "hv-rutenett", "hv-flere hv-mer"]);
+  // …og «Lag tilbud» (270) under svaret, for henvendelsen som ber om pris.
   assert.deepEqual([...h.querySelector(".hv-handlinger").children]
-    .map((n) => n.tagName), ["H4", "FORM"]);
+    .map((n) => n.tagName), ["H4", "FORM", "DIV"]);
+  assert.equal(h.querySelector(".hv-handlinger .hv-tilbud button")
+    .textContent, t("ui.kundeservice.lag_tilbud"));
   assert.equal(h.querySelector(".hv-hode details"), null);
   const klass = mer.querySelector("details.hv-klass");
   assert.ok(klass.querySelector("form.kv-skjema-linje #ks-prioritet"));

@@ -36,6 +36,7 @@ import { visKunnskap } from "./flater/kunnskap.js";
 import { visAvtalefrist } from "./flater/avtalefrist.js";
 import { visLovfrister } from "./flater/lovfrister.js";
 import { visKundevakt } from "./flater/kundevakt.js";
+import { visKundetilbud } from "./flater/kundetilbud.js";
 import { visFirmavakt, visTilskuddsvakt, visAnbudsvakt, visInnsynsvakt }
   from "./flater/vakt.js";
 import { visTilgang } from "./flater/tilgang.js";
@@ -137,6 +138,7 @@ const FLATER = {
   kundevakt: visKundevakt,
   firmavakt: visFirmavakt, tilskuddsvakt: visTilskuddsvakt,
   anbudsvakt: visAnbudsvakt, innsynsvakt: visInnsynsvakt,
+  kundetilbud: visKundetilbud,
   // M-12 (097): basisrute bak `security:read` (sitekart.js) —
   // scope-gaten bor der. Registeret er sikkerhetsdata: det sier hvem som
   // har admin på hvilket system, og det er et smalere publikum enn

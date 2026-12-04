@@ -2194,6 +2194,32 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   margin-top: var(--sp-4); }
 /* Vaktene (261): treffene som kort under hverandre. */
+/* TILBUD (270). To felt ved siden av hverandre når det er plass; hver
+   linje i tilbudet er én rad på bred skjerm og en liten stabel på mobil. */
+.kt-skjema { display: grid; gap: var(--sp-3); }
+.kt-to { display: grid; gap: var(--sp-3);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); }
+.kt-linjer { display: grid; gap: var(--sp-2); }
+.kt-linje { display: grid; gap: var(--sp-2) var(--sp-3); margin: 0;
+  padding: var(--sp-3); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); align-items: end;
+  grid-template-columns: minmax(0, 1fr); }
+.kt-linje .felt { display: grid; gap: var(--sp-1); min-width: 0; }
+.kt-linjeslutt { display: flex; gap: var(--sp-3); align-items: center;
+  justify-content: space-between; min-height: var(--touch-min); }
+.kt-linjesum { white-space: nowrap; }
+@media (min-width: 720px) {
+  .kt-linje { grid-template-columns: minmax(0, 3fr) minmax(4rem, 1fr)
+    minmax(4rem, 1fr) minmax(7rem, 1.5fr) auto; }
+}
+.kt-sum { margin: 0; font-weight: 600; }
+/* Navnet er det lange feltet; enheten er to–tre tegn. */
+@media (min-width: 720px) {
+  .kt-vareform { grid-template-columns: minmax(0, 3fr) minmax(5rem, 1fr)
+    minmax(7rem, 1.5fr) auto; }
+}
+.kt-vareskjema { flex: 1 1 100%; }
+.kt-vareskjema:empty { display: none; }
 .vakt-liste { display: grid; gap: var(--sp-3); }
 /* Treff per ord: luft ned til første treff, og ordet brytes ikke midt i. */
 .vakt-per-ord { margin: 0 0 var(--sp-3); }

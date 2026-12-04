@@ -400,6 +400,10 @@ const BASISRUTER = [
   // lover at listen kan vises, ikke at hver celle kan åpnes — og flaten
   // gater innholdsknappen på sitt eget scope.
   { nokkel: "kundeservice", scope: "decisions:read", modulflate: 17 },
+  // 270: TILBUD MED OPPFØLGING — firmaets egen, enkle tilbudsside. Rett
+  // etter Kundeservice: henvendelsen kommer inn der, tilbudet går ut her.
+  // (`tilbud` lenger ned er M-26s register, bak policy og modultoken.)
+  { nokkel: "kundetilbud", scope: "decisions:read" },
   // M-18 (103): onboardingløpene. MODULFLATE bak `decisions:read` —
   // scopet API-et bak flaten krever (`GET /v1/onboarding` i RUTESCOPE).
   //
