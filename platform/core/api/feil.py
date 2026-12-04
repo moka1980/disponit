@@ -127,6 +127,9 @@ FEILVEIER: tuple[Feilvei, ...] = (
     # som sier nei. «Vi kan ikke vise at noen svarte» er en annen setning
     # enn «noe gikk galt».
     Feilvei("henvendelse_ulovlig_tilstand", 409, ("avvis",), None),
+    # 270: tilbudet har gått ut (sendt) og kan ikke endres, eller er
+    # ikke sendt og kan ikke avgjøres.
+    Feilvei("kundetilbud_ulovlig_tilstand", 409, ("avvis",), None),
     # 103 (M-18): onboardingregisterets doerer og vakter nekter det
     # tilstanden ikke tillater — et steg fullfoert foer sitt
     # forgjengersteg, et loep merket «fullfoert» med obligatoriske steg

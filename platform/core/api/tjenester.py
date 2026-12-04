@@ -45,6 +45,9 @@ _EGNE = (
     "telefoni", "esg", "hendelse", "skatt", "transport", "medarbeider",
     # 261: vaktene.
     "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt",
+    # 270: tilbud med oppfølging — firmaets egen, enkle tilbudsside.
+    # (`tilbud` over er M-26s register bak policy og modultoken.)
+    "kundetilbud",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})
