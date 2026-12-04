@@ -1238,14 +1238,25 @@ test("Kundeservice: avsluttede utkast og de sjeldne handlingene er"
   assert.ok(gruppe.textContent.includes("Sendt tekst"));
   assert.ok(!gruppe.textContent.includes(UTKASTENE.utkast[0].tekst),
     "det som venter ligger sammen med sporene");
-  // Unntakskø og lukking: bak «Flere handlinger».
-  const flere = h.querySelector(".hv-handlinger details.hv-flere");
-  assert.ok(flere && flere.querySelector("#ks-koe"));
-  assert.ok(flere.textContent.includes(
+  // BARE MELDINGEN OG SVARET STÅR FRAMME (eier 4/12: «mye
+  // informasjon»). Alt annet ligger bak ÉN linje, lukket: hvem som har
+  // saken, sporet, klassifiseringen, unntakskøen og lukkingen.
+  const mer = h.querySelector("details.hv-mer");
+  assert.ok(mer && !mer.open, "«Mer om saken» sto åpen");
+  assert.equal(mer.querySelector("summary").textContent,
+    t("ui.kundeservice.detalj.mer"));
+  assert.ok(mer.querySelector("#ks-koe"));
+  assert.ok(mer.textContent.includes(
     t("ui.kundeservice.knapp.lukk_besvart")));
-  // Klassifiseringen står i hodet, ikke i handlingskolonnen, bak en
-  // «Endre»-linje: hun kom for å lese og svare.
-  const klass = h.querySelector(".hv-hode details.hv-klass");
+  assert.ok(mer.querySelector(".hv-hvem") && mer.querySelector(".hv-spor"));
+  // Utenfor den: hodet (emne og brikker), meldingen og svaret — ikke mer.
+  const innhold = h.querySelector(".hv-detalj-innhold");
+  assert.deepEqual([...innhold.children].map((n) => n.className), [
+    "hv-topp", "hv-hode", "hv-rutenett", "hv-flere hv-mer"]);
+  assert.deepEqual([...h.querySelector(".hv-handlinger").children]
+    .map((n) => n.tagName), ["H4", "FORM"]);
+  assert.equal(h.querySelector(".hv-hode details"), null);
+  const klass = mer.querySelector("details.hv-klass");
   assert.ok(klass.querySelector("form.kv-skjema-linje #ks-prioritet"));
   // (Åpen eller lukket følger om henvendelsen er klassifisert; det måles
   // i «skjemaet bærer ikke forrige henvendelses dom».)

@@ -190,6 +190,9 @@
   color: var(--ink); }
 .ks-stille-gruppe > .tablewrap { margin-top: var(--sp-2); }
 .hv-flere { display: grid; gap: var(--sp-3); }
+/* «Mer om saken»: alt som ikke er meldingen eller svaret, bak én linje. */
+.hv-mer { border-top: 1px solid var(--line); padding-top: var(--sp-2); }
+.hv-mer > h4 { margin: var(--sp-2) 0 0; }
 /* 229: de to veiene inn til e-post — Microsoft 365 og vanlig Gmail. */
 .epost-kobling { display: grid; gap: var(--sp-4); margin-top: var(--sp-4);
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));

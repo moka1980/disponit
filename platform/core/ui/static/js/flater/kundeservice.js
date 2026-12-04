@@ -1146,7 +1146,13 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
   // hverandre på en telefon (`.hv-rutenett`).
   const melding = el("article", { class: "hv-melding" });
   const kobling = el("div", { class: "hv-kobling-plass" });
+  // Er avsenderen UKJENT, er boksen et skjema for å koble henne til en
+  // kunde — nyttig én gang, støy ellers. Den plassen ligger i «Mer».
+  const koblingMer = el("div", { class: "hv-kobling-plass" });
   if (leser) {
+    // EN KJENT KUNDE står over teksten — hvem det er og hva som står
+    // åpent, er det man trenger FØR man svarer, og det er to linjer.
+    // For en ukjent avsender er plassen tom (se `koblingMer`).
     melding.append(kobling, kropp, bytterad,
       el("h4", { text: t("ui.kundeservice.detalj.utkast") }), utkastliste);
   } else {
@@ -1156,7 +1162,7 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
       text: t("ui.kundeservice.detalj.uten_innsyn") }));
   }
   const rutenett = el("div", { class: "hv-rutenett" }, melding);
-  const hode = el("header", { class: "hv-hode" }, overskrift, emne, meta, ref);
+  const hode = el("header", { class: "hv-hode" }, overskrift, emne, meta);
 
   // --- 225: HVEM HAR SAKEN, og hva som er gjort med den ---
   // Én linje: hvem, og det ene man kan gjøre med det. Kollegalista hentes
@@ -1290,22 +1296,26 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
       tildelrad.append(frigi);
     }
   };
-  hode.append(hvem, tildelrad, spor);
+  // BARE MELDINGEN OG SVARET STÅR FRAMME (eier 4/12, etter å ha svart på
+  // en ekte henvendelse: «dashboard er ikke brukervennlig, mye
+  // informasjon»). Hun åpner en henvendelse for å lese den og svare.
+  // Hvem som har saken, hva som er gjort, hvilken kunde avsenderen er,
+  // klassifiseringen, unntakskøen og lukkingen er ting hun trenger av og
+  // til — de ligger samlet bak ÉN linje, i den rekkefølgen de brukes.
+  const mer = el("details", { class: "hv-flere hv-mer" },
+    el("summary", { text: t("ui.kundeservice.detalj.mer") }),
+    hvem, tildelrad, spor, koblingMer);
   if (skriver) {
-    // DOMMEN LIGGER SAMMENKLAPPET I HODET (prioritet · tema ·
-    // handlingstype · lagre). Svaret er det man gjør oftest og står
-    // øverst til høyre; det sjeldne — unntakskøen og lukkingen — ligger
-    // også sammenklappet.
-    hode.append(stillrad, kDetaljer);
+    mer.append(stillrad, kDetaljer,
+      el("h4", { text: t("ui.kundeservice.skjema.unntakskoe") }),
+      qSkjema, lukkerad);
     rutenett.append(el("aside", { class: "hv-handlinger" },
       el("h4", { text: t("ui.kundeservice.skjema.utkast_tittel") }),
-      uSkjema,
-      el("details", { class: "hv-flere" },
-        el("summary", { text: t("ui.kundeservice.detalj.flere") }),
-        el("h4", { text: t("ui.kundeservice.skjema.unntakskoe") }),
-        qSkjema, lukkerad)));
+      uSkjema));
   }
-  innhold.append(el("div", { class: "hv-topp" }, tilbake), hode, rutenett);
+  mer.append(ref);
+  innhold.append(el("div", { class: "hv-topp" }, tilbake), hode, rutenett,
+    mer);
   boks.append(innhold, utfall);
   innhold.hidden = true;
 
@@ -1432,6 +1442,7 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
       bytterad.hidden = true;
       sett(utkastliste);
       sett(kobling);
+      sett(koblingMer);
       const hid = h.henvendelse_id;
       // Koblingen hentes VED SIDEN AV teksten, ikke etter: den er ikke
       // nødvendig for å lese, og en feil i den skal ikke stoppe lesingen.
@@ -1446,11 +1457,14 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
           // viser da kunden og hva som står åpent, som for enhver kjent
           // avsender. Fokus til overskriften, så tastaturet ikke mistes.
           ferdig: () => lastKobling().then(() => {
-            const o = kobling.querySelector("h4");
+            const o = (kobling.querySelector("h4")
+              || koblingMer.querySelector("h4"));
             if (o) { o.tabIndex = -1; o.focus(); }
           }),
         });
-        sett(kobling, ...(b ? [b] : []));
+        const kjent = !!(k && k.kunde);
+        sett(kobling, ...(b && kjent ? [b] : []));
+        sett(koblingMer, ...(b && !kjent ? [b] : []));
       }).catch((e) => {
         if (e instanceof UautorisertFeil) ctx.paaUautorisert();
       });
