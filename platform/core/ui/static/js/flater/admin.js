@@ -1840,8 +1840,11 @@ export function visAdmin(hoved, ctx = {}) {
 
   sett(hoved,
     ...flateHode(t("ui.admin.tittel"), t("ui.admin.undertittel")),
+    // FIRMAENE FØRST, PROFILEN SIST (eier 3/12: «brukervennlig dashboard»).
+    // Panelet åpnet på «Min profil» — bruker-ID, tenant og et ruteantall
+    // — som er det eieren trenger sjeldnest. Første fane er det hun kom
+    // for: firmaene.
     el("div", { class: "kpi-kort-liste en-kolonne" },
-      profil,
       ...plattformseksjon(ctx),
       innstillingsseksjon(ctx),
       pliktkatalogseksjon(ctx),
@@ -1853,5 +1856,6 @@ export function visAdmin(hoved, ctx = {}) {
       vaktseksjon(ctx),
       leverandorseksjon(ctx),
       juridiskseksjon(ctx),
-      drift));
+      drift,
+      profil));
 }

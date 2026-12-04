@@ -265,7 +265,17 @@ test("firmasiden: fanen heter Godkjenning, og rollene i invitasjonen er valg",
     ".kpi-kort-liste.en-kolonne > section > h2")].map((h) => h.textContent);
   assert.deepEqual(faner, [t("ui.firma.brukere"), t("ui.firma.godkjenning")]);
   const valg = [...hoved.querySelectorAll(".valgliste label.avkryssing")];
-  assert.equal(valg.length, 5);
-  assert.equal(valg[0].textContent, "Leser");
+  // BARE ROLLENE ET FIRMA MED DEN ENKLE MENYEN HAR BRUK FOR: «godkjenner»
+  // og «policyforvalter» gjelder sider disse firmaene ikke har.
+  assert.deepEqual(valg.map((l) => l.textContent),
+    ["Leser", "Regnskapsfører", "Administrator"]);
+  // Guiden over forklarer de samme tre, uten «unntak» og «policy».
+  const guide = [...hoved.querySelectorAll(".site-list li")]
+    .map((li) => li.textContent);
+  assert.equal(guide.length, 3);
+  assert.ok(guide[0].startsWith("Leser:") && guide[2].startsWith(
+    "Administrator:"));
+  assert.ok(!guide.join(" ").toLowerCase().includes("policy"));
+  assert.ok(!guide.join(" ").toLowerCase().includes("unntak"));
   assert.ok(valg.every((l) => l.querySelector("input[type=checkbox]")));
 });
