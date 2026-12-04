@@ -265,5 +265,6 @@
   "264_anbud_etter_fylke.sql": "346016990483f0fba0b6a28b5b9d05dc566585240f3fc75d167a4a648d6aec16",
   "265_tilskudd_fra_stotteregisteret.sql": "b528b171a57a2d6db94d934bb443bcd06c3f7e61ca7610ed06f4583da2b7779d",
   "266_innsyn_soker_med_en_gang.sql": "ea766372c05dead117b2637980ec48adb625b8f335cf47e5dccda6cd3b0ee709",
-  "267_vakter_daglig_sammendrag.sql": "d7b37bc814be3bbaa9c121f3ee7f2fcacaa532b2f578e249422e74a26846b9b2"
+  "267_vakter_daglig_sammendrag.sql": "d7b37bc814be3bbaa9c121f3ee7f2fcacaa532b2f578e249422e74a26846b9b2",
+  "268_korte_sokeord_hele_ord.sql": "6caf09261f31539e7f251d2af28469ef886979e8beba4d417e858aff0afbebf4"
 }

@@ -7938,7 +7938,7 @@
   "ui.firmavakt.ingen_treff": "Ingen nye selskaper passer akkurat nå. Vi ser etter hver dag.",
   "ui.firmavakt.profil_tekst": "Vi henter nye aksjeselskaper og andre selskaper fra Enhetsregisteret. Enkeltpersonforetak er ikke med.",
   "ui.firmavakt.sokeord": "Ord i navnet eller virksomheten",
-  "ui.firmavakt.sokeord_hjelp": "Skill med komma, for eksempel «bygg, snekker, eiendom». Ett treff holder.",
+  "ui.firmavakt.sokeord_hjelp": "Skill med komma, for eksempel «bygg, snekker, eiendom». Ett treff holder. Korte ord som «IT» og «KI» må stå som egne ord i teksten.",
   "ui.firmavakt.steder": "Kommuner eller poststeder",
   "ui.firmavakt.steder_hjelp": "For eksempel «Tromsø, Harstad». Tomt = hele landet.",
   "ui.firmavakt.naeringer": "Bransjer (næringskoder)",
