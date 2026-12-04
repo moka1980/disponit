@@ -7916,7 +7916,7 @@
   "ui.vakt.antall": "{n} nye treff.",
   "ui.vakt.per_ord": "Treff per ord",
   "ui.vakt.per_ord_antall": "{n} treff",
-  "ui.vakt.per_ord_null": "ingen treff — prøv et annet ord",
+  "ui.vakt.per_ord_null": "ingen treff",
   "ui.vakt.lagrede": "Lagret",
   "ui.vakt.ingen_lagret": "Dere har ikke lagret noe ennå. Trykk «Lagre» på et treff for å ta vare på det.",
   "ui.tilskuddsvakt.frist": "Gjelder til {dato}",

@@ -7916,7 +7916,7 @@
   "ui.vakt.antall": "{n} new matches.",
   "ui.vakt.per_ord": "Matches per word",
   "ui.vakt.per_ord_antall": "{n} matches",
-  "ui.vakt.per_ord_null": "no matches — try another word",
+  "ui.vakt.per_ord_null": "no matches",
   "ui.vakt.lagrede": "Saved",
   "ui.vakt.ingen_lagret": "You have not saved anything yet. Press “Save” on a match to keep it.",
   "ui.tilskuddsvakt.frist": "Valid until {dato}",
