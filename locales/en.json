@@ -7460,6 +7460,7 @@
   "ui.kundevakt.flagg.ungt": "The company is less than one year old.",
   "ui.kundevakt.flagg.aarsregnskap_mangler": "The annual accounts for {aar} are not registered as filed.",
   "ui.kundevakt.flagg.negativ_egenkapital": "The latest annual accounts show negative equity.",
+  "ui.kundevakt.flagg.enk_uten_regnskap": "Sole proprietorship: there are no annual accounts in the register, so the finances cannot be assessed here. The owner is personally liable for its obligations.",
   "ui.kundevakt.fakta.stiftet": "Founded {dato}",
   "ui.kundevakt.fakta.ansatte": "{n} employees",
   "ui.kundevakt.fakta.mva": "VAT registered",

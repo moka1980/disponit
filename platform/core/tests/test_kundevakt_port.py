@@ -119,9 +119,19 @@ def test_det_hun_bor_vite():
     # I mai er det 2024-regnskapet som skal være inne — og det er det.
     assert kv.flagg({**t, "siste_aarsregnskap": "2024"},
                     datetime.date(2026, 5, 1)) == []
-    # Et enkeltpersonforetak leverer ikke årsregnskap til registeret.
+    # Et enkeltpersonforetak leverer ikke årsregnskap til registeret. Det
+    # er ikke en mangel («ikke levert») — men det skal SIES, for uten
+    # regnskap kan ikke økonomien vurderes, og eieren hefter personlig.
     assert kv.flagg({**t, "orgform": "ENK", "siste_aarsregnskap": None},
-                    IDAG) == []
+                    IDAG) == [{"niva": "gul", "kode": "enk_uten_regnskap"}]
+    # Konkurs i et ENK er rødt som for alle andre, og står først.
+    assert kv.flagg({**t, "orgform": "ENK", "siste_aarsregnskap": None,
+                     "konkurs": True}, IDAG) == [
+        {"niva": "rod", "kode": "konkurs"},
+        {"niva": "gul", "kode": "enk_uten_regnskap"}]
+    # Har et ENK likevel levert regnskap, er det ingenting å si om det.
+    assert kv.flagg({**t, "orgform": "ENK", "siste_aarsregnskap": "2025",
+                     "regnskap": {"egenkapital": 10}}, IDAG) == []
     assert kv.flagg({**t, "regnskap": {"egenkapital": -5}}, IDAG) == [
         {"niva": "gul", "kode": "negativ_egenkapital"}]
 
