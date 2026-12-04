@@ -995,3 +995,71 @@ def test_tilskudd_fyller_seg_selv_og_eierens_egne_ordninger_staar(
         == [("nett",)]
     assert _m("SELECT count(*) FROM vaktpost WHERE vakt='tilskudd'"
               " AND ekstern_id LIKE 'sr-%%'") == [(5,)]
+
+
+# ---------------------------------------------------------------------------
+# 268: korte søkeord må stå som hele ord.
+# ---------------------------------------------------------------------------
+
+#: (ord, tekst, skal treffe). Målt i produksjon 4/12/2026: «it» sto i 134
+#: av 140 treff som delstreng, og som eget ord i 2.
+KORTE_ORD = [
+    ("IT", "NORD IT AS", True),
+    ("it", "Aktivitet og utvikling", False),
+    ("IT", "KAPITAL INVEST AS", False),
+    ("IT", "IT-konsulent Tromsø", True),
+    ("KI", "Rådgivning innen KI/AI", True),
+    ("KI", "SKI OG FRITID AS", False),
+    ("AS", "Bygg AS.", True),
+    ("AS", "FASADE OG TAK", False),
+    # TRE tegn er delstreng: «rør» skal finne «rørlegger».
+    ("vvs", "vvsbutikken", True),
+    # Lengre ord er delstrenger, som før: sammensatte ord skal treffes.
+    ("bygg", "NYBYGG OG REHAB AS", True),
+    ("rør", "rørlegger", True),
+    ("teknolog", "Teknologiutvikling", True),
+    # Et kort ord med tegn i seg er ikke «bare bokstaver og tall».
+    ("c#", "Utvikling i C# og .NET", True),
+]
+
+
+def _som_claimer(sql, param):
+    """`vakt_passer` er motorens egen; ingen andre har lov til å kalle den."""
+    from db.pg import koble
+    m = koble(MIGRATOR_DSN)
+    try:
+        m.execute("SET ROLE disponit_m37_claimer")
+        return m.execute(sql, param).fetchall()
+    finally:
+        m.rollback()
+        m.close()
+
+
+def test_per_ord_bruker_samme_regel_som_basen_for_korte_ord():
+    from api.vakter import ordet_treffer
+    for ordet, tekst, skal in KORTE_ORD:
+        assert ordet_treffer(ordet, tekst.lower()) is skal, (ordet, tekst)
+
+
+@pg
+def test_korte_ord_maa_staa_som_hele_ord_i_basen(klient, rene_vakter):
+    for ordet, tekst, skal in KORTE_ORD:
+        assert _som_claimer(
+            "SELECT vakt_passer(ARRAY[%s], '{}', '{}', %s, '', '', '', '')",
+            (ordet, tekst)) == [(skal,)], (ordet, tekst)
+    # Gjennom hele veien: «IT» gir IT-firmaet, ikke «aktivitet».
+    from drift import vakter
+
+    from .test_outbox_bestilling import _reaperkobling
+    rp, _rolle = _reaperkobling()
+    try:
+        vakter.kjor(rp, sammendrag_naa=KL8, kilder={"nyefirma": lambda f, o: [
+            vakter.brreg_post(_enhet(navn="NORD IT AS")),
+            vakter.brreg_post(_enhet(navn="AKTIVITET OG KAPITAL AS"))]})
+    finally:
+        rp.close()
+    _tenant, c, h = _kunde()
+    r = klient.post("/v1/firmavakt/profil", cookies=c, headers=_idem(h),
+                    json={"sokeord": ["IT"]})
+    assert [x["tittel"] for x in r.json()["treff"]] == ["NORD IT AS"]
+    assert r.json()["per_ord"] == [{"ord": "IT", "antall": 1}]

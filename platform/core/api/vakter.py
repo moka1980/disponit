@@ -67,6 +67,16 @@ def _liste(verdi, monster) -> list[str] | None:
     return ut
 
 
+def ordet_treffer(ordet: str, tekst_smaa: str) -> bool:
+    """Samme regel som basens `vakt_passer` (268): et kort ord (høyst to
+    tegn, bare bokstaver og tall) må stå som et HELT ord — «it» skal ikke
+    treffe «aktivitet». Lengre ord er delstrenger («rør» i «rørlegger»)."""
+    o = ordet.lower()
+    if len(o) <= 2 and o.isalnum():
+        return o in re.split(r"[\W_]+", tekst_smaa)
+    return o in tekst_smaa
+
+
 def svar_for(conn, tenant: str, vakt: str) -> dict:
     p = conn.execute("SELECT * FROM vakt_profil(%s,%s)",
                      (tenant, vakt)).fetchone()
@@ -92,7 +102,7 @@ def svar_for(conn, tenant: str, vakt: str) -> dict:
         hoy = [f"{x['tittel']} {x['tekst']} {x['part']}".lower()
                for x in treff]
         svar["per_ord"] = [
-            {"ord": o, "antall": sum(1 for h in hoy if o.lower() in h)}
+            {"ord": o, "antall": sum(1 for h in hoy if ordet_treffer(o, h))}
             for o in p[0]]
     # Flaten tegner avkryssingene av lista serveren regner mot.
     if vakt in MED_FYLKER:

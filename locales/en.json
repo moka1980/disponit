@@ -7938,7 +7938,7 @@
   "ui.firmavakt.ingen_treff": "No new companies match right now. We look every day.",
   "ui.firmavakt.profil_tekst": "We fetch new limited companies and other companies from the Register of Legal Entities. Sole proprietorships are not included.",
   "ui.firmavakt.sokeord": "Words in the name or activity",
-  "ui.firmavakt.sokeord_hjelp": "Separate with commas, for example “bygg, snekker, eiendom”. One match is enough.",
+  "ui.firmavakt.sokeord_hjelp": "Separate with commas, for example “bygg, snekker, eiendom”. One match is enough. Short words such as “IT” and “KI” must appear as separate words in the text.",
   "ui.firmavakt.steder": "Municipalities or postal towns",
   "ui.firmavakt.steder_hjelp": "For example “Tromsø, Harstad”. Empty = the whole country.",
   "ui.firmavakt.naeringer": "Industries (industry codes)",
