@@ -546,6 +546,9 @@ test("varsler om treff og frister går til siden — uten ressurs-id i adressen"
       ressurs_id: "vakt:nyefirma" }), { rute: "firmavakt", side: true });
     assert.equal(ruteFor({ art: "vakt_treff", ressurs_id: "vakt:ukjent" }),
       null);
+    // 267: det daglige sammendraget går til forsiden.
+    assert.deepEqual(ruteFor({ art: "vakt_treff", ressurs_id: "vakt:samlet" }),
+      { rute: "oversikt", side: true });
     assert.equal(ruteFor({ art: "pliktfrist" }).rute, "lovfrister");
     assert.equal(ruteFor({ art: "motpart_endret" }).rute, "kundevakt");
     assert.deepEqual(ruteFor({ art: "attestering_venter" }),

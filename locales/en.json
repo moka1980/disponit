@@ -7957,6 +7957,7 @@
   "ui.tilskuddsvakt.naeringer_hjelp": "The first digits are enough, for example “43”. Schemes for all industries are always shown.",
   "varsel.vakt.nyefirma": "New companies: {antall} new, matching what you look for, among them {tittel}.",
   "varsel.vakt.tilskudd": "Grants: {antall} new that may fit you, among them {tittel}.",
+  "varsel.vakt.samlet": "New in your watches: {antall} matches — {anbud} tenders, {tilskudd} support schemes, {nyefirma} new companies and {innsyn} public records. Among them {tittel}.",
   "ui.vaktadmin.tittel": "Watches",
   "ui.vaktadmin.tekst": "The sources the watches fetch from, and the support schemes you add yourself.",
   "ui.vaktadmin.kilde.nyefirma": "New companies (Register of Legal Entities):",

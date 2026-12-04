@@ -42,7 +42,10 @@ const RUTE_FOR_ART = {
 // dit. Disse går til SIDEN, uten `ressurs_id` i adressen: målet er lista
 // over treff eller frister, ikke én post.
 const VAKTRUTE = { "vakt:nyefirma": "firmavakt", "vakt:tilskudd":
-  "tilskuddsvakt", "vakt:anbud": "anbudsvakt", "vakt:innsyn": "innsynsvakt" };
+  "tilskuddsvakt", "vakt:anbud": "anbudsvakt", "vakt:innsyn": "innsynsvakt",
+  // 267: det daglige sammendraget gjelder flere vakter — forsiden viser
+  // tallet for hver av dem.
+  "vakt:samlet": "oversikt" };
 const SIDE_FOR_ART = { pliktfrist: "lovfrister", fristoversikt: "lovfrister",
   motpart_endret: "kundevakt" };
 

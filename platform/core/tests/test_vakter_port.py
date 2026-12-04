@@ -28,6 +28,17 @@ from .test_lovfrister_port import _eier, _idem, _kunde
 from .test_plattform_http import pg
 
 
+def _oslo(time: int) -> datetime.datetime:
+    """I dag kl. `time` norsk tid. Det daglige sammendraget (267) sendes
+    fra kl. 07, og en port som kjøres om natten skal måle det samme."""
+    import zoneinfo
+    return datetime.datetime.now(zoneinfo.ZoneInfo("Europe/Oslo")).replace(
+        hour=time, minute=0, second=0, microsecond=0)
+
+
+KL6, KL8 = _oslo(6), _oslo(8)
+
+
 def _enhet(orgnr=None, navn="NORD BYGG AS", form="AS", kode="43.320",
            kommune="HARSTAD", **mer):
     return {"organisasjonsnummer": orgnr or "9" + secrets.token_hex(4)[:8]
@@ -139,7 +150,7 @@ def test_profilen_gir_treff_med_en_gang_og_motoren_varsler_en_gang(
     rp, _rolle = _reaperkobling()
     naa = datetime.datetime.now(datetime.timezone.utc)
     try:
-        r = vakter.kjor(rp, kilder={"nyefirma": kilde}, naa=naa)
+        r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={"nyefirma": kilde}, naa=naa)
         assert not r.feilet, "timerrollen mangler en dør"
         # (Treff telles ikke her: profiler fra tidligere kjøringer i samme
         # base ligger bak RLS og kan ikke ryddes av porten.)
@@ -147,7 +158,7 @@ def test_profilen_gir_treff_med_en_gang_og_motoren_varsler_en_gang(
         # Første henting går sju dager tilbake.
         assert hentet == [naa.date() - datetime.timedelta(days=7)]
         # Fem minutter senere: IKKE hentet på nytt.
-        vakter.kjor(rp, kilder={"nyefirma": kilde},
+        vakter.kjor(rp, sammendrag_naa=KL8, kilder={"nyefirma": kilde},
                     naa=naa + datetime.timedelta(minutes=5))
         assert len(hentet) == 1
 
@@ -201,21 +212,42 @@ def test_profilen_gir_treff_med_en_gang_og_motoren_varsler_en_gang(
         ny = _enhet(navn="HARSTAD TAK OG FASADE AS", kode="43.910",
                     kommune="HARSTAD")
         kilde.enheter = [ny]
-        r = vakter.kjor(rp, kilder={"nyefirma": kilde},
+        # FØR KL. 07 finner motoren treffet, men sier ingenting ennå.
+        r = vakter.kjor(rp, sammendrag_naa=KL6, kilder={"nyefirma": kilde},
                         naa=naa + datetime.timedelta(hours=7))
         assert (r.nye, r.feilet) == (1, False)
-        assert r.treff >= 1 and r.varsler >= 1
-        assert _varsler(tenant) == [("varsel.vakt.nyefirma", "1", "koet")]
-        r = vakter.kjor(rp, kilder={"nyefirma": kilde},
+        assert r.treff >= 1
+        assert _varsler(tenant) == []
+        # FRA KL. 07: ÉN melding, med tallet for hver vakt. Treffet hun
+        # fant selv da hun lagret profilen, er ikke med — bare det nye.
+        r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={})
+        assert r.varsler >= 1
+        assert _varsler(tenant) == [("varsel.vakt.samlet", "1", "koet")]
+        assert _sett_kontekst_og(
+            "SELECT parametre->>'nyefirma', parametre->>'anbud',"
+            " parametre->>'tittel' FROM varsel WHERE tenant=%s"
+            " AND art='vakt_treff'", tenant, (tenant,)) == [
+            ("1", "0", "HARSTAD TAK OG FASADE AS")]
+        # Samme dag, et treff til: det venter til i morgen — ikke en
+        # melding nummer to, og ikke borte.
+        kilde.enheter = [_enhet(navn="HARSTAD MUR AS", kode="43.990",
+                                kommune="HARSTAD")]
+        r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={"nyefirma": kilde},
                         naa=naa + datetime.timedelta(hours=14))
-        assert len(_varsler(tenant)) == 1
+        assert r.nye == 1 and len(_varsler(tenant)) == 1
+        i_morgen = KL8 + datetime.timedelta(days=1)
+        r = vakter.kjor(rp, sammendrag_naa=i_morgen, kilder={})
+        assert _varsler(tenant) == [("varsel.vakt.samlet", "1", "koet"),
+                                    ("varsel.vakt.samlet", "1", "koet")]
+        kilde.enheter = [ny]
         titler = [x["tittel"] for x in klient.get(
             "/v1/firmavakt", cookies=c).json()["treff"]]
-        assert sorted(titler) == ["HARSTAD TAK OG FASADE AS", "NORD BYGG AS"]
+        assert sorted(titler) == ["HARSTAD MUR AS",
+                                  "HARSTAD TAK OG FASADE AS", "NORD BYGG AS"]
 
         # Kilden er nede: bokført, og kjøringen er ikke rød.
         kilde.nede = True
-        r = vakter.kjor(rp, kilder={"nyefirma": kilde},
+        r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={"nyefirma": kilde},
                         naa=naa + datetime.timedelta(hours=21))
         assert r.feilet is False and r.hentet == 0
         assert _m("SELECT sist_utfall FROM vaktkilde WHERE vakt='nyefirma'"
@@ -271,14 +303,14 @@ def test_stotteordningene_er_eierens_og_et_utkast_gir_ingen_treff(
                 ).status_code == 200
     rp, _rolle = _reaperkobling()
     try:
-        r = vakter.kjor(rp, kilder={})
+        r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={})
         assert r.treff >= 1 and r.varsler >= 1 and r.feilet is False
     finally:
         rp.close()
     t = klient.get("/v1/tilskuddsvakt", cookies=c).json()["treff"]
     assert [x["tittel"] for x in t] == ["Energitilskudd for håndverkere"]
     assert t[0]["url"] == "https://www.enova.example/ordning"
-    assert _varsler(tenant) == [("varsel.vakt.tilskudd", "1", "koet")]
+    assert _varsler(tenant) == [("varsel.vakt.samlet", "1", "koet")]
 
     # En frisør (96) får den ikke; en ordning for ALLE bransjer får hun.
     annen, ac, ah = _kunde()
@@ -472,7 +504,7 @@ def test_innsyn_soker_paa_firmaenes_ord_og_posten_beholder_ordene(
         return ut
     rp, _rolle = _reaperkobling()
     try:
-        r = vakter.kjor(rp, kilder={"innsyn": kilde})
+        r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={"innsyn": kilde})
         assert not r.feilet, "timerrollen mangler en dør"
     finally:
         rp.close()
@@ -505,7 +537,7 @@ def test_innsyn_soker_paa_firmaenes_ord_og_posten_beholder_ordene(
     assert t1[0]["url"] == "https://einnsyn.no/journalpost/jp_felles"
     t2 = klient.get("/v1/innsynsvakt", cookies=ac).json()["treff"]
     assert [x["ekstern_id"] for x in t2] == ["jp_felles"]
-    assert _varsler(tenant) == [("varsel.vakt.innsyn", "1", "koet")]
+    assert _varsler(tenant) == [("varsel.vakt.samlet", "1", "koet")]
 
 
 @pg
@@ -636,7 +668,7 @@ def test_doffin_nokkelen_kommer_inn_og_aldri_ut_og_planrunden_henter(
     from .test_outbox_bestilling import _reaperkobling
     rp, _rolle = _reaperkobling()
     try:
-        vakter.kjor(rp, kilder={})
+        vakter.kjor(rp, sammendrag_naa=KL8, kilder={})
     finally:
         rp.close()
     t = klient.get("/v1/anbudsvakt", cookies=c).json()["treff"]
@@ -848,7 +880,7 @@ def test_tilskudd_fyller_seg_selv_og_eierens_egne_ordninger_staar(
     def kjor(poster, timer=0):
         rp, _rolle = _reaperkobling()
         try:
-            r = vakter.kjor(rp, kilder={"tilskudd": lambda f, o: poster},
+            r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={"tilskudd": lambda f, o: poster},
                             naa=datetime.datetime.now(datetime.timezone.utc)
                             + datetime.timedelta(hours=timer))
             assert not r.feilet, "timerrollen mangler en dør"
@@ -932,7 +964,7 @@ def test_tilskudd_fyller_seg_selv_og_eierens_egne_ordninger_staar(
     r = kjor(liste2, timer=7)
     assert (r.hentet, r.nye) == (5, 1)
     assert r.treff >= 1 and r.varsler >= 1
-    assert _varsler(tenant) == [("varsel.vakt.tilskudd", "1", "koet")]
+    assert _varsler(tenant) == [("varsel.vakt.samlet", "1", "koet")]
     titler = sorted(x["tittel"] for x in klient.get(
         "/v1/tilskuddsvakt", cookies=c).json()["treff"])
     assert titler == ["Bare for bygg", "Grønn plattform 2027",
@@ -953,7 +985,7 @@ def test_tilskudd_fyller_seg_selv_og_eierens_egne_ordninger_staar(
         raise urllib.error.URLError("nede")
     rp, _rolle = _reaperkobling()
     try:
-        r = vakter.kjor(rp, kilder={"tilskudd": brutt},
+        r = vakter.kjor(rp, sammendrag_naa=KL8, kilder={"tilskudd": brutt},
                         naa=datetime.datetime.now(datetime.timezone.utc)
                         + datetime.timedelta(hours=21))
         assert r.feilet is False
