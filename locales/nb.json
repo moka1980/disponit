@@ -7460,6 +7460,7 @@
   "ui.kundevakt.flagg.ungt": "Firmaet er under ett år gammelt.",
   "ui.kundevakt.flagg.aarsregnskap_mangler": "Årsregnskapet for {aar} er ikke registrert som levert.",
   "ui.kundevakt.flagg.negativ_egenkapital": "Siste årsregnskap viser negativ egenkapital.",
+  "ui.kundevakt.flagg.enk_uten_regnskap": "Enkeltpersonforetak: det finnes ikke noe årsregnskap i registeret, så økonomien kan ikke vurderes her. Eieren hefter personlig for forpliktelsene.",
   "ui.kundevakt.fakta.stiftet": "Stiftet {dato}",
   "ui.kundevakt.fakta.ansatte": "{n} ansatte",
   "ui.kundevakt.fakta.mva": "MVA-registrert",
