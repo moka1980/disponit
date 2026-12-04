@@ -82,6 +82,18 @@ def svar_for(conn, tenant: str, vakt: str) -> dict:
                 "naeringer": list(p[2]), "varsle": bool(p[3]),
                 "endret": p[4].isoformat()},
             "treff": treff}
+    # TREFF PER ORD (hentet fra Gradivon, eier 4/12: «1 og 2»). Et ord som
+    # gir null, er nesten alltid et ord som bør byttes — «oslo it firma»
+    # ga ingenting, «driftsavtale» tjue — men uten tallet ser firmaet bare
+    # at lista er kort. Regnet av treffene firmaet faktisk har (alle
+    # kriteriene er alt brukt), med samme regel som basen: delstreng uten
+    # hensyn til store og små bokstaver. Forkastede er ikke med.
+    if p is not None and p[0]:
+        hoy = [f"{x['tittel']} {x['tekst']} {x['part']}".lower()
+               for x in treff]
+        svar["per_ord"] = [
+            {"ord": o, "antall": sum(1 for h in hoy if o.lower() in h)}
+            for o in p[0]]
     # Flaten tegner avkryssingene av lista serveren regner mot.
     if vakt in MED_FYLKER:
         svar["fylker"] = list(FYLKER)
