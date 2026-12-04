@@ -1,9 +1,11 @@
 """OIDC-flyt over den IP-pinnede transporten (PR-010 v3–v6).
 
-Ansvarsdeling (v6 §3): Authlib eier authorization-code + PKCE-veksling,
-joserfc eier JWS/ID-token-validering. Disponit eier SSRF-transporten (som
-biblioteket får INJISERT), discovery-validering, browserbinding og
-sesjonsopprettelse. INGEN hjemmelaget JWT-parser her (grep-port).
+Ansvarsdeling (v6 §3, endret 4/12/2026): joserfc eier JWS/ID-token-
+valideringen. Disponit eier SSRF-transporten, discovery-valideringen,
+browserbindingen, sesjonsopprettelsen — og selve kodevekslingen, som er
+ETT skjemakall over den samme pinnede klienten (se `_veksle_kode` for
+hvorfor Authlibs klient gikk ut). INGEN hjemmelaget JWT-parser her
+(grep-port).
 
 Discovery er ENESTE metadatakilde (v6 §2): endepunktene hentes fra
 discovery-dokumentet, `issuer` må matche eksakt, og HVERT returnerte
@@ -22,7 +24,6 @@ import time
 from dataclasses import dataclass
 from urllib.parse import urlencode, urlsplit
 
-from authlib.integrations.httpx_client import OAuth2Client
 from joserfc import jwt
 from joserfc.jwk import KeySet
 
@@ -240,7 +241,7 @@ def bygg_start(provider: Provider, redirect_uri: str,
 
 
 # ---------------------------------------------------------------------------
-# /callback: kodeveksling (Authlib) + ID-token-validering (joserfc)
+# /callback: kodeveksling (egen, pinnet klient) + ID-token-validering (joserfc)
 # ---------------------------------------------------------------------------
 
 @dataclass(frozen=True)
@@ -250,25 +251,55 @@ class Identitet:
     profil: dict          # LUKKET DTO (v5 §5)
 
 
+def _veksle_kode(provider: Provider, token_endpoint: str, redirect_uri: str,
+                 code: str, code_verifier: str) -> dict:
+    """Autorisasjonskoden -> token-svaret. ÉN POST, med VÅR pinnede klient.
+
+    HVORFOR IKKE AUTHLIBS KLIENT (innloggingen falt 4/12/2026): Authlib
+    1.9 byttet HTTP-bibliotek under seg (`httpx2` når det finnes i
+    miljøet), mens `ssrf.PinnetTransport` er en `httpx`-transport. De to
+    kan ikke blandes, og hver innlogging endte i en AssertionError inne i
+    transporten. Testene så det ikke: de erstatter hele vekslingen.
+
+    Vekslingen er ett skjemakall (RFC 6749 §4.1.3 + PKCE, RFC 7636) med
+    klienten autentisert i Authorization-hodet (`client_secret_basic`,
+    det Authlib sendte). Å eie de ti linjene selv binder egresspolicyen
+    (pinnet IP, ingen redirects, størrelsesgrense) til ETT bibliotek —
+    det samme som henter discovery og JWKS.
+    """
+    klient = ssrf.lag_klient(provider.allowlist)
+    try:
+        r = klient.post(
+            token_endpoint,
+            auth=(provider.client_id, provider.client_secret),
+            headers={"accept": "application/json"},
+            data={"grant_type": "authorization_code", "code": code,
+                  "redirect_uri": redirect_uri,
+                  "code_verifier": code_verifier})
+        kropp = ssrf.les_begrenset(r)
+        if r.status_code != 200:
+            # Statusen sier nok; kroppen kan bære detaljer vi ikke logger.
+            raise OidcFeil(f"tokenveksling feilet: status {r.status_code}")
+        token = json.loads(kropp.decode("utf-8"))
+    except OidcFeil:
+        raise
+    except Exception as e:
+        raise OidcFeil(f"tokenveksling feilet: {type(e).__name__}") from e
+    finally:
+        klient.close()
+    if not isinstance(token, dict) or token.get("error"):
+        raise OidcFeil("tokenveksling feilet: feilsvar")
+    return token
+
+
 def veksle_og_valider(provider: Provider, redirect_uri: str, code: str,
                       code_verifier: str, nonce: str,
                       naa: float | None = None) -> Identitet:
     """Veksler koden og validerer ID-tokenet. Kaster OidcFeil ved ethvert
     avvik (generisk utad). Bruker den pinnede transporten (V4)."""
     d = hent_discovery(provider, naa)
-    transport = ssrf.PinnetTransport(allowlist=provider.allowlist, retries=0)
-    klient = OAuth2Client(
-        client_id=provider.client_id, client_secret=provider.client_secret,
-        redirect_uri=redirect_uri, transport=transport,
-        timeout=ssrf.READ_TIMEOUT, follow_redirects=False)
-    try:
-        token = klient.fetch_token(
-            d.token_endpoint, grant_type="authorization_code",
-            code=code, code_verifier=code_verifier)
-    except Exception as e:
-        raise OidcFeil(f"tokenveksling feilet: {type(e).__name__}") from e
-    finally:
-        klient.close()
+    token = _veksle_kode(provider, d.token_endpoint, redirect_uri, code,
+                         code_verifier)
 
     id_token = token.get("id_token")
     if not id_token:
