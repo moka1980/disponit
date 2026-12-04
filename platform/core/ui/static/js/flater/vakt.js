@@ -226,9 +226,23 @@ function visVakt(hoved, ctx, tj) {
     const seksjon = (navn, tittel, ...barn) =>
       el("section", { class: "kort", "aria-labelledby": `${tj}-${navn}-t` },
         el("h2", { id: `${tj}-${navn}-t`, text: tittel }), ...barn);
+    // TREFF PER ORD: et ord med null er et ord som bør byttes, og det
+    // skal synes uten at hun må regne selv. Bare når hun har flere enn
+    // ett ord, eller det ene gir null — ellers sier tallet over det samme.
+    const ord = d.per_ord || [];
+    const perOrd = ord.length > 1 || ord.some((o) => !o.antall)
+      ? el("ul", { class: "brikkerad vakt-per-ord",
+        "aria-label": t("ui.vakt.per_ord") },
+        ...ord.map((o) => el("li", { class: "brikke brikke-tekst" },
+          el("span", { class: "brikke-navn", text: o.ord }),
+          el("span", { class: o.antall ? "muted" : "merke unntak",
+            text: o.antall ? t("ui.vakt.per_ord_antall")
+              .replace("{n}", String(o.antall)) : t("ui.vakt.per_ord_null") }))))
+      : null;
     const sNye = seksjon("treff", t("ui.vakt.nye"),
       el("p", { class: "muted", text: t("ui.vakt.antall")
         .replace("{n}", String(nye.length)) }),
+      perOrd,
       kort(nye, t(d.profil ? `ui.${tj}.ingen_treff`
         : `ui.${tj}.ingen_profil`)));
     const sLagret = seksjon("lagret", t("ui.vakt.lagrede"),
