@@ -332,6 +332,15 @@ def test_journalposten_og_kunngjoringen_blir_poster():
                  "url": "https://einnsyn.no/journalpost/jp_01abc"}
     assert innsyn_post({**j, "publisertDato": None},
                        "asfaltering")["dato"] == "2026-11-26"
+    # EIEREN STÅR MED I STEDET: Oslos etater har ikke «Oslo» i navnet.
+    etat = innsyn_post({**j, "journalenhet": {
+        "navn": "Helseetaten", "parent": {"navn": "Oslo kommune"}}}, "x")
+    assert (etat["part"], etat["sted"]) == (
+        "Helseetaten", "Helseetaten, Oslo kommune")
+    # `parent` som bare en id (ikke utvidet) gir enheten alene.
+    assert innsyn_post({**j, "journalenhet": {
+        "navn": "Helseetaten", "parent": "enh_01"}}, "x")["sted"] \
+        == "Helseetaten"
     # Den skjermede tittelen brukes ALDRI.
     assert "Per Hansen" not in json.dumps(p)
     assert innsyn_post({"id": "sm_1", "offentligTittel": "x"}, "o") is None
@@ -474,6 +483,22 @@ def test_innsyn_soker_paa_firmaenes_ord_og_posten_beholder_ordene(
               " AND ekstern_id='jp_felles'") in (
         [("Søkeord: asfaltering · Søkeord: borgarveien",)],
         [("Søkeord: borgarveien · Søkeord: asfaltering",)])
+    # 266: Å LAGRE NYE ORD nullstiller klokka, så neste runde søker på dem
+    # — ikke om seks timer.
+    assert _m("SELECT sist_hentet IS NOT NULL FROM vaktkilde"
+              " WHERE vakt='innsyn'") == [(True,)]
+    assert klient.post("/v1/innsynsvakt/profil", cookies=ac,
+                       headers=_idem(ah),
+                       json={"sokeord": ["borgarveien"]}).status_code == 200
+    assert _m("SELECT sist_hentet FROM vaktkilde WHERE vakt='innsyn'") \
+        == [(None,)]
+    # …men bare for den søkedrevne vakten.
+    _m("UPDATE vaktkilde SET sist_hentet=now() WHERE vakt='nyefirma'",
+       hent=False)
+    assert klient.post("/v1/firmavakt/profil", cookies=ac, headers=_idem(ah),
+                       json={"sokeord": ["bygg"]}).status_code == 200
+    assert _m("SELECT sist_hentet IS NOT NULL FROM vaktkilde"
+              " WHERE vakt='nyefirma'") == [(True,)]
     # Firma 1 avgrenset til Fredrikstad: Oslo-posten er ikke et treff.
     t1 = klient.get("/v1/innsynsvakt", cookies=c).json()["treff"]
     assert [x["ekstern_id"] for x in t1] == ["jp_felles"]

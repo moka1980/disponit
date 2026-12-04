@@ -184,8 +184,11 @@ function profilskjema(tj, d, ctx, etter) {
     }
     lagre.disabled = true;
     settVaktprofil(tj, kropp)
-      .then((ny) => etter(ny, t("ui.vakt.profil_lagret")
-        .replace("{n}", String(ny.nye))))
+      // Innsyn søker FØRST NÅ på de nye ordene (266): «0 nye treff» rett
+      // etter lagring ville vært sant og misvisende.
+      .then((ny) => etter(ny, tj === "innsynsvakt"
+        ? t("ui.innsynsvakt.profil_lagret")
+        : t("ui.vakt.profil_lagret").replace("{n}", String(ny.nye))))
       .catch((e) => {
         lagre.disabled = false;
         if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }

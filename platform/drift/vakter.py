@@ -128,6 +128,15 @@ def innsyn_post(j: dict, ordet: str) -> dict | None:
         return None
     enhet = j.get("journalenhet")
     navn = str(enhet.get("navn") or "") if isinstance(enhet, dict) else ""
+    # HVEM ENHETEN HØRER TIL. Oslo kommune journalfører som «Helseetaten»,
+    # «Bydel Frogner» og «Bymiljøetaten» — ingen av dem har «Oslo» i
+    # navnet, så firmaet som avgrenset til «Oslo kommune» fikk null treff
+    # (eier 4/12). eInnsyn oppgir eieren i `parent`; den står med i stedet
+    # det avgrenses på, mens `part` (det som vises) er enheten selv.
+    eier = enhet.get("parent") if isinstance(enhet, dict) else None
+    eiernavn = str(eier.get("navn") or "") if isinstance(eier, dict) else ""
+    sted = navn if not eiernavn or eiernavn == navn \
+        else f"{navn}, {eiernavn}"
     # NÅR DEN BLE SYNLIG, ikke når den ble journalført: en post fra i
     # fjor som legges ut i dag, er ny for firmaet i dag — og treffene
     # regnes mot de siste 60 dagene.
@@ -136,7 +145,7 @@ def innsyn_post(j: dict, ordet: str) -> dict | None:
         or date.today().isoformat()
     return {"ekstern_id": jid, "tittel": tittel[:300],
             "tekst": f"Søkeord: {ordet}", "part": navn[:300],
-            "sted": navn[:200], "naering": "", "dato": dato,
+            "sted": sted[:200], "naering": "", "dato": dato,
             "url": EINNSYN_SIDE + jid}
 
 
@@ -153,7 +162,7 @@ def hent_innsyn(fra: date, ordene, *, les=_les_json,
         q = urllib.parse.urlencode({
             "entity": "Journalpost", "query": ordet,
             "limit": INNSYN_PER_ORD, "sortBy": "publisertDato",
-            "sortOrder": "desc", "expand": "journalenhet",
+            "sortOrder": "desc", "expand": "journalenhet.parent",
             "publisertDatoFrom": fra.isoformat()})
         d = les(f"{EINNSYN}?{q}")
         for j in (d or {}).get("items") or []:
