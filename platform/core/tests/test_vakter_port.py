@@ -1010,9 +1010,10 @@ KORTE_ORD = [
     ("IT", "IT-konsulent Tromsø", True),
     ("KI", "Rådgivning innen KI/AI", True),
     ("KI", "SKI OG FRITID AS", False),
-    ("vvs", "Rørlegger og VVS", True),
-    ("vvs", "vvsbutikken", False),
     ("AS", "Bygg AS.", True),
+    ("AS", "FASADE OG TAK", False),
+    # TRE tegn er delstreng: «rør» skal finne «rørlegger».
+    ("vvs", "vvsbutikken", True),
     # Lengre ord er delstrenger, som før: sammensatte ord skal treffes.
     ("bygg", "NYBYGG OG REHAB AS", True),
     ("rør", "rørlegger", True),
@@ -1020,6 +1021,18 @@ KORTE_ORD = [
     # Et kort ord med tegn i seg er ikke «bare bokstaver og tall».
     ("c#", "Utvikling i C# og .NET", True),
 ]
+
+
+def _som_claimer(sql, param):
+    """`vakt_passer` er motorens egen; ingen andre har lov til å kalle den."""
+    from db.pg import koble
+    m = koble(MIGRATOR_DSN)
+    try:
+        m.execute("SET ROLE disponit_m37_claimer")
+        return m.execute(sql, param).fetchall()
+    finally:
+        m.rollback()
+        m.close()
 
 
 def test_per_ord_bruker_samme_regel_som_basen_for_korte_ord():
@@ -1031,8 +1044,9 @@ def test_per_ord_bruker_samme_regel_som_basen_for_korte_ord():
 @pg
 def test_korte_ord_maa_staa_som_hele_ord_i_basen(klient, rene_vakter):
     for ordet, tekst, skal in KORTE_ORD:
-        assert _m("SELECT vakt_passer(ARRAY[%s], '{}', '{}', %s, '', '',"
-                  " '', '')", (ordet, tekst)) == [(skal,)], (ordet, tekst)
+        assert _som_claimer(
+            "SELECT vakt_passer(ARRAY[%s], '{}', '{}', %s, '', '', '', '')",
+            (ordet, tekst)) == [(skal,)], (ordet, tekst)
     # Gjennom hele veien: «IT» gir IT-firmaet, ikke «aktivitet».
     from drift import vakter
 

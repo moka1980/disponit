@@ -68,11 +68,11 @@ def _liste(verdi, monster) -> list[str] | None:
 
 
 def ordet_treffer(ordet: str, tekst_smaa: str) -> bool:
-    """Samme regel som basens `vakt_passer` (268): et kort ord (høyst tre
+    """Samme regel som basens `vakt_passer` (268): et kort ord (høyst to
     tegn, bare bokstaver og tall) må stå som et HELT ord — «it» skal ikke
-    treffe «aktivitet». Lengre ord er delstrenger."""
+    treffe «aktivitet». Lengre ord er delstrenger («rør» i «rørlegger»)."""
     o = ordet.lower()
-    if len(o) <= 3 and o.isalnum():
+    if len(o) <= 2 and o.isalnum():
         return o in re.split(r"[\W_]+", tekst_smaa)
     return o in tekst_smaa
 

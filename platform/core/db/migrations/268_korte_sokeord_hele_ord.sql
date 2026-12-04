@@ -6,10 +6,11 @@
 -- «ki» ga 7 som delstreng, 0 som ord.
 --
 -- Delstreng er riktig for lange ord: «bygg» skal finne «nybygg» og
--- «byggmester», «rør» skal finne «rørlegger». For to–tre bokstaver er det
--- støy. REGELEN: et ord på høyst tre tegn, bare bokstaver og tall, må stå
--- som et HELT ord (omgitt av noe som ikke er bokstav eller tall — «IT-
--- konsulent» og «KI/AI» teller). Alt annet er delstreng, som før.
+-- «byggmester», «rør» skal finne «rørlegger» og «vvs» «vvs-arbeid». For
+-- TO bokstaver er det støy. REGELEN: et ord på høyst to tegn, bare
+-- bokstaver og tall, må stå som et HELT ord (omgitt av noe som ikke er
+-- bokstav eller tall — «IT-konsulent» og «KI/AI» teller). Alt annet er
+-- delstreng, som før. (Tre tegn ble prøvd og forkastet: «rør» er tre.)
 --
 -- Treff som alt ligger der, regnes på nytt neste gang firmaet lagrer
 -- profilen (261: «ny»-treffene slettes og regnes mot den nye regelen).
@@ -25,7 +26,7 @@ SET search_path = pg_catalog AS $$
     SELECT (cardinality(p_sokeord) = 0 OR EXISTS (
                 SELECT 1 FROM unnest(p_sokeord) o
                  WHERE CASE
-                     WHEN length(o) <= 3 AND o ~ '^[[:alnum:]]+$' THEN
+                     WHEN length(o) <= 2 AND o ~ '^[[:alnum:]]+$' THEN
                          lower(o) = ANY (regexp_split_to_array(
                              lower(p_tittel || ' ' || p_tekst || ' '
                                    || p_part), '[^[:alnum:]]+'))
