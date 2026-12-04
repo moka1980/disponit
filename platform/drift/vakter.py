@@ -112,7 +112,29 @@ def hent_nye_firmaer(fra: date, *, les=_les_json) -> list[dict]:
 
 
 EINNSYN = "https://api.einnsyn.no/search"
-EINNSYN_SIDE = "https://einnsyn.no/journalpost/"
+#: SLIK LENKER eINNSYN SELV til en journalpost (lest av søkesiden deres
+#: 4.12.2026): saksmappa i `id`, journalposten i `jid`, begge som den
+#: EKSTERNE id-en (en IRI) — ikke API-ets egne `jp_…`/`sm_…`. Første utgave
+#: gjettet `/journalpost/jp_…`, som nettstedet svarer «404 Finner ikke
+#: siden» på; eier fant det da han trykket på et treff. (Serveren svarer
+#: 200 på alt — siden tegnes i nettleseren — så bare en ekte nettleser
+#: viser forskjellen.)
+EINNSYN_SIDE = "https://einnsyn.no/saksmappe"
+
+
+def innsyn_lenke(j: dict) -> str:
+    """Adressen til journalposten på einnsyn.no, eller tom streng når vi
+    ikke har det som trengs. INGEN lenke er bedre enn en som gir 404."""
+    import re
+    sak = j.get("saksmappe")
+    sak_id = sak.get("externalId") if isinstance(sak, dict) else None
+    jp_id = j.get("externalId")
+    if not (isinstance(sak_id, str) and sak_id
+            and isinstance(jp_id, str) and jp_id):
+        return ""
+    url = EINNSYN_SIDE + "?" + urllib.parse.urlencode(
+        {"id": sak_id, "jid": jp_id})
+    return url if re.fullmatch(r"https://[^\s]{4,490}", url) else ""
 #: Hvor lenge ett innsynsløp får vare. Timeren har mer å gjøre; ordene som
 #: ikke rakk, tas i neste løp (lista er sortert, og løpet roterer ikke —
 #: derfor er grensen satt så de fleste rekker det).
@@ -147,7 +169,7 @@ def innsyn_post(j: dict, ordet: str) -> dict | None:
     return {"ekstern_id": jid, "tittel": tittel[:300],
             "tekst": f"Søkeord: {ordet}", "part": navn[:300],
             "sted": sted[:200], "naering": "", "dato": dato,
-            "url": EINNSYN_SIDE + jid}
+            "url": innsyn_lenke(j)}
 
 
 def hent_innsyn(fra: date, ordene, *, les=_les_json,
@@ -160,11 +182,14 @@ def hent_innsyn(fra: date, ordene, *, les=_les_json,
     for ordet in ordene or ():
         if klokke() - start > INNSYN_BUDSJETT_S:
             break
-        q = urllib.parse.urlencode({
-            "entity": "Journalpost", "query": ordet,
-            "limit": INNSYN_PER_ORD, "sortBy": "publisertDato",
-            "sortOrder": "desc", "expand": "journalenhet.parent",
-            "publisertDatoFrom": fra.isoformat()})
+        # `expand` to ganger: eieren av enheten (stedet det avgrenses på)
+        # og saksmappa (lenken trenger dens eksterne id).
+        q = urllib.parse.urlencode([
+            ("entity", "Journalpost"), ("query", ordet),
+            ("limit", INNSYN_PER_ORD), ("sortBy", "publisertDato"),
+            ("sortOrder", "desc"), ("expand", "journalenhet.parent"),
+            ("expand", "saksmappe"),
+            ("publisertDatoFrom", fra.isoformat())])
         d = les(f"{EINNSYN}?{q}")
         for j in (d or {}).get("items") or []:
             p = innsyn_post(j, ordet) if isinstance(j, dict) else None

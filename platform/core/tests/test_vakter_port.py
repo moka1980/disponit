@@ -353,6 +353,8 @@ def test_journalposten_og_kunngjoringen_blir_poster():
     j = {"id": "jp_01abc", "offentligTittel": "Asfaltering Borgarveien",
          "offentligTittelSensitiv": "Asfaltering hos Per Hansen",
          "journaldato": "2026-11-26", "publisertDato": "2026-11-30T10:00:00Z",
+         "externalId": "http://journalpost.940039541.no/aa-11",
+         "saksmappe": {"externalId": "http://saksmappe.940039541.no/bb 22"},
          "journalenhet": {"navn": "Fredrikstad kommune"}}
     p = innsyn_post(j, "asfaltering")
     assert p == {"ekstern_id": "jp_01abc", "tittel": "Asfaltering Borgarveien",
@@ -361,7 +363,16 @@ def test_journalposten_og_kunngjoringen_blir_poster():
                  # Datoen er når posten ble LAGT UT: det er da den er ny
                  # for firmaet, uansett når den ble journalført.
                  "naering": "", "dato": "2026-11-30",
-                 "url": "https://einnsyn.no/journalpost/jp_01abc"}
+                 # SLIK einnsyn.no SELV lenker: saksmappa og journalposten
+                 # med sine EKSTERNE id-er. `/journalpost/jp_…` ga 404.
+                 "url": "https://einnsyn.no/saksmappe"
+                        "?id=http%3A%2F%2Fsaksmappe.940039541.no%2Fbb+22"
+                        "&jid=http%3A%2F%2Fjournalpost.940039541.no%2Faa-11"}
+    # Mangler saksmappa (ikke utvidet) eller den eksterne id-en: INGEN
+    # lenke, heller enn en som gir 404.
+    for mangler in ({"saksmappe": "sm_01"}, {"saksmappe": {}},
+                    {"externalId": None}):
+        assert innsyn_post({**j, **mangler}, "x")["url"] == "", mangler
     assert innsyn_post({**j, "publisertDato": None},
                        "asfaltering")["dato"] == "2026-11-26"
     # EIEREN STÅR MED I STEDET: Oslos etater har ikke «Oslo» i navnet.
@@ -493,6 +504,9 @@ def test_innsyn_soker_paa_firmaenes_ord_og_posten_beholder_ordene(
                 ut.append(vakter.innsyn_post({
                     "id": "jp_felles", "journaldato":
                     datetime.date.today().isoformat(),
+                    "externalId": "http://journalpost.x.example/f",
+                    "saksmappe": {
+                        "externalId": "http://saksmappe.x.example/s"},
                     "offentligTittel": "Vedlikehold av vei",
                     "journalenhet": {"navn": "Fredrikstad kommune"}}, o))
             if o == "asfaltering":
@@ -534,7 +548,10 @@ def test_innsyn_soker_paa_firmaenes_ord_og_posten_beholder_ordene(
     # Firma 1 avgrenset til Fredrikstad: Oslo-posten er ikke et treff.
     t1 = klient.get("/v1/innsynsvakt", cookies=c).json()["treff"]
     assert [x["ekstern_id"] for x in t1] == ["jp_felles"]
-    assert t1[0]["url"] == "https://einnsyn.no/journalpost/jp_felles"
+    assert t1[0]["url"] == (
+        "https://einnsyn.no/saksmappe"
+        "?id=http%3A%2F%2Fsaksmappe.x.example%2Fs"
+        "&jid=http%3A%2F%2Fjournalpost.x.example%2Ff")
     t2 = klient.get("/v1/innsynsvakt", cookies=ac).json()["treff"]
     assert [x["ekstern_id"] for x in t2] == ["jp_felles"]
     assert _varsler(tenant) == [("varsel.vakt.samlet", "1", "koet")]
