@@ -130,18 +130,19 @@ test("Plattform: eierens seksjoner er faner, ikke én lang side", async () => {
   const stopp = seksjonsfaner(m);
   try {
     visAdmin(m, ctx);
-    const forventet = [t("ui.profil.tittel"), t("ui.plattform.firmaer"),
+    // FIRMAENE FØRST, profilen sist: det eieren kom for, er første fane.
+    const forventet = [t("ui.plattform.firmaer"),
       t("ui.plattform.nytt_firma"), t("ui.innstillinger.tittel"),
       t("ui.pliktkatalog.tittel"), t("ui.oppstart.tittel"),
       t("ui.firmatjeneste.tittel"),
       t("ui.omdisponit.tittel"), t("ui.juridiskadmin.tittel"),
-      t("ui.admin.drift_fane")];
+      t("ui.admin.drift_fane"), t("ui.profil.tittel")];
     const faner = () => [...m.querySelectorAll('[role="tab"]')]
       .map((f) => f.textContent.trim());
     assert.ok(await vent(() => faner().length === forventet.length),
       `faner: ${faner().join(" | ")}`);
     assert.deepEqual(faner(), forventet);
-    // ÉN SEKSJON OM GANGEN: bare profilen står fram.
+    // ÉN SEKSJON OM GANGEN: bare firmaene står fram.
     const paneler = [...m.querySelectorAll('[role="tabpanel"]')];
     assert.equal(paneler.filter((p) => !p.hidden).length, 1);
     const innst = [...m.querySelectorAll('[role="tab"]')]

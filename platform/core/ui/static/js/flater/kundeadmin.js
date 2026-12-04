@@ -68,6 +68,12 @@ function policykort(forvalter, ruter) {
 // kunne ha mer enn én administrator, og grunnleggeren kan slutte. Derfor
 // tilbys den her, eksplisitt og sist.
 export const INVITERBARE = [...KUNDEROLLER.map((r) => r.id), "admin"];
+// ROLLENE ET FIRMA MED DEN ENKLE MENYEN HAR BRUK FOR (eier 3/12: gjøre
+// ferdig det som er bygget). «Godkjenner» og «policyforvalter» handler om
+// unntak og policy — sider disse firmaene ikke har. Å tilby dem i
+// invitasjonen, med en forklaring om «policyaktivering», var å be kunden
+// velge mellom ord hun aldri møter igjen.
+export const FIRMAROLLER = ["leser", "regnskapsforer", "admin"];
 
 function invitasjonsdel(ctx) {
   const scopes = new Set(ctx.scopes || []);
@@ -107,7 +113,9 @@ function invitasjonsdel(ctx) {
   };
 
   if (kanInvitere) {
-    const avkrysninger = INVITERBARE.map((id) => {
+    const valg = harRenMeny(ctx)
+      ? INVITERBARE.filter((id) => FIRMAROLLER.includes(id)) : INVITERBARE;
+    const avkrysninger = valg.map((id) => {
       const inp = el("input", { type: "checkbox", id: `inv-${id}`,
                                 value: id });
       // Stor forbokstav og luft: rollene er valg, ikke løpende tekst
@@ -440,9 +448,12 @@ function visFirma(hoved, ctx) {
       el("section", { class: "kort", "aria-labelledby": "firma-brukere-t" },
         el("h2", { id: "firma-brukere-t", text: t("ui.firma.brukere") }),
         el("ul", { class: "site-list" },
-          KUNDEROLLER.map((rolle) =>
-            el("li", {}, el("strong", { text: t(rolle.navn_nokkel) }), " ",
-              t(rolle.tekst_nokkel)))),
+          FIRMAROLLER.map((id) => {
+            const navn = t(`ui.rolle.${id}`);
+            return el("li", {}, el("strong", { text:
+              `${navn.charAt(0).toUpperCase()}${navn.slice(1)}:` }), " ",
+              t(`ui.firma.rolle.${id}`));
+          })),
         invitasjonsdel(ctx)),
       // Fanenavnet er ETT ord; hva som godkjennes, står i fanen.
       godkjenningsregelDel(ctx, "ui.firma.godkjenning"),
