@@ -402,6 +402,12 @@ test("Innsyn har ingen bransje, og krever et ord å søke på", async () => {
   assert.deepEqual(POSTER[0], { sti: "/v1/innsynsvakt/profil", kropp: {
     sokeord: ["Akme Elektro"], steder: ["Tromsø kommune"], naeringer: [],
     varsle: true } });
+  // 266: Innsyn søker FØRST NÅ på de nye ordene. «0 nye treff» ville vært
+  // sant og misvisende; siden sier at søket er i gang.
+  assert.ok(await vent(() => h.textContent.includes(
+    t("ui.innsynsvakt.profil_lagret"))));
+  assert.ok(!h.textContent.includes(
+    t("ui.vakt.profil_lagret").replace("{n}", "3")));
 });
 
 test("Anbud: treffet viser fristen og lenker til Doffin", async () => {
