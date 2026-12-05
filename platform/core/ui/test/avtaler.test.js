@@ -86,6 +86,12 @@ test("tilstanden sier neste steg i ord", () => {
     T({ dogn_til_beslutning: 20 }).klasse], ["snart", "unntak"]);
   assert.equal(T({ dogn_til_beslutning: 5 }).klasse, "stopp");
   assert.equal(T({ dogn_til_beslutning: 0 }).tekst, S("t.i_dag"));
+  // Én dag igjen heter «i morgen», aldri «om 1 dager».
+  for (const o of [{}, { oppsigelsesfrist_dogn: null },
+    { fornyelsestype: "engang" }]) {
+    const i = T({ ...o, dogn_til_beslutning: 1 }).tekst;
+    assert.ok(i.includes("i morgen") && !/1 dager/.test(i), i);
+  }
   // Fristen er ute: en automatisk avtale fornyes, og det står det.
   const ute = T({ dogn_til_beslutning: -3 });
   assert.equal(ute.merke, "for_sent");

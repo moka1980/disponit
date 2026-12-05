@@ -93,7 +93,8 @@ export function tilstand(a) {
   if (a.fornyelsestype === "engang") {
     return n < 0 ? { merke: "utlopt", klasse: "ukjent", tekst: D("t.utlopt") }
       : { merke: "utloper", klasse: n <= 30 ? "unntak" : "tillat",
-        tekst: D(n === 0 ? "t.utloper_i_dag" : "t.utloper") };
+        tekst: D(n === 0 ? "t.utloper_i_dag"
+          : n === 1 ? "t.utloper_i_morgen" : "t.utloper") };
   }
   if (n < 0) {
     // Fristen er ute. Fornyes den av seg selv, er valget tatt for dem.
@@ -103,7 +104,10 @@ export function tilstand(a) {
   const klasse = n <= 7 ? "stopp" : n <= 30 ? "unntak" : "tillat";
   const merke = n <= 30 ? "snart" : "lopende";
   if (n === 0) return { merke, klasse, tekst: D("t.i_dag") };
-  return { merke, klasse, tekst: D(harFrist ? "t.si_opp" : "t.fornyes") };
+  // «om 1 dager» er ikke norsk: én dag igjen heter «i morgen».
+  const imorgen = n === 1 ? "_i_morgen" : "";
+  return { merke, klasse,
+    tekst: D((harFrist ? "t.si_opp" : "t.fornyes") + imorgen) };
 }
 
 function felt(id, ledetekst, kontroll, hjelp) {

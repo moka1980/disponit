@@ -362,6 +362,12 @@ input[type="checkbox"], input[type="radio"] { width: 1.15rem; height: 1.15rem;
   accent-color: var(--info); margin: 0; }
 input[type="range"] { accent-color: var(--info); }
 .felt-inp { max-width: 32rem; }
+/* iPhone gir datofelt en egen minstebredde som stikker ut av kortet.
+   Uten systemets utseende følger feltet bredden som alle andre felt. */
+input[type="date"], input[type="time"], input[type="datetime-local"],
+input[type="month"] { -webkit-appearance: none; appearance: none;
+  min-width: 0; box-sizing: border-box; }
+input::-webkit-date-and-time-value { text-align: left; min-height: 1.4em; }
 
 /* SKJEMAENE HADDE INGEN LAYOUT. `.kv-skjema-rutenett` er OPT-IN: `.kv-skjema`
    deles av flater som legger etikett og felt som løse søsken. */
@@ -2227,7 +2233,17 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .av-hurtig { display: flex; flex-wrap: wrap; gap: var(--sp-2);
   margin-bottom: var(--sp-3); }
 .av-flere > summary { cursor: pointer; font-weight: 600; min-height: 44px;
-  display: flex; align-items: center; }
+  display: flex; align-items: center; gap: var(--sp-2); list-style: none;
+  color: var(--info); }
+.av-flere > summary::-webkit-details-marker { display: none; }
+/* Pilen viser at «Flere valg» kan åpnes — uten den ser det ut som en
+   overskrift. */
+.av-flere > summary::before { content: ""; flex: none; width: 0; height: 0;
+  border-style: solid; border-width: 0.35em 0 0.35em 0.55em;
+  border-color: transparent transparent transparent currentColor; }
+.av-flere[open] > summary::before { transform: rotate(90deg); }
+.av-flere > summary:focus-visible { outline: var(--focus);
+  outline-offset: var(--focus-offset); }
 .av-flere[open] > summary { margin-bottom: var(--sp-2); }
 .kt-vareskjema:empty { display: none; }
 .vakt-liste { display: grid; gap: var(--sp-3); }
