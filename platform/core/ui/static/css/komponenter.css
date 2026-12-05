@@ -2219,6 +2219,16 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
     minmax(7rem, 1.5fr) auto; }
 }
 .kt-vareskjema { flex: 1 1 100%; }
+/* 272: Avtaler. Spørsmålet et kort stiller («ny dato?», «hvorfor?»)
+   står under kortets tekst, i kortets bredde. */
+.av-under:empty { display: none; }
+.av-inline { margin-top: var(--sp-3); max-width: 28rem; }
+.av-skjema { max-width: 40rem; }
+.av-hurtig { display: flex; flex-wrap: wrap; gap: var(--sp-2);
+  margin-bottom: var(--sp-3); }
+.av-flere > summary { cursor: pointer; font-weight: 600; min-height: 44px;
+  display: flex; align-items: center; }
+.av-flere[open] > summary { margin-bottom: var(--sp-2); }
 .kt-vareskjema:empty { display: none; }
 .vakt-liste { display: grid; gap: var(--sp-3); }
 /* Treff per ord: luft ned til første treff, og ordet brytes ikke midt i. */

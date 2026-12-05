@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "avtaler", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -583,6 +583,18 @@ function kortstatus(n) {
       const venter = Number((d.sammendrag || {}).venter) || 0;
       return { antall: venter,
         tekst: venter ? "ui.start.venter_svar" : "ui.start.ingen_venter" };
+    });
+  }
+  if (n === "avtaler") {
+    // 272: avtalene der siste dag for oppsigelse er innen 60 dager —
+    // samme vindu som det første varselet.
+    return hentJson("/v1/lisens").then((d) => {
+      const aktive = (d.lisenser || []).filter((a) => a.status === "aktiv");
+      if (!aktive.length) return { oppsett: true };
+      const snart = aktive.filter((a) => a.dogn_til_beslutning >= 0
+        && a.dogn_til_beslutning <= 60).length;
+      return { antall: snart,
+        tekst: snart ? "ui.start.frist_snart" : "ui.start.ingen_frist_snart" };
     });
   }
   if (n === "kundeservice") {
