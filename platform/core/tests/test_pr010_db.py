@@ -286,9 +286,17 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
     #
     # Scopet MÅTTE til alle: en ansatt som inviteres til et nytt firma måles
     # mot rollene hun har i det GAMLE, og de kan være hvilke som helst.
+    #
+    # 274: ETT TIL, OG DET ER OGSÅ ENUMERERT. `avvik:meld` lar en ansatt
+    # MELDE et HMS-avvik. Det endrer ingenting som finnes: meldingen er en
+    # ny rad i et register hun selv ikke kan lese, rette eller slette.
+    # `leser`s løfte står derfor fortsatt — hun kan ikke endre firmaets
+    # data. Alternativet var at bare administrator kunne melde, og da
+    # måtte en anonym melding gått gjennom lederen.
     for rolle in ("leser", "sikkerhet"):
-        assert ROLLE_TIL_SCOPES[rolle] - LESESCOPES == {"firma:blimed"}, \
-            f"{rolle} har et muterende scope utover `firma:blimed`"
+        assert ROLLE_TIL_SCOPES[rolle] - LESESCOPES == {
+            "firma:blimed", "avvik:meld"}, \
+            f"{rolle} har et muterende scope utover de to enumererte"
     # 038 §6 + 044 §6: admin BESTILLER kontroller og forvalter PLANENE
     # for dem — planen er stående intensjon, ikke stående fullmakt, så
     # også plan-scopene fører bare til policyvurderte bestillinger.
