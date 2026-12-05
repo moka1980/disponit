@@ -312,7 +312,7 @@ function oppsettfane(sammendrag, handling) {
 //
 // Tiltakene hentes her, ett kall per avvik som har noen: dokumentet skal
 // være helt, og det lages bare når noen ber om det.
-export function visAvviksrapport(hoved, d, tilbake) {
+export function visAvviksrapport(hoved, d, tilbake, firma) {
   const dok = globalThis.document;
   const alle = d.avvik || [];
   const lukk = () => {
@@ -355,6 +355,10 @@ export function visAvviksrapport(hoved, d, tilbake) {
     sett(hoved, el("section", { class: "kort lf-rapport",
       "aria-labelledby": "avv-rapport-t" },
       el("h2", { id: "avv-rapport-t", text: t("ui.avvik.rapport.tittel") }),
+      // HVEM dokumentet gjelder: et ark uten firmanavn er ikke et bevis.
+      firma && firma.navn ? el("p", { class: "avv-firma", text: [firma.navn,
+        firma.orgnummer ? `${t("ui.lovfrister.orgnr")} ${firma.orgnummer}`
+          : null].filter(Boolean).join(" · ") }) : null,
       el("p", { class: "muted", text: t("ui.avvik.rapport.ingress")
         .replace("{n}", String(alle.length)).replace("{apne}", String(apne))
         .replace("{behandlet}", String(alle.length - apne))
@@ -426,7 +430,10 @@ export function visAvvik(hoved, ctx) {
         const k = el("button", { type: "button", class: "knapp liten",
           text: t("ui.avvik.skriv_ut") });
         k.addEventListener("click", () => visAvviksrapport(hoved, d,
-          () => tegn([status, d])));
+          // Uten et registrert firmanavn står navnet firmaet har i
+          // Disponit — det samme som står øverst på siden.
+          () => tegn([status, d]),
+          status.firma || (ctx.tenant ? { navn: ctx.tenant } : null)));
         return el("div", { class: "knapperad" }, k);
       };
       sett(liste,
