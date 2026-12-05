@@ -8021,6 +8021,7 @@
   "ui.kundetilbud.purres": "Kunden får en påminnelse {dato} hvis dere ikke har merket tilbudet som vunnet eller tapt.",
   "ui.kundetilbud.purret": "Påminnelse sendt {dato}.",
   "ui.kundetilbud.purres_ikke": "Ingen påminnelse sendes.",
+  "ui.kundetilbud.svart": "Kunden har skrevet til dere etter at tilbudet gikk — se Kundeservice. Ingen påminnelse sendes. Merk tilbudet som vunnet eller tapt når dere vet.",
   "ui.kundetilbud.feil.ingen_postboks": "Ingen postboks er koblet til. Koble til e-post og trykk «Send» igjen.",
   "ui.kundetilbud.feil.tilgang_avvist": "E-posttjeneren avviste innloggingen. Koble til postboksen på nytt under E-post, og send igjen.",
   "ui.kundetilbud.feil.mottaker_avvist": "E-posttjeneren tok ikke imot kundens adresse. Rett adressen og send igjen.",

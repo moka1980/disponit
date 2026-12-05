@@ -126,6 +126,15 @@ test("lista: hvert kort viser neste steg, og bare det", async () => {
     S("purres").replace("{dato}", "08.12.2026")), kort[1].textContent);
   assert.ok(kort[2].textContent.includes(
     S("purret").replace("{dato}", "01.12.2026")));
+  // 271: har kunden svart, sier kortet det — og lover ingen påminnelse.
+  SVAR = { ...SVAR, tilbud: SVAR.tilbud.map((x) => (x.tilbud_id === "t-2"
+    ? { ...x, svart: true } : x)) };
+  const h2 = nyHoved();
+  visKundetilbud(h2, ctx());
+  assert.ok(await vent(() => h2.querySelectorAll(".vakt-treff").length === 6));
+  const svart = h2.querySelectorAll(".vakt-treff")[1].textContent;
+  assert.ok(svart.includes(S("svart")), svart);
+  assert.ok(!svart.includes("08.12.2026"), "lovet en påminnelse likevel");
   // Et feilet tilbud sier HVORFOR, i ord.
   assert.ok(kort[4].textContent.includes(S("feil.mottaker_avvist")));
   // Adressen vises bare som maske.

@@ -8021,6 +8021,7 @@
   "ui.kundetilbud.purres": "The customer gets a reminder on {dato} unless you have marked the quote as won or lost.",
   "ui.kundetilbud.purret": "Reminder sent {dato}.",
   "ui.kundetilbud.purres_ikke": "No reminder will be sent.",
+  "ui.kundetilbud.svart": "The customer has written to you since the quote went out — see Customer service. No reminder will be sent. Mark the quote as won or lost when you know.",
   "ui.kundetilbud.feil.ingen_postboks": "No mailbox is connected. Connect e-mail and press “Send” again.",
   "ui.kundetilbud.feil.tilgang_avvist": "The mail server rejected the sign-in. Reconnect the mailbox under E-mail, then send again.",
   "ui.kundetilbud.feil.mottaker_avvist": "The mail server did not accept the customer’s address. Correct the address and send again.",

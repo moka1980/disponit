@@ -175,6 +175,36 @@ def _postboks(tenant):
         m.close()
 
 
+def _henvendelse_fra(tenant, adresse):
+    """En henvendelse i Kundeservice fra `adresse`, slik innhenteren lager
+    den: avsenderen som hash av adressen i små bokstaver."""
+    import hashlib
+    import uuid
+
+    from db.pg import koble
+    m = koble(MIGRATOR_DSN)
+    try:
+        from db import kryptering
+        _sett_kontekst(m, tenant)
+        key_id, dek = kryptering.hent_eller_opprett_aktiv_dek(m, tenant)
+        emne, n_emne = kryptering.krypter(dek, {"t": "Re: Tilbud"}, tenant,
+                                          key_id)
+        kropp, n_kropp = kryptering.krypter(dek, {"t": "Ja takk."}, tenant,
+                                            key_id)
+        m.execute(
+            "INSERT INTO henvendelse (tenant, henvendelse_id, kanal,"
+            " ekstern_ref, mottatt, avsender_hash, emne_kryptert,"
+            " kropp_kryptert, nonce_emne, nonce_kropp, key_id, opprettet_av)"
+            " VALUES (%s,%s,'epost',%s, now() + interval '1 minute',%s,"
+            " %s,%s,%s,%s,%s,'test')",
+            (tenant, uuid.uuid4(), "ref-" + secrets.token_hex(6),
+             hashlib.sha256(adresse.encode()).hexdigest(), emne, kropp,
+             n_emne, n_kropp, key_id))
+        m.commit()
+    finally:
+        m.close()
+
+
 def _runde(app, tenant, sender, **kw):
     """Én planrunde. -> resultatene for DETTE firmaet (basen deles med
     andre porter)."""
@@ -338,18 +368,38 @@ def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(
     assert post(f"/v1/kundetilbud/{tid}/status",
                 {"status": "utkast"}).status_code == 400
 
+    # 271: EN KUNDE SOM HAR SVART, PURRES IKKE. Svaret kommer inn i
+    # Kundeservice som en henvendelse fra samme adresse.
+    r = post("/v1/kundetilbud", _tilbud(tittel="Blandebatteri",
+                                        kunde_epost="Svarer@Kunde.Example"))
+    tid_s = r.json()["tilbud_id"]
+    post(f"/v1/kundetilbud/{tid_s}/send", {})
+    _runde(app, tenant, sender)
+    assert len(sendt) == 3
+    en = [x for x in liste()["tilbud"] if x["tilbud_id"] == tid_s][0]
+    assert en["status"] == "sendt" and en["svart"] is False
+    _henvendelse_fra(tenant, "svarer@kunde.example")
+    # En henvendelse fra EN ANNEN adresse teller ikke.
+    assert [x["svart"] for x in liste()["tilbud"]
+            if x["tilbud_id"] == tid][0] is False
+    en = [x for x in liste()["tilbud"] if x["tilbud_id"] == tid_s][0]
+    assert en["svart"] is True
+    _runde(app, tenant, sender, naa=naa + datetime.timedelta(days=30))
+    assert len(sendt) == 3, "purret en kunde som alt hadde svart"
+    post(f"/v1/kundetilbud/{tid_s}/status", {"status": "tapt"})
+
     # ET TILBUD SOM ER VUNNET, PURRES IKKE.
     r = post("/v1/kundetilbud", _tilbud(tittel="Varmtvannsbereder"))
     tid2 = r.json()["tilbud_id"]
-    assert r.json()["nummer"] == 2
+    assert r.json()["nummer"] == 3
     assert post(f"/v1/kundetilbud/{tid2}/status",
                 {"status": "vunnet"}).status_code == 409, "ikke sendt ennå"
     post(f"/v1/kundetilbud/{tid2}/send", {})
     _runde(app, tenant, sender)
-    assert len(sendt) == 3
+    assert len(sendt) == 4
     post(f"/v1/kundetilbud/{tid2}/status", {"status": "vunnet"})
     _runde(app, tenant, sender, naa=naa + datetime.timedelta(days=30))
-    assert len(sendt) == 3, "purret en kunde som alt hadde sagt ja"
+    assert len(sendt) == 4, "purret en kunde som alt hadde sagt ja"
 
     # EN USIKKER SMTP-FEIL prøves aldri på nytt: kunden skal ikke få to.
     r = post("/v1/kundetilbud", _tilbud(tittel="Utekran"))
@@ -362,7 +412,7 @@ def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(
     t3 = [x for x in liste()["tilbud"] if x["tilbud_id"] == tid3][0]
     assert (t3["status"], t3["feil_grunn"]) == ("feilet", "smtp_usikker")
     _runde(app, tenant, sender)
-    assert len(sendt) == 3, "prøvde igjen av seg selv"
+    assert len(sendt) == 4, "prøvde igjen av seg selv"
     # Et feilet utkast kan slettes.
     assert post(f"/v1/kundetilbud/{tid3}/slett", {}).status_code == 200
     assert tid3 not in [x["tilbud_id"] for x in liste()["tilbud"]]

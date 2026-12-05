@@ -96,6 +96,9 @@ function oppfolgingstekst(x) {
   }
   if (x.status === "sendes") return t("ui.kundetilbud.sendes_tekst");
   if (x.status !== "sendt") return "";
+  // 271: kunden har skrevet til firmaet etter at tilbudet gikk. Da går
+  // det ingen (flere) påminnelser — svaret ligger i Kundeservice.
+  if (x.svart) return t("ui.kundetilbud.svart");
   if (x.purret_ts) {
     return t("ui.kundetilbud.purret").replace("{dato}", dato(x.purret_ts));
   }

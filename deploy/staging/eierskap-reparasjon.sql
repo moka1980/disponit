@@ -146,6 +146,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'kundetilbud_sendekandidater(integer)', 'disponit_m37_claimer'),
     ('FUNCTION', 'kundetilbud_for_sending(text,bigint)', 'disponit_m37_claimer'),
     ('FUNCTION', 'kundetilbud_sending_ferdig(text,bigint,text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'kundetilbud_svart(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'plattform_regelendringer()', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_regelendring_sett(text,uuid,text,text,text,date,text,text,text[],text[],boolean,boolean,boolean)', 'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_regelendring_slett(text,uuid)', 'disponit_plattform_eier'),
@@ -522,6 +523,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'm17_klassifiser_automatisk(text,uuid,text)',           'disponit_kundeservice_eier'),
     -- 206 (M-17): emnet i køen, kryptert, for de samme radene som m17_koen
     ('FUNCTION', 'm17_koens_emner(text,integer)',                       'disponit_kundeservice_eier'),
+    ('FUNCTION', 'm17_avsender_har_skrevet(text,text,timestamp with time zone)', 'disponit_kundeservice_eier'),
     -- 164 (M-17, ARC B): kvitteringen når registeret.
     ('FUNCTION', 'm17_svar_sendt(text,uuid,uuid,bigint,timestamp with time zone,text,text,text)', 'disponit_kundeservice_eier'),
     -- 103 (M-18): onboardingregisterets doerer og onboardingsveipen.

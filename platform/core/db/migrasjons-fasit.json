@@ -268,5 +268,6 @@
   "267_vakter_daglig_sammendrag.sql": "d7b37bc814be3bbaa9c121f3ee7f2fcacaa532b2f578e249422e74a26846b9b2",
   "268_korte_sokeord_hele_ord.sql": "8ec0aae767306619bbd555d4e54756dd9e8464dad7e451526d0e38225a0ba86a",
   "269_innsyn_lenker.sql": "7ddd0a93776dd6112265dfa96da1861745d6d85e81cbdcf8b515c1a3f398b35c",
-  "270_kundetilbud.sql": "b8e4db2685f8c75ac106c3f604413d061ec12b796fc288620674855cc0cba292"
+  "270_kundetilbud.sql": "b8e4db2685f8c75ac106c3f604413d061ec12b796fc288620674855cc0cba292",
+  "271_tilbud_kunden_har_svart.sql": "93e947d8a98dec5bfedaa3a3fca82d7c77f157b63243cb4c72dfdfee8b18c73f"
 }
