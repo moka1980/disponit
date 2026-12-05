@@ -39,7 +39,10 @@ globalThis.fetch = async (url, opts = {}) => {
     return ok({ ok: true });
   }
   KALL.push(sti);
-  if (sti === "/v1/avvik") return ok({ klar: KLAR });
+  if (sti === "/v1/avvik") {
+    return ok({ klar: KLAR,
+      firma: { navn: "Akme Rør AS", orgnummer: "912345678" } });
+  }
   if (sti === "/v1/hms") {
     return ok({ sammendrag: SAMMENDRAG, avvik: AVVIK, regelverk: [],
       funn: [] });
@@ -265,6 +268,10 @@ test("utskriften: alle avvikene med det som ble gjort, i ett dokument", async ()
   assert.equal(poster.length, 3);
   assert.ok(h.textContent.includes(S("rapport.ingress").replace("{n}", "3")
     .replace("{apne}", "2").replace("{behandlet}", "1").split("{dato}")[0]));
+  // Firmaet står i hodet: et ark uten navn er ikke et bevis.
+  assert.ok(h.querySelector(".avv-firma").textContent
+    .startsWith("Akme Rør AS · "));
+  assert.ok(h.querySelector(".avv-firma").textContent.endsWith("912345678"));
   // Det anonyme avviket bærer ikke et navn i dokumentet heller.
   assert.ok(poster[1].textContent.includes(S("anonymt")));
   assert.ok(!poster[1].textContent.includes("Ola Hansen"));

@@ -122,6 +122,11 @@ def test_tjenesten_og_scopet_staar_der_de_skal(klient, app):
     # Et nytt firma har ikke slått på mottaket.
     r = klient.get("/v1/avvik", cookies=c)
     assert r.status_code == 200 and r.json()["klar"] is False
+    # Firmaet følger med til hodet på utskriften — eller er `null` når
+    # firmaet ikke har et registrert navn. Aldri et annet firmas.
+    assert "firma" in r.json()
+    assert r.json()["firma"] is None or set(r.json()["firma"]) == {
+        "navn", "orgnummer"}
 
 
 @pg

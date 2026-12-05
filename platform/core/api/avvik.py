@@ -61,7 +61,20 @@ def status_endepunkt(tjeneste, request):
     def _fn(conn, auth, rid):
         klar = conn.execute("SELECT avvik_klar(%s)",
                             (auth.tenant,)).fetchone()[0]
-        return kanonisk_json({"klar": bool(klar), "request_id": rid},
+        # Firmaets navn og organisasjonsnummer, til hodet på utskriften.
+        # Mangler de, lages dokumentet uten — siden skal ikke falle på det.
+        firma = None
+        try:
+            with conn.transaction():
+                f = conn.execute(
+                    "SELECT navn, orgnummer FROM firma_hent(%s)",
+                    (auth.tenant,)).fetchone()
+            if f:
+                firma = {"navn": f[0], "orgnummer": f[1]}
+        except Exception:                                   # noqa: BLE001
+            firma = None
+        return kanonisk_json({"klar": bool(klar), "firma": firma,
+                              "request_id": rid},
                              200, {"x-request-id": rid})
 
     return _les(tjeneste, request, "decisions:read", _fn)
