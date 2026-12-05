@@ -171,6 +171,27 @@ test("Landing: felles innboks — de tre tingene, i ord", async () => {
       .closest("section")));
 });
 
+test("Landing: tjenestesiden skiller det som er åpent fra det som bygges", async () => {
+  // Eier 5/12: 9 av de 57 modulene er åpne for kunder. Siden sa
+  // «57 tjenester», og det var ikke sant.
+  window.history.replaceState({}, "", "/?side=tjenester");
+  const app = nyttAppBrett();
+  await visInnlogging();
+  assert.equal(app.querySelector("h1").textContent,
+    t("site.tjenester.tittel"));
+  assert.ok(!/57 tjenester/.test(app.textContent),
+    "siden lover fortsatt 57 tjenester");
+  // Det som kan brukes i dag, står FØR planen.
+  const overskrifter = [...app.querySelectorAll("h2")].map((h) => h.id
+    || h.textContent);
+  const katalog = overskrifter.indexOf(t("site.katalog_tittel"));
+  assert.ok(katalog > overskrifter.indexOf("mer-tittel")
+    && overskrifter.indexOf("mer-tittel") > -1);
+  assert.ok(overskrifter.indexOf("felles-tittel") < katalog);
+  assert.ok(app.textContent.includes(t("site.katalog")));
+  window.history.replaceState({}, "", "/");
+});
+
 test("Landing: tjenester har hele katalogen og søk filtrerer den", async () => {
   window.history.replaceState({}, "", "/?side=tjenester&q=svindel");
   const app = nyttAppBrett();
