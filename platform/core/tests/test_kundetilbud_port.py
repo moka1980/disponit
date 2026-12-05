@@ -24,7 +24,8 @@ from decimal import Decimal
 
 import pytest
 
-from .test_api import DSN, MIGRATOR_DSN, app, klient, miljo  # noqa: F401
+from .test_api import (DSN, MIGRATOR_DSN, app, dekker,  # noqa: F401
+                       klient, miljo)
 from .test_lovfrister_port import _idem, _kunde
 from .test_m37 import _sett_kontekst
 from .test_m6_inntak_port import _pa, pg_plan
@@ -187,6 +188,7 @@ def _runde(app, tenant, sender, **kw):
 
 @pg
 @pg_plan
+@dekker("kundetilbud_ulovlig_tilstand")
 def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(
         klient, app, rydd_postbokser):
     from plan.epost_imap import ImapForbigaende
@@ -308,7 +310,9 @@ def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(
     assert len(sendt) == 1, "tilbudet gikk to ganger"
 
     # ET SENDT TILBUD er et løfte: det endres og slettes ikke.
-    assert post("/v1/kundetilbud", _tilbud(tilbud_id=tid)).status_code == 409
+    r = post("/v1/kundetilbud", _tilbud(tilbud_id=tid))
+    assert (r.status_code, r.json()["feil"]) == (
+        409, "kundetilbud_ulovlig_tilstand")
     assert post(f"/v1/kundetilbud/{tid}/slett", {}).status_code == 404
     assert post(f"/v1/kundetilbud/{tid}/send", {}).status_code == 409
 
