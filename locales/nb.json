@@ -8417,6 +8417,7 @@
   "ui.risiko.g.merke.gammel": "Over ett år siden",
   "ui.risiko.rapport.tittel": "Risikovurdering",
   "ui.risiko.rapport.ingress": "{n} risikoer. Skrevet ut {dato}.",
+  "ui.risiko.rapport.ingress_en": "1 risiko. Skrevet ut {dato}.",
   "ui.risiko.rapport.skriv": "Skriv ut",
   "ui.risiko.rapport.tilbake": "Tilbake",
   "ui.risiko.feil.hva": "Skriv hva som kan gå galt.",
