@@ -106,6 +106,12 @@ def svar_for(conn, tenant: str) -> dict:
                "antall_linjer": int(r[14])}
               for r in conn.execute("SELECT * FROM kundetilbud_liste(%s,%s)",
                                     (tenant, 200)).fetchall()]
+    # 271: har kunden skrevet til firmaet etter at tilbudet gikk? Da går
+    # det ingen påminnelse, og kortet sier at neste steg er firmaets.
+    svart = {str(r[0]) for r in conn.execute(
+        "SELECT * FROM kundetilbud_svart(%s)", (tenant,)).fetchall()}
+    for t in tilbud:
+        t["svart"] = t["tilbud_id"] in svart
     prisliste = [{"vare_id": str(r[0]), "navn": r[1], "enhet": r[2],
                   "pris_ore": int(r[3]), "aktiv": bool(r[4])}
                  for r in conn.execute("SELECT * FROM prisliste_les(%s)",
