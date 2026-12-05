@@ -280,10 +280,11 @@ def test_invariant_lisens_avsluttet_av_modulen_funksjonelt(migrator):
         assert etter == forut, \
             "sveipen endret en lisensrad — modulen avslutter, nedgraderer" \
             " eller rører ingenting i v1"
-        # …og den forfalte lisensen ble faktisk VARSLET: alle tre punktene
-        # er passert, så alle tre fyrer. En port der ingenting skjedde
-        # ville bestått uten å ha målt noe.
-        assert len(_varsler(migrator, ten)) == 3
+        # …og den forfalte lisensen ble faktisk VARSLET. Alle tre punktene
+        # er passert og ankret, men de gir ETT varsel (273): det mest
+        # presserende punktet bærer meldingen, de andre er brukt opp.
+        assert len(_ankre(migrator, ten)) == 3
+        assert [h.split("@")[0] for _, h in _varsler(migrator, ten)] == ["7"]
     finally:
         c.close()
         v.close()
@@ -610,13 +611,15 @@ def test_invariant_varsel_duplisert_per_varslingspunkt(migrator):
         assert _sveip_her(v, migrator, ten) == 0
         assert _sveip_her(v, migrator, ten) == 0
         varsler = _varsler(migrator, ten)
-        assert len(varsler) == 2, varsler
+        # 273: to passerte punkter i samme periode gir ETT varsel — det
+        # mest presserende (30) — og begge ankrene peker på det.
+        assert len(varsler) == 1, varsler
         assert {r[0] for r in varsler} == {str(lid)}
-        # Ett anker per punkt, og hvert anker peker på SITT varsel.
+        assert varsler[0][1].startswith("30@")
         ankre = _ankre(migrator, ten)
         assert sorted(a[1] for a in ankre) == [30, 60]
-        assert len({a[3] for a in ankre}) == 2, \
-            "to ankre peker på samme varsel"
+        assert len({a[3] for a in ankre}) == 1, \
+            "de passerte punktene ble ikke samlet i ett varsel"
     finally:
         c.close()
         v.close()
@@ -814,7 +817,7 @@ def test_varsel_og_anker_er_samme_transaksjon(migrator):
         # …og etter rollbacken er tilstanden uendret, så en ny sveip gjør
         # nøyaktig det samme arbeidet om igjen.
         assert _sveip_her(v, migrator, ten) == 2
-        assert len(_varsler(migrator, ten)) == 2
+        assert len(_varsler(migrator, ten)) == 1
         assert len(_ankre(migrator, ten)) == 2
     finally:
         c.close()
@@ -1407,7 +1410,7 @@ def test_enumsplicen_er_gronn_mot_BEBODD_varseltabell(migrator):
     # …og en rad av en GAMMEL art ved siden av, så tabellen er bebodd med
     # mer enn M-22s egne rader.
     _ordinaert_varsel(migrator, ten, eier, "r-bebodd")
-    assert len(_varsler(migrator, ten)) == 3, "tabellen er ikke bebodd"
+    assert len(_varsler(migrator, ten)) == 1, "tabellen er ikke bebodd"
 
     sql = MIGRASJON.read_text(encoding="utf-8")
     blokk = sql[sql.index("-- 6. Varselenumene"):]

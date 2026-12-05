@@ -88,7 +88,8 @@ def test_avtalen_hele_veien_til_varselet(klient, app):
         fornyes - datetime.timedelta(days=90)).isoformat()
     assert en["dogn_til_beslutning"] == 30
 
-    # SVEIPEN: 60- og 30-dagersvarselet er forfalt, 7-dagers er det ikke.
+    # SVEIPEN: 60- og 30-dagerspunktet er passert, 7-dagers er det ikke.
+    # De to passerte punktene gir ETT varsel (273), ikke to like.
     from db.pg import koble
     m = koble(MIGRATOR_DSN)
     try:
@@ -109,12 +110,11 @@ def test_avtalen_hele_veien_til_varselet(klient, app):
         m.close()
     assert n == 2
     assert [(v[0], v[1], v[2], v[3]) for v in varsler] == [
-        (bid, "lisensutlop", "varsel.lisensutlop", "30"),
-        (bid, "lisensutlop", "varsel.lisensutlop", "60")]
+        (bid, "lisensutlop", "varsel.lisensutlop", "30")]
     assert varsler[0][4] == en["beslutningsdato"]
     # Hun ser dem under Varsler.
     mine = klient.get("/v1/varsel", cookies=c).json()["varsler"]
-    assert sum(1 for v in mine if v["art"] == "lisensutlop") == 2
+    assert sum(1 for v in mine if v["art"] == "lisensutlop") == 1
 
     # «FORNYET»: ny dato, og fristen flytter seg med den.
     neste = fornyes + datetime.timedelta(days=365)

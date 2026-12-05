@@ -270,5 +270,6 @@
   "269_innsyn_lenker.sql": "7ddd0a93776dd6112265dfa96da1861745d6d85e81cbdcf8b515c1a3f398b35c",
   "270_kundetilbud.sql": "b8e4db2685f8c75ac106c3f604413d061ec12b796fc288620674855cc0cba292",
   "271_tilbud_kunden_har_svart.sql": "93e947d8a98dec5bfedaa3a3fca82d7c77f157b63243cb4c72dfdfee8b18c73f",
-  "272_avtaler.sql": "231ed4ce4340ad0c2b068a84fea8f9cc97bcce0afde7261e179122afacd2f972"
+  "272_avtaler.sql": "231ed4ce4340ad0c2b068a84fea8f9cc97bcce0afde7261e179122afacd2f972",
+  "273_avtaler_ett_varsel_per_frist.sql": "4fb61a4f1a80c9d33879aab1f769ef387c95f56995dc7eabba534d0dba8e5ffd"
 }
