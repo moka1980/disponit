@@ -114,6 +114,8 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
       "unntak", "kundeadmin", "wcagkontroll", "rekruttering", "dokumentmal",
       // 270: Tilbud, rett etter Kundeservice — samme lesescope.
       "kunnskap", "avtalefrist", "lisens", "kundeservice", "kundetilbud", "avtaler",
+      // 274: Avvik — hver ansatt kan melde.
+      "avvik",
       "onboarding"]);
   // …og en leseøkt skal FAKTISK nå flaten: uten rute slipper
   // `tillatteFlater` heller ikke en håndskrevet `#/rekruttering` gjennom,

@@ -54,6 +54,10 @@ for _n in _EGNE:
 # 272: Avtaler er kundens enkle side oppå lisensregisteret (M-22). Den
 # leser og skriver gjennom `/v1/lisens`, som derfor åpnes av begge.
 PREFIKS["lisens"] = frozenset({"lisens", "avtaler"})
+# 274: Avvik er kundens enkle side oppå HMS- og avviksmottaket (M-53).
+# Den melder gjennom `/v1/avvik` og leser og behandler gjennom `/v1/hms`.
+PREFIKS["avvik"] = frozenset({"avvik"})
+PREFIKS["hms"] = frozenset({"hms", "avvik"})
 
 #: Tjenestene som bare styres i menyen (API-et deles med skallet).
 BARE_MENY = frozenset({"policy", "beslutninger", "unntak", "policyadmin",

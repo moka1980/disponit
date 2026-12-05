@@ -23,7 +23,7 @@ from .test_lovfrister_port import _eier, _kunde
 from .test_plattform_http import pg
 
 # 263: de fire vaktene ble standard for kundene.
-STANDARD = ["anbudsvakt", "avtaler", "epost", "firmavakt", "innsynsvakt",
+STANDARD = ["anbudsvakt", "avtaler", "avvik", "epost", "firmavakt", "innsynsvakt",
             "kundeservice", "kundetilbud", "kundevakt", "lovfrister",
             "tilskuddsvakt"]
 HVORFOR = "Firmaet finner svaret i egne dokumenter uten å lete."
@@ -117,8 +117,8 @@ def test_katalogen_er_plattformeierens(klient):
     r = klient.get("/v1/plattform/tjenester", cookies=ec)
     assert r.status_code == 200, r.text
     # 261/262: + de fire vaktene. 270: + tilbud med oppfølging.
-    # 272: + avtaler.
-    assert len(r.json()["tjenester"]) == 66
+    # 272: + avtaler. 274: + avvik.
+    assert len(r.json()["tjenester"]) == 67
 
 
 @pg
@@ -187,7 +187,7 @@ def test_plattformeieren_ser_alt(klient):
     ec, _eh = _eier()
     s = klient.get("/v1/sesjon", cookies=ec).json()
     assert s["plattformeier"] is True
-    assert len(s["tjenester"]) == 66
+    assert len(s["tjenester"]) == 67
     # Ikke klar for kunder — men eieren må kunne prøve den.
     assert klient.get("/v1/kunnskap", cookies=ec).status_code == 200
     _t, c, _h = _kunde()

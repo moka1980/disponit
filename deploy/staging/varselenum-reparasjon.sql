@@ -84,7 +84,8 @@ DECLARE
       'frist_forfalt',
       'motpart_endret',
       'regelendring',
-      'vakt_treff'];
+      'vakt_treff',
+      'avvik_meldt'];
   v_ressurs TEXT[] := ARRAY[
       'policyutkast',
       'modultoken',

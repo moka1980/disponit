@@ -408,6 +408,10 @@ const BASISRUTER = [
   // oppsigelse. Kundens enkle side oppå lisensregisteret (`lisens`
   // lenger opp er modulflaten for det samme registeret).
   { nokkel: "avtaler", scope: "decisions:read" },
+  // 274: AVVIK — ansatte melder avvik og nestenulykker, lederen
+  // behandler. Kundens enkle side oppå HMS- og avviksmottaket (`hms`
+  // lenger ned er modulflaten for det samme registeret).
+  { nokkel: "avvik", scope: "decisions:read" },
   // M-18 (103): onboardingløpene. MODULFLATE bak `decisions:read` —
   // scopet API-et bak flaten krever (`GET /v1/onboarding` i RUTESCOPE).
   //

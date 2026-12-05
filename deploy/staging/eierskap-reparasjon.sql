@@ -115,6 +115,8 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'kundevakt_forfalne(integer)',                        'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_passer(text[],text[],text[],text,text,text,text,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_match_en(text,text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'avvik_varsle_ledere(text,uuid,text,text,text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'avvik_klar(text)', 'disponit_hms_eier'),
     ('FUNCTION', 'vakt_profil(text,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_sett_profil(text,text,text[],text[],text[],boolean,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_treff(text,text,integer)', 'disponit_m37_claimer'),

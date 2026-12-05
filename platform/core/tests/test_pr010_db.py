@@ -286,9 +286,17 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
     #
     # Scopet MÅTTE til alle: en ansatt som inviteres til et nytt firma måles
     # mot rollene hun har i det GAMLE, og de kan være hvilke som helst.
+    #
+    # 274: ETT TIL, OG DET ER OGSÅ ENUMERERT. `avvik:meld` lar en ansatt
+    # MELDE et HMS-avvik. Det endrer ingenting som finnes: meldingen er en
+    # ny rad i et register hun selv ikke kan lese, rette eller slette.
+    # `leser`s løfte står derfor fortsatt — hun kan ikke endre firmaets
+    # data. Alternativet var at bare administrator kunne melde, og da
+    # måtte en anonym melding gått gjennom lederen.
     for rolle in ("leser", "sikkerhet"):
-        assert ROLLE_TIL_SCOPES[rolle] - LESESCOPES == {"firma:blimed"}, \
-            f"{rolle} har et muterende scope utover `firma:blimed`"
+        assert ROLLE_TIL_SCOPES[rolle] - LESESCOPES == {
+            "firma:blimed", "avvik:meld"}, \
+            f"{rolle} har et muterende scope utover de to enumererte"
     # 038 §6 + 044 §6: admin BESTILLER kontroller og forvalter PLANENE
     # for dem — planen er stående intensjon, ikke stående fullmakt, så
     # også plan-scopene fører bare til policyvurderte bestillinger.
@@ -326,7 +334,10 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
         # kvitteringen), aldri en stående fullmakt. Admin hadde den fra
         # før gjennom `bestilling:opprett`; scopet er skilt ut så
         # regnskapsføreren kan ha det ALENE.
-        "frist:lever"}
+        "frist:lever",
+        # 274: `avvik:meld` — å melde et HMS-avvik. Ikke en fullmakt over
+        # firmaet: hver ansatt har den, admin også.
+        "avvik:meld"}
     # 245: regnskapsføreren er den andre rollen med et muterende scope
     # over firmaets data — og den har nøyaktig ett.
     assert ROLLE_TIL_SCOPES["regnskapsforer"] - LESESCOPES == {
@@ -361,7 +372,14 @@ def test_rolle_scopes_er_kjente_og_leser_ikke_sikkerhet():
                                             "epost:read", "kontinuitet:read",
                                             "kundeservice:innhold",
                                             "part:read", "firma:blimed",
-                                            "frist:read"}
+                                            "frist:read",
+                                            # 274: `avvik:meld` inn i det
+                                            # lukkede settet, med grunnen
+                                            # skrevet ned: den som ser en
+                                            # farlig situasjon skal kunne
+                                            # si fra. Scopet åpner bare
+                                            # meldeveien — ikke lesing.
+                                            "avvik:meld"}
     assert "security:read" not in scopes_for_roller(["leser"])
     assert "security:read" in scopes_for_roller(["sikkerhet"])
     # …og `okonomi:read` (101) er ADMINS ALENE: en `leser` skal ikke se

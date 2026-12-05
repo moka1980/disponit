@@ -662,7 +662,8 @@ export const KUNDEROLLER = [
     scopes: ["firma:blimed",
              "decisions:read", "exceptions:read", "policy:read",
              "epost:read", "kontinuitet:read",
-             "kundeservice:innhold", "part:read", "frist:read"],
+             "kundeservice:innhold", "part:read", "frist:read",
+             "avvik:meld"],
   },
   {
     id: "godkjenner",
@@ -670,7 +671,8 @@ export const KUNDEROLLER = [
     tekst_nokkel: "ui.kundeadmin.rolle.godkjenner_tekst",
     scopes: ["firma:blimed",
              "decisions:read", "exceptions:read", "exceptions:approve",
-             "exceptions:reject", "exceptions:escalate", "frist:read"],
+             "exceptions:reject", "exceptions:escalate", "frist:read",
+             "avvik:meld"],
   },
   {
     id: "policyforvalter",
@@ -678,7 +680,7 @@ export const KUNDEROLLER = [
     tekst_nokkel: "ui.kundeadmin.rolle.policyforvalter_tekst",
     scopes: ["firma:blimed",
              "decisions:read", "policy:read", "policy:write", "policy:activate",
-             "frist:read"],
+             "frist:read", "avvik:meld"],
   },
   // 245: regnskapsføreren ser fristene og kvitterer dem — og ikke mer.
   // Kommentaren står utenfor arrayet (se over).

@@ -99,7 +99,11 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # hemmelighet i firmaet — den er selve arbeidsgrunnlaget, og en
     # saksbehandler som ikke ser kundene sine kan ikke gjøre jobben.
     # Å ENDRE den er `part:administrer`, og de to gis hver for seg.
-    "leser": frozenset({"firma:blimed",
+    # 274: `avvik:meld` — å MELDE et HMS-avvik. Hver ansatt har den:
+    # den som ser en farlig situasjon skal kunne si fra, også anonymt,
+    # uten å gå gjennom lederen. Scopet gir bare meldeveien — å LESE
+    # avvikene er `security:read`, og å behandle dem er administratorens.
+    "leser": frozenset({"firma:blimed", "avvik:meld",
                         "frist:read",
                         "part:read",
                         "decisions:read", "exceptions:read", "policy:read",
@@ -113,7 +117,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # saklig: en henvendelse klassifisert som `mistenkelig` blir en
     # SIKKERHETSSAK i M-37s kø, og den som skal behandle den må kunne
     # lese hva som faktisk sto der.
-    "sikkerhet": frozenset({"firma:blimed",
+    "sikkerhet": frozenset({"firma:blimed", "avvik:meld",
                             "frist:read",
                             "part:read",
                             "decisions:read", "exceptions:read",
@@ -136,7 +140,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # hendelseshåndteringen — write dekker kartinnslag, kontakter,
     # hendelser, tidslinjeposter og lukking (dørene håndhever resten:
     # append-only, etteranalyse-kravet, SP-2).
-    "admin": frozenset({"firma:blimed",
+    "admin": frozenset({"firma:blimed", "avvik:meld",
                         "frist:read", "frist:lever",
                         "decisions:read", "exceptions:read", "policy:read",
                         "security:read", "bestilling:opprett",
@@ -190,7 +194,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # PR-012: godkjenner kan behandle unntakskøen — den FØRSTE muterende
     # browserrollen. Scopene er per-handling (approve/reject/escalate) så et
     # reject-scope aldri kan godkjenne (v3-test).
-    "godkjenner": frozenset({"firma:blimed",
+    "godkjenner": frozenset({"firma:blimed", "avvik:meld",
                              "frist:read",
                              "decisions:read", "exceptions:read",
                              "exceptions:approve", "exceptions:reject",
@@ -222,7 +226,7 @@ ROLLE_TIL_SCOPES: dict[str, frozenset[str]] = {
     # hviler på at aktivering krever attestasjoner, ikke på at rollen mangler
     # skrivetilgang — men en tenant KAN gi to ulike personer hver sin rolle
     # (kun-skrive vs. kun-aktivere) ved å definere snevrere roller senere.
-    "policyforvalter": frozenset({"firma:blimed",
+    "policyforvalter": frozenset({"firma:blimed", "avvik:meld",
                                   "frist:read",
                                   "decisions:read", "policy:read",
                                   "policy:write", "policy:activate"}),
