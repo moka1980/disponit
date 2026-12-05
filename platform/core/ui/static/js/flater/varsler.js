@@ -68,7 +68,9 @@ function varseltekst(v) {
   // noe er galt, en synlig `{gjenstaar}` viser det.
   let s = t(v.tekstnokkel, v.tekstnokkel);
   for (const [k, val] of Object.entries(v.parametre || {})) {
-    s = s.split(`{${k}}`).join(String(val));
+    // En dato fra basen (2026-12-06) vises som ellers i Disponit.
+    const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(val));
+    s = s.split(`{${k}}`).join(d ? `${d[3]}.${d[2]}.${d[1]}` : String(val));
   }
   return s;
 }
