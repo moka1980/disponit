@@ -141,6 +141,35 @@ test("bunnmeny: «Mer» er lukket til man ber om den", () => {
   assert.equal(liste.hidden, true);
 });
 
+test("bunnmeny: «Mer» lukker seg når hun har valgt, trykker utenfor eller"
+     + " på Escape", () => {
+  // Eiers skjermbilde 5/12: lista ble stående over «Lagre og send» etter
+  // at hun hadde valgt «Tilbud» — og siden kunne ikke rulles forbi den.
+  const { rot } = skall();
+  document.body.append(rot);
+  const mer = valgene(rot).at(-1);
+  const liste = rot.querySelector("#skall-bunn-mer");
+  const klikk = (m) => m.dispatchEvent(
+    new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  klikk(mer);
+  assert.equal(liste.hidden, false);
+  const valg = liste.querySelector("a");
+  valg.addEventListener("click", (ev) => ev.preventDefault());
+  klikk(valg);
+  assert.equal(liste.hidden, true, "lista ble stående etter valget");
+  assert.equal(mer.getAttribute("aria-expanded"), "false");
+  klikk(mer);
+  assert.equal(liste.hidden, false);
+  klikk(document.body);
+  assert.equal(liste.hidden, true, "et trykk utenfor lukket ikke lista");
+  klikk(mer);
+  document.dispatchEvent(new window.KeyboardEvent("keydown",
+    { key: "Escape", bubbles: true }));
+  assert.equal(liste.hidden, true, "Escape lukket ikke lista");
+  assert.equal(document.activeElement, mer);
+  rot.remove();
+});
+
 test("bunnmeny: «Moduler» er en bryter, ikke en lenke, og de to bryterne"
      + " sier det samme", () => {
   // TO KONTROLLER, ÉN TILSTAND. En av dem som sa noe annet enn den andre
