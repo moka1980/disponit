@@ -134,7 +134,7 @@ def rydd_postbokser():
     """BASEN DELES med de andre portene. En aktiv IMAP-kilde som blir
     liggende, plukkes opp av NESTE ports innhentingsrunde (CI 5/12:
     `test_m6_imap_port` og `test_m6_google_port` logget inn i postboksen
-    denne porten hadde laget). Kildene fjernes derfor igjen."""
+    denne porten hadde laget). Kildene avvikles derfor igjen."""
     firmaer = []
     yield firmaer
     from db.pg import koble
@@ -142,7 +142,9 @@ def rydd_postbokser():
     try:
         for tenant in firmaer:
             _sett_kontekst(m, tenant)
-            m.execute("DELETE FROM epost_kilde WHERE tenant=%s", (tenant,))
+            # En kilde slettes aldri (raden er evidens) — den avvikles.
+            m.execute("UPDATE epost_kilde SET status='deaktivert'"
+                      " WHERE tenant=%s AND status<>'deaktivert'", (tenant,))
             m.commit()
     finally:
         m.close()
