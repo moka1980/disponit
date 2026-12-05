@@ -8310,5 +8310,16 @@
   "ui.avvik.feil.navn": "Write your name, or tick the box to report anonymously.",
   "ui.avvik.feil.tiltak": "Write a little more about what was done — at least one sentence.",
   "ui.avvik.feil.avvist": "The report was not accepted. Check the fields and try again.",
-  "ui.avvik.feil.generell": "Something went wrong. Try again shortly."
+  "ui.avvik.feil.generell": "Something went wrong. Try again shortly.",
+  "ui.avvik.skriv_ut": "Print all incidents",
+  "ui.avvik.rapport.henter": "Fetching the incidents …",
+  "ui.avvik.rapport.tittel": "Incidents — overview",
+  "ui.avvik.rapport.ingress": "{n} incidents: {apne} open and {behandlet} handled. Printed {dato}.",
+  "ui.avvik.rapport.skriv": "Print",
+  "ui.avvik.rapport.tilbake": "Back",
+  "ui.avvik.rapport.meldt": "reported {dato}",
+  "ui.avvik.rapport.tiltak": "What was done",
+  "ui.avvik.rapport.ingen_tiltak": "No measures have been written yet.",
+  "ui.avvik.rapport.status.apen": "open",
+  "ui.avvik.rapport.status.behandlet": "handled"
 }

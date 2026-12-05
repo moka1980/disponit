@@ -8310,5 +8310,16 @@
   "ui.avvik.feil.navn": "Skriv navnet ditt, eller kryss av for å melde anonymt.",
   "ui.avvik.feil.tiltak": "Skriv litt mer om hva som ble gjort — minst én setning.",
   "ui.avvik.feil.avvist": "Meldingen ble ikke tatt imot. Sjekk feltene og prøv igjen.",
-  "ui.avvik.feil.generell": "Noe gikk galt. Prøv igjen om litt."
+  "ui.avvik.feil.generell": "Noe gikk galt. Prøv igjen om litt.",
+  "ui.avvik.skriv_ut": "Skriv ut alle avvik",
+  "ui.avvik.rapport.henter": "Henter avvikene …",
+  "ui.avvik.rapport.tittel": "Avvik — oversikt",
+  "ui.avvik.rapport.ingress": "{n} avvik: {apne} åpne og {behandlet} behandlet. Skrevet ut {dato}.",
+  "ui.avvik.rapport.skriv": "Skriv ut",
+  "ui.avvik.rapport.tilbake": "Tilbake",
+  "ui.avvik.rapport.meldt": "meldt {dato}",
+  "ui.avvik.rapport.tiltak": "Hva som ble gjort",
+  "ui.avvik.rapport.ingen_tiltak": "Ingen tiltak er skrevet ennå.",
+  "ui.avvik.rapport.status.apen": "åpent",
+  "ui.avvik.rapport.status.behandlet": "behandlet"
 }
