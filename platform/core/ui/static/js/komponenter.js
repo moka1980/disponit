@@ -936,10 +936,31 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   if (bunnmer) {
     bunnmer.setAttribute("aria-controls", "skall-bunn-mer");
     bunnmer.setAttribute("aria-expanded", "false");
+    const settMer = (apen) => {
+      bunnmer.setAttribute("aria-expanded", apen ? "true" : "false");
+      merliste.hidden = !apen;
+    };
     bunnmer.addEventListener("click", () => {
-      const apen = bunnmer.getAttribute("aria-expanded") === "true";
-      bunnmer.setAttribute("aria-expanded", apen ? "false" : "true");
-      merliste.hidden = apen;
+      settMer(bunnmer.getAttribute("aria-expanded") !== "true");
+    });
+    // LISTA LUKKER SEG NÅR HUN HAR VALGT (eiers skjermbilde 5/12: hun
+    // valgte «Tilbud», og lista ble stående over «Lagre og send»). Den
+    // ligger fast over innholdet, så en liste som blir stående, dekker
+    // det siden slutter med — og der står knappene.
+    merliste.addEventListener("click", (ev) => {
+      if (ev.target.closest?.("a")) settMer(false);
+    });
+    // …og når hun trykker et annet sted, eller på Escape.
+    document.addEventListener("click", (ev) => {
+      if (merliste.hidden || !merliste.isConnected) return;
+      if (merliste.contains(ev.target) || bunnmer.contains(ev.target)) return;
+      settMer(false);
+    });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape" || merliste.hidden || !merliste.isConnected)
+        return;
+      settMer(false);
+      bunnmer.focus();
     });
     bunnvalg.push(bunnmer);
   }
