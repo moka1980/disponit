@@ -1207,6 +1207,14 @@ a.skall-bruker:hover .skall-bruker-navn { text-decoration: underline; }
    riktig form, og to primære navigasjoner samtidig ville vært to svar på
    samme spørsmål. */
 .skall-bunn { display: none; }
+/* Antall uleste varsler, pa selve «Varsler»-knappen. Lys tekst pa rodt
+   (--danger) holder kontrastkravet; tallet er ogsa lest opp som tekst. */
+.skall-tall { display: inline-flex; align-items: center;
+  justify-content: center; min-width: 1.25rem; height: 1.25rem;
+  padding: 0 0.3rem; margin-left: 0.35rem; border-radius: 999px;
+  background: var(--danger); color: var(--card); font-size: 0.75rem;
+  font-weight: 700; line-height: 1; }
+.skall-tall[hidden] { display: none; }
 
 @media (max-width: 60rem) {
   .skall { display: block; padding: 0 var(--sp-3); min-height: auto; }
@@ -1257,6 +1265,8 @@ a.skall-bruker:hover .skall-bruker-navn { text-decoration: underline; }
     position: relative;
   }
   .skall-bunn-valg .ikon { width: 22px; height: 22px; }
+  .skall-bunn-valg .skall-tall { position: absolute; top: 4px;
+    left: calc(50% + 4px); margin: 0; }
   /* IKON *OG* TEKST. */
   .skall-bunn-tekst {
     font-size: 0.7rem;

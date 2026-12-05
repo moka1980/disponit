@@ -525,6 +525,29 @@ test("AppShell: varseltallet kan settes etter at skallet er tegnet", () => {
   assert.ok(status().includes(NB["ui.shell.status_varsler_ukjent"]));
 });
 
+test("AppShell: uleste varsler star som tall pa Varsler-knappen", () => {
+  const skall = AppShell({ tenant: "Acme", sprak: "nb", aktiv: "oversikt",
+    ruter: [{ nokkel: "oversikt" }, { nokkel: "varsler" }],
+    paaSprak: () => {}, paaLoggUt: () => {} });
+  const merker = () => [...skall.rot.querySelectorAll(".skall-tall")];
+  assert.equal(merker().length, 2, "ett merke i bunnmenyen og ett i toppen");
+  assert.ok(merker().every((m) => m.hidden), "ukjent tall viser ikke noe merke");
+  skall.settVarsler(7);
+  for (const m of merker()) {
+    assert.equal(m.hidden, false);
+    assert.equal(m.firstChild.textContent, "7");
+    assert.ok(m.textContent.includes(
+      NB["ui.shell.varsler_uleste"].replace("{antall}", "7")));
+    assert.ok(m.closest("a").getAttribute("href") === "#/varsler");
+  }
+  skall.settVarsler(250);
+  assert.equal(merker()[0].firstChild.textContent, "99+");
+  skall.settVarsler(0);
+  assert.ok(merker().every((m) => m.hidden), "null uleste: merket er borte");
+  skall.settVarsler(null);
+  assert.ok(merker().every((m) => m.hidden));
+});
+
 test("AppShell: «sist oppdatert» er dataenes tid, ikke rendringens", () => {
   // 🔴 Feltet sto på `new Date()` ved bygging av skallet — altså klokka i
   // nettleseren i det treet tegnes. Ingenting synkroniseres der, så en

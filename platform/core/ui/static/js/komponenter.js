@@ -813,7 +813,30 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     ? t("ui.shell.status_varsler_ukjent")
     : t("ui.shell.status_varsler").replace("{antall}", String(n)));
   const varselfelt = el("span", { text: varselstatus(varsler) });
-  const settVarsler = (n) => { varselfelt.textContent = varselstatus(n); };
+  // TALLET STAR OGSA PA SELVE KNAPPEN (eier 5/12: kunden skal se at det
+  // har kommet et varsel uten a apne siden). Merket henger pa «Varsler» i
+  // bunnmenyen og i toppnavigasjonen, og er borte nar ingenting er ulest
+  // eller tallet ikke er kjent — et merke uten grunnlag er en pastand.
+  const tallmerker = [];
+  const tallmerke = (lenke) => {
+    if (!lenke) return;
+    const m = el("span", { class: "skall-tall", hidden: true },
+      el("span", { "aria-hidden": "true" }),
+      el("span", { class: "sr-only" }));
+    lenke.append(m);
+    tallmerker.push(m);
+  };
+  const settVarsler = (n) => {
+    varselfelt.textContent = varselstatus(n);
+    for (const m of tallmerker) {
+      const vis = Number.isFinite(n) && n > 0;
+      m.hidden = !vis;
+      m.firstChild.textContent = vis ? (n > 99 ? "99+" : String(n)) : "";
+      m.lastChild.textContent = vis
+        ? ` ${t("ui.shell.varsler_uleste").replace("{antall}", String(n))}`
+        : "";
+    }
+  };
   const deler = [
     el("span", { text: t("ui.shell.status_moduler")
       .replace("{i_drift}", String(telling.iDrift))
@@ -906,6 +929,9 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   }
 
   bunnrute("varsler", "varsler");
+  tallmerke(bunnknapper.get("varsler"));
+  tallmerke(lenker.get("varsler"));
+  settVarsler(varsler);
 
   // «Mer» åpner resten av toppnavigasjonen. Å KRAMME alt inn i bunnen
   // hadde gitt ti mål på en telefonbredde — omtrent tre kvart
