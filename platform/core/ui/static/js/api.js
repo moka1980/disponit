@@ -515,6 +515,25 @@ export const slettRegelendring = (endring_id, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/regelendringer/slett", "POST", { endring_id }, idem);
 // 253: kundevakten.
 export const hentKundevakt = () => hentJson("/v1/kundevakt");
+// 270: tilbud med oppfølging.
+export const hentKundetilbud = () => hentJson("/v1/kundetilbud");
+export const hentKundetilbudDetalj = (id) =>
+  hentJson(`/v1/kundetilbud/${encodeURIComponent(id)}`);
+export const lagreKundetilbud = (tilbud, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/kundetilbud", "POST", tilbud, idem);
+export const sendKundetilbud = (id, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/kundetilbud/${encodeURIComponent(id)}/send`, "POST", {}, idem);
+export const settKundetilbudStatus = (id, status,
+                                      idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/kundetilbud/${encodeURIComponent(id)}/status`, "POST",
+         { status }, idem);
+export const slettKundetilbud = (id, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/kundetilbud/${encodeURIComponent(id)}/slett`, "POST", {}, idem);
+export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/kundetilbud/prisliste", "POST", vare, idem);
+export const settKundetilbudOppsett = (oppsett,
+                                       idem = nyIdempotensnokkel()) =>
+  _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
 // 261: vaktene — `tj` er tjenesten (firmavakt, tilskuddsvakt).
 export const hentVakt = (tj) => hentJson(`/v1/${tj}`);
 export const settVaktprofil = (tj, profil, idem = nyIdempotensnokkel()) =>

@@ -40,7 +40,8 @@ import {
   settFullmakter, settKundeserviceavsender, settStilleregler,
 } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { harScope } from "../sitekart.js";
+import { harScope, harTjeneste } from "../sitekart.js";
+import { leggIgjenUtkast } from "./kundetilbud.js";
 import { flateHode, medStatus } from "./felles.js";
 // LESEVISNINGEN ER E-POSTMODULENS (#475): samme tekst, samme rensing,
 // samme bryter. En egen variant her var feilen eier meldte 16/9.
@@ -1309,9 +1310,23 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
     mer.append(stillrad, kDetaljer,
       el("h4", { text: t("ui.kundeservice.skjema.unntakskoe") }),
       qSkjema, lukkerad);
+    // 270: BER KUNDEN OM EN PRIS, er svaret et tilbud. Knappen tar med
+    // seg navnet og emnet til tilbudsskjemaet; adressen skriver hun inn
+    // der (Kundeservice viser den ikke).
+    const tilTilbud = el("button", { type: "button", class: "knapp liten",
+      text: t("ui.kundeservice.lag_tilbud") });
+    tilTilbud.addEventListener("click", () => {
+      const navn = gjeldende && gjeldende.har_avsender
+        ? avsenderTekst(gjeldende) : "";
+      leggIgjenUtkast({ kunde_navn: navn,
+        tittel: (emne.textContent || "").trim().slice(0, 200) });
+      window.location.hash = "#/kundetilbud";
+    });
     rutenett.append(el("aside", { class: "hv-handlinger" },
       el("h4", { text: t("ui.kundeservice.skjema.utkast_tittel") }),
-      uSkjema));
+      uSkjema,
+      harTjeneste(ctx, "kundetilbud")
+        ? el("div", { class: "knapperad hv-tilbud" }, tilTilbud) : null));
   }
   mer.append(ref);
   innhold.append(el("div", { class: "hv-topp" }, tilbake), hode, rutenett,

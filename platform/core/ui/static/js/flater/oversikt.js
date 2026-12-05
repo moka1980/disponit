@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -575,6 +575,14 @@ function kortstatus(n) {
       if (!d.profil) return { oppsett: true };
       const nye = (d.treff || []).filter((x) => x.status === "ny").length;
       return { antall: nye, tekst: nye ? "ui.start.nye" : "ui.start.ingen_nye" };
+    });
+  }
+  if (n === "kundetilbud") {
+    // 270: tilbudene som er sendt og venter på kundens svar.
+    return hentJson("/v1/kundetilbud").then((d) => {
+      const venter = Number((d.sammendrag || {}).venter) || 0;
+      return { antall: venter,
+        tekst: venter ? "ui.start.venter_svar" : "ui.start.ingen_venter" };
     });
   }
   if (n === "kundeservice") {

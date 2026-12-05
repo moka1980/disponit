@@ -3741,6 +3741,33 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     # Rutene står SKREVET UT, én per linje: ruteregisterporten
     # (`test_rutescope_registeret_dekker_alle_ruter`) leser dem fra
     # kildekoden, og en rute laget i en løkke er usynlig for den.
+    # 270: tilbud med oppfølging.
+    from . import kundetilbud as kundetilbudmodul
+
+    def kundetilbud_les(request: Request) -> Response:
+        return kundetilbudmodul.les_endepunkt(tjeneste, request)
+
+    def kundetilbud_detalj(request: Request) -> Response:
+        return kundetilbudmodul.detalj_endepunkt(tjeneste, request)
+
+    def kundetilbud_lagre(request: Request) -> Response:
+        return kundetilbudmodul.lagre_endepunkt(tjeneste, request)
+
+    def kundetilbud_send(request: Request) -> Response:
+        return kundetilbudmodul.send_endepunkt(tjeneste, request)
+
+    def kundetilbud_status(request: Request) -> Response:
+        return kundetilbudmodul.status_endepunkt(tjeneste, request)
+
+    def kundetilbud_slett(request: Request) -> Response:
+        return kundetilbudmodul.slett_endepunkt(tjeneste, request)
+
+    def kundetilbud_prisliste(request: Request) -> Response:
+        return kundetilbudmodul.prisliste_endepunkt(tjeneste, request)
+
+    def kundetilbud_oppsett(request: Request) -> Response:
+        return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
+
     def firmavakt_les(request: Request) -> Response:
         return vaktmodul.les_endepunkt(tjeneste, request, "nyefirma")
 
@@ -5022,6 +5049,15 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/tjenester", pa_tjenester, methods=["GET"]),
         Route("/v1/plattform/tjenester", pa_tjenester_sett,
               methods=["POST"]),
+        # 270: de faste stiene FØR `{tilbud_id}`-stiene.
+        Route("/v1/kundetilbud", kundetilbud_les, methods=["GET"]),
+        Route("/v1/kundetilbud", kundetilbud_lagre, methods=["POST"]),
+        Route("/v1/kundetilbud/prisliste", kundetilbud_prisliste, methods=["POST"]),
+        Route("/v1/kundetilbud/oppsett", kundetilbud_oppsett, methods=["POST"]),
+        Route("/v1/kundetilbud/{tilbud_id:uuid}", kundetilbud_detalj, methods=["GET"]),
+        Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
+        Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
+        Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
         Route("/v1/firmavakt", firmavakt_les, methods=["GET"]),
         Route("/v1/firmavakt/profil", firmavakt_profil, methods=["POST"]),
         Route("/v1/firmavakt/status", firmavakt_status, methods=["POST"]),
@@ -6769,6 +6805,14 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester/firma"): "policy:read",
+    ("GET",  "/v1/kundetilbud"): "decisions:read",
+    ("POST", "/v1/kundetilbud"): "bestilling:opprett",
+    ("POST", "/v1/kundetilbud/prisliste"): "bestilling:opprett",
+    ("POST", "/v1/kundetilbud/oppsett"): "bestilling:opprett",
+    ("GET",  "/v1/kundetilbud/{tilbud_id:uuid}"): "decisions:read",
+    ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
+    ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
+    ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
     ("GET",  "/v1/firmavakt"): "decisions:read",
     ("POST", "/v1/firmavakt/profil"): "bestilling:opprett",
     ("POST", "/v1/firmavakt/status"): "bestilling:opprett",
