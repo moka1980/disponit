@@ -114,6 +114,14 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   assert.equal(app.querySelectorAll(
     '[aria-labelledby="fristvakt-tittel"] .site-prinsipp').length, 6);
   assert.ok(app.textContent.includes(t("site.frist.ansvar_tittel")));
+  // …og rett under står det som er bygget siden: seks tjenester kunden
+  // har i menyen i dag (eier 5/12).
+  assert.equal(app.querySelectorAll(
+    '[aria-labelledby="mer-tittel"] .site-prinsipp').length, 6);
+  for (const n of ["kundevakt", "vakter", "tilbud", "avtaler", "avvik",
+    "risiko"]) {
+    assert.ok(app.textContent.includes(t(`site.mer.${n}_tittel`)), n);
+  }
   assert.ok(!app.textContent.includes(t("site.katalog.m42.navn")),
     "modulkatalogen ligger fortsatt som en lang liste på forsiden");
   assert.equal(app.querySelectorAll('form[action="/v1/oidc/start"]').length, 0,

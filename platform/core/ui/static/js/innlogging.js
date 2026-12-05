@@ -369,6 +369,28 @@ function fristvaktSeksjon() {
             el("p", { text: t(`site.frist.${n}_tekst`) })))));
 }
 
+// MER ENN FRISTER (eier 5/12: «oppdater offentlig forside og andre
+// offentlige sider»). Seks ting som er bygget etter fristvakten, og som
+// hver kunde har i menyen i dag: Kundevakt, vaktene, Tilbud, Avtaler,
+// Avvik og Risiko. Samme regel som seksjonene over — hvert punkt er noe
+// produktet GJØR i dag, ikke et løfte.
+const MER = ["kundevakt", "vakter", "tilbud", "avtaler", "avvik", "risiko"];
+function merSeksjon() {
+  return el("section", { class: "site-section site-prinsipper",
+    "aria-labelledby": "mer-tittel" },
+    el("div", { class: "site-section-head" }, el("div", {},
+      el("p", { class: "site-eyebrow", text: t("site.mer.kicker") }),
+      el("h2", { id: "mer-tittel", text: t("site.mer.tittel") }))),
+    el("p", { class: "site-tilbud-ingress", text: t("site.mer.ingress") }),
+    el("div", { class: "site-prinsipp-grid" },
+      MER.map((n, indeks) =>
+        el("article", { class: "site-prinsipp" },
+          el("span", { "aria-hidden": "true",
+            text: String(indeks + 1).padStart(2, "0") }),
+          el("h3", { text: t(`site.mer.${n}_tittel`) }),
+          el("p", { text: t(`site.mer.${n}_tekst`) })))));
+}
+
 function hjemSide() {
   return [
     el("section", { class: "site-home-hero" },
@@ -418,6 +440,7 @@ function hjemSide() {
               el("strong", { text: t(`site.home.frist.${steg}.tittel`) }),
               el("p", { text: t(`site.home.frist.${steg}.tekst`) })))))),
     fristvaktSeksjon(),
+    merSeksjon(),
     el("section", { class: "site-driftstatus", "aria-labelledby": "driftstatus-tittel" },
       el("p", { class: "site-driftstatus-merke", text: t("site.home.status.merke") }),
       el("div", {},
@@ -500,6 +523,9 @@ function tjenesterSide() {
   return [
     sideIntroduksjon("site.katalog", "site.tjenester.tittel", "site.tjenester.tekst",
       { "{antall}": KATALOG_ANTALL }),
+    // Det som er i bruk i dag står FØR katalogen over hele produktomfanget.
+    fristvaktSeksjon(),
+    merSeksjon(),
     katalogseksjon(),
   ];
 }
