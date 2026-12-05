@@ -49,6 +49,13 @@ def _maske(adresse: str) -> str:
     return norm[0] + "****" + norm[norm.index("@"):]
 
 
+def _enhet(verdi: str) -> str:
+    """Enheten uten antallet foran. Feltet heter «Enhet», og «1 stk» er et
+    naturlig svar (eiers prøvetilbud 5/12) — men antallet står i sitt
+    eget felt, så brevet sa «1 1 stk à …»."""
+    return re.sub(r"^\d[\d.,]*\s+(?=\S)", "", (verdi or "").strip()) or "stk"
+
+
 def _hash(adresse: str) -> str:
     return hashlib.sha256(adresse.strip().lower().encode("utf-8")).hexdigest()
 
@@ -88,7 +95,7 @@ def _linjer(raa) -> list[dict] | None:
         if not antall.is_finite() or antall <= 0 or antall > 1_000_000 \
                 or antall != antall.quantize(Decimal("0.01")):
             return None
-        ut.append({"tekst": tekst, "enhet": enhet or "stk",
+        ut.append({"tekst": tekst, "enhet": _enhet(enhet),
                    "antall": str(antall), "enhetspris_ore": pris})
     return ut
 
@@ -136,8 +143,11 @@ def svar_for(conn, tenant: str) -> dict:
             "venter": sum(1 for t in tilbud
                           if t["status"] in ("sendes", "sendt")),
             "vunnet": sum(1 for t in tilbud if t["status"] == "vunnet"),
+            # Samme utvalg som «venter» over: et tilbud som er på vei ut,
+            # teller med beløpet sitt (eiers skjermbilde 5/12: «1 venter
+            # på svar (0,00 kr)»).
             "sum_venter_ore": sum(t["sum_ore"] for t in tilbud
-                                  if t["status"] == "sendt"),
+                                  if t["status"] in ("sendes", "sendt")),
             "sum_vunnet_ore": sum(t["sum_ore"] for t in tilbud
                                   if t["status"] == "vunnet")}}
 
@@ -335,7 +345,8 @@ def prisliste_endepunkt(tjeneste, request: Request) -> Response:
         if not isinstance(aktiv, bool):
             return feil("aktiv")
         conn.execute("SELECT prisliste_sett(%s,%s,%s,%s,%s,%s,%s)",
-                     (tenant, vid, navn, enhet, pris, aktiv, f"bruker:{bid}"))
+                     (tenant, vid, navn, _enhet(enhet), pris, aktiv,
+                      f"bruker:{bid}"))
         return {"vare_id": str(vid)}
     return _skriv(tjeneste, request, fn)
 
