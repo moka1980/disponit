@@ -114,6 +114,11 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   assert.equal(app.querySelectorAll(
     '[aria-labelledby="fristvakt-tittel"] .site-prinsipp').length, 6);
   assert.ok(app.textContent.includes(t("site.frist.ansvar_tittel")));
+  // «Hva du får» lovte fire ting kunden ikke kan åpne. Seksjonen sier nå
+  // hvor langt det er kommet (eier 5/12).
+  assert.ok(app.textContent.includes(t("site.tilbud.status_note")));
+  assert.ok(!app.textContent.includes("Tilgjengelig"),
+    "forsiden kaller fortsatt noe «Tilgjengelig» som kunden ikke kan åpne");
   // …og rett under står det som er bygget siden: seks tjenester kunden
   // har i menyen i dag (eier 5/12).
   assert.equal(app.querySelectorAll(

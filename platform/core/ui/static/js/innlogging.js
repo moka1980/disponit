@@ -316,6 +316,11 @@ function tilbudseksjon() {
        prosaen nådde ingen besøkende (Cursor P2). Den hører hjemme her, rett
        over områdene den ramser opp, og rendres uansett utrullingstilstand. */
     el("p", { class: "site-tilbud-ingress", text: t("site.hero.tilbud") }),
+    // SANT OM HVOR LANGT DET ER KOMMET (eier 5/12: «Ok rett»). De fire
+    // delene under er bygget og kjører i plattformen, men sidene der en
+    // kunde styrer dem er ikke åpnet. Merket sier «Bygget», ikke
+    // «Tilgjengelig», og setningen her sier resten.
+    el("p", { class: "muted", text: t("site.tilbud.status_note") }),
     el("div", { class: "site-grid site-grid-2" }, TILBUD.map((post, indeks) =>
       el("article", { class: "site-feature" },
         el("span", { class: "site-feature-nr", "aria-hidden": "true",
