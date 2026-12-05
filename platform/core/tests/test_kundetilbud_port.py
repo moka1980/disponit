@@ -311,6 +311,10 @@ def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(
     # SEND UTEN POSTBOKS: feiler med grunnen, og kan sendes igjen.
     assert post(f"/v1/kundetilbud/{tid}/send", {}).status_code == 200
     assert liste()["tilbud"][0]["status"] == "sendes"
+    # På vei ut teller som «venter» — med beløpet sitt, ikke 0 kr.
+    sm = liste()["sammendrag"]
+    assert (sm["venter"], sm["sum_venter_ore"]) == (
+        1, liste()["tilbud"][0]["sum_ore"]) and sm["sum_venter_ore"] > 0
     _runde(app, tenant, sender)
     t = liste()["tilbud"][0]
     assert sendt == [] and (t["status"], t["feil_grunn"]) \

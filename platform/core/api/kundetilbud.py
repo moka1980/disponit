@@ -136,8 +136,11 @@ def svar_for(conn, tenant: str) -> dict:
             "venter": sum(1 for t in tilbud
                           if t["status"] in ("sendes", "sendt")),
             "vunnet": sum(1 for t in tilbud if t["status"] == "vunnet"),
+            # Samme utvalg som «venter» over: et tilbud som er på vei ut,
+            # teller med beløpet sitt (eiers skjermbilde 5/12: «1 venter
+            # på svar (0,00 kr)»).
             "sum_venter_ore": sum(t["sum_ore"] for t in tilbud
-                                  if t["status"] == "sendt"),
+                                  if t["status"] in ("sendes", "sendt")),
             "sum_vunnet_ore": sum(t["sum_ore"] for t in tilbud
                                   if t["status"] == "vunnet")}}
 
