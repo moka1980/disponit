@@ -129,6 +129,25 @@ def test_formen_paa_linjene():
 # 2–7. Hele veien
 # ---------------------------------------------------------------------------
 
+@pytest.fixture()
+def rydd_postbokser():
+    """BASEN DELES med de andre portene. En aktiv IMAP-kilde som blir
+    liggende, plukkes opp av NESTE ports innhentingsrunde (CI 5/12:
+    `test_m6_imap_port` og `test_m6_google_port` logget inn i postboksen
+    denne porten hadde laget). Kildene fjernes derfor igjen."""
+    firmaer = []
+    yield firmaer
+    from db.pg import koble
+    m = koble(MIGRATOR_DSN)
+    try:
+        for tenant in firmaer:
+            _sett_kontekst(m, tenant)
+            m.execute("DELETE FROM epost_kilde WHERE tenant=%s", (tenant,))
+            m.commit()
+    finally:
+        m.close()
+
+
 def _postboks(tenant):
     """En aktiv IMAP-postboks for firmaet, som koblingen (229) lager den."""
     from api.epost_kilde import IMAP_SCOPE
@@ -166,9 +185,11 @@ def _runde(app, tenant, sender, **kw):
 
 @pg
 @pg_plan
-def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(klient, app):
+def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(
+        klient, app, rydd_postbokser):
     from plan.epost_imap import ImapForbigaende
     tenant, c, h = _kunde()
+    rydd_postbokser.append(tenant)
 
     def post(sti, kropp, kake=c, hode=h):
         return klient.post(sti, cookies=kake, headers=_idem(hode), json=kropp)
