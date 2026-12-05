@@ -241,6 +241,9 @@ def test_execute_settet_er_kallsettet(migrator):
               # 262: vaktkildene med nøkkel (anbud fra Doffin) hentes av
               # planarbeideren, som har KEK-en.
               ROT / "platform" / "core" / "plan" / "vaktkilder.py",
+              # 270: tilbudene sendes av planarbeideren, fra firmaets
+              # egen postboks — køen, brevet og kvitteringen er dens dører.
+              ROT / "platform" / "core" / "plan" / "kundetilbud.py",
               ROT / "platform" / "core" / "api" / "bestilling.py"]
     kalt = set()
     for fil in kilder:
