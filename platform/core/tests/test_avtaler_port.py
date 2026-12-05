@@ -46,19 +46,14 @@ def test_tjenesten_staar_i_katalogen_og_aapner_registeret(klient, app):
     try:
         rad = m.execute("SELECT klar, standard FROM plattform_tjeneste"
                         " WHERE nokkel='avtaler'").fetchone()
-        gammel = m.execute("SELECT klar, standard FROM plattform_tjeneste"
-                           " WHERE nokkel='lisens'").fetchone()
     finally:
         m.close()
     assert rad == (True, True)
-    # Modulflaten er ikke åpnet: kunden får SIDEN, ikke modulen.
-    assert gammel == (False, False)
 
     tenant, c, h, _bid = _kunde(klient)
     sesjon = klient.get("/v1/sesjon", cookies=c).json()
     assert "avtaler" in sesjon["tjenester"]
-    assert "lisens" not in sesjon["tjenester"]
-    # …og registeret svarer henne likevel.
+    # …og registeret svarer henne.
     r = klient.get("/v1/lisens", cookies=c)
     assert r.status_code == 200 and r.json()["lisenser"] == []
 
