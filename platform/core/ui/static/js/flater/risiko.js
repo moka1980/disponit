@@ -342,7 +342,8 @@ export function visRisikorapport(hoved, d, tilbake, firmanavn) {
     "aria-labelledby": "ri-rapport-t" },
     el("h2", { id: "ri-rapport-t", text: t("ui.risiko.rapport.tittel") }),
     firma ? el("p", { class: "avv-firma", text: firma }) : null,
-    el("p", { class: "muted", text: t("ui.risiko.rapport.ingress")
+    el("p", { class: "muted", text: t(aktive.length === 1
+      ? "ui.risiko.rapport.ingress_en" : "ui.risiko.rapport.ingress")
       .replace("{n}", String(aktive.length))
       .replace("{dato}", dato(iDag())) }),
     el("div", { class: "knapperad ikke-print" }, skriv, til),

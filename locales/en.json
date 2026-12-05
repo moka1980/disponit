@@ -8417,6 +8417,7 @@
   "ui.risiko.g.merke.gammel": "Over a year ago",
   "ui.risiko.rapport.tittel": "Risk assessment",
   "ui.risiko.rapport.ingress": "{n} risks. Printed {dato}.",
+  "ui.risiko.rapport.ingress_en": "1 risk. Printed {dato}.",
   "ui.risiko.rapport.skriv": "Print",
   "ui.risiko.rapport.tilbake": "Back",
   "ui.risiko.feil.hva": "Write what can go wrong.",

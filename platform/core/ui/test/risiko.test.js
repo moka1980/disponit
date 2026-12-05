@@ -239,6 +239,16 @@ test("utskriften: hele risikovurderingen med firmanavn og gjennomganger", async 
   assert.deepEqual(brudd, [], beskrivBrudd(brudd));
   knapp(h, S("rapport.skriv")).click();
   assert.equal(skrevet, 1);
+  // Én risiko heter «1 risiko», ikke «1 risikoer».
+  nullstill([R()], []);
+  const en = nyHoved();
+  visRisiko(en, ctx());
+  assert.ok(await vent(() => en.querySelector(".vakt-treff")));
+  knapp(en, S("skriv_ut")).click();
+  assert.ok(await vent(() => en.querySelector(".lf-rapport")));
+  assert.ok(en.textContent.includes(
+    S("rapport.ingress_en").split("{dato}")[0]));
+  knapp(en, S("rapport.tilbake")).click();
   knapp(h, S("rapport.tilbake")).click();
   assert.ok(await vent(() => h.querySelectorAll(".vakt-treff").length === 2));
   assert.ok(!document.body.classList.contains("lf-skriver"));
