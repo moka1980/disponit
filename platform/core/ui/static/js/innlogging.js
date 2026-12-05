@@ -521,11 +521,17 @@ function sikkerhetSide() {
 
 function tjenesterSide() {
   return [
-    sideIntroduksjon("site.katalog", "site.tjenester.tittel", "site.tjenester.tekst",
-      { "{antall}": KATALOG_ANTALL }),
-    // Det som er i bruk i dag står FØR katalogen over hele produktomfanget.
+    sideIntroduksjon("site.tjenester.kicker", "site.tjenester.tittel",
+      "site.tjenester.tekst"),
+    // DET KUNDEN KAN BRUKE I DAG står først: fristvakten, de seks
+    // tjenestene bygget etter den, og den felles innboksen.
     fristvaktSeksjon(),
     merSeksjon(),
+    fellesinnboksSeksjon(),
+    // KATALOGEN ER PLANEN, IKKE TILBUDET (eier 5/12: «Under utvikling,
+    // målet er å bygge alt etter hvert … ett og ett, og vi tester»).
+    // Overskriften sa «57 tjenester», og 48 av dem er ikke åpnet for
+    // kunder. Den sier nå det som er sant: dette bygger vi videre.
     katalogseksjon(),
   ];
 }
