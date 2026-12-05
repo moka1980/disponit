@@ -304,6 +304,71 @@ function oppsettfane(sammendrag, handling) {
   return f;
 }
 
+// UTSKRIFTEN (eier 5/12: «slik at avvikene kan skrives ut også»). Alle
+// avvikene med det som ble gjort, som ETT dokument — til tilsynet,
+// verneombudet eller permen. «Skriv ut» bruker nettleserens egen
+// utskrift, der «lagre som PDF» alltid finnes (samme form som
+// fristrapporten, og samme utskriftsregler: `lf-skriver`/`lf-rapport`).
+//
+// Tiltakene hentes her, ett kall per avvik som har noen: dokumentet skal
+// være helt, og det lages bare når noen ber om det.
+export function visAvviksrapport(hoved, d, tilbake) {
+  const dok = globalThis.document;
+  const alle = d.avvik || [];
+  const lukk = () => {
+    dok?.body?.classList.remove("lf-skriver");
+    tilbake();
+  };
+  sett(hoved, el("p", { class: "muted", role: "status",
+    text: t("ui.avvik.rapport.henter") }));
+  return Promise.all(alle.map((a) => (a.antall_tiltak > 0
+    ? hentJson(`/v1/hms/avvik/${encodeURIComponent(a.avvik_id)}/tiltak`)
+      .then((x) => x.tiltak || [])
+    : Promise.resolve([])))).then((tiltak) => {
+    const apne = alle.filter((a) => a.status === "apen").length;
+    const skriv = el("button", { type: "button", class: "knapp primar",
+      text: t("ui.avvik.rapport.skriv") });
+    skriv.addEventListener("click", () => globalThis.print?.());
+    const til = el("button", { type: "button", class: "knapp",
+      text: t("ui.avvik.rapport.tilbake") });
+    til.addEventListener("click", lukk);
+    const post = (a, i) => el("article", { class: "avv-post" },
+      el("h3", { text: `${t(`ui.avvik.type.${a.avvikstype}`)} — ${a.sted}` }),
+      el("p", { class: "muted", text: [
+        t("ui.avvik.skjedde").replace("{dato}", dato(a.hendelsesdato)),
+        t("ui.avvik.rapport.meldt").replace("{dato}", dato(a.meldt_dato)),
+        a.melderform === "anonym" ? t("ui.avvik.anonymt")
+          : t("ui.avvik.meldt_av").replace("{hvem}",
+            a.melder_navn || t("ui.avvik.uten_navn")),
+        // Tilstanden står som ORD, ikke som farge (WCAG 1.4.1).
+        t(`ui.avvik.rapport.status.${a.status === "apen" ? "apen"
+          : "behandlet"}`)].join(" · ") }),
+      el("p", { text: a.beskrivelse }),
+      tiltak[i].length
+        ? el("div", {},
+          el("p", {}, el("strong", { text: t("ui.avvik.rapport.tiltak") })),
+          el("ul", { class: "avv-tiltak" }, ...tiltak[i].map((x) =>
+            el("li", {}, el("strong", { text: dato(x.utfort_dato) }),
+              " — ", x.beskrivelse))))
+        : el("p", { class: "muted",
+          text: t("ui.avvik.rapport.ingen_tiltak") }));
+    sett(hoved, el("section", { class: "kort lf-rapport",
+      "aria-labelledby": "avv-rapport-t" },
+      el("h2", { id: "avv-rapport-t", text: t("ui.avvik.rapport.tittel") }),
+      el("p", { class: "muted", text: t("ui.avvik.rapport.ingress")
+        .replace("{n}", String(alle.length)).replace("{apne}", String(apne))
+        .replace("{behandlet}", String(alle.length - apne))
+        .replace("{dato}", dato(iDag())) }),
+      el("div", { class: "knapperad ikke-print" }, skriv, til),
+      ...alle.map(post)));
+    dok?.body?.classList.add("lf-skriver");
+    skriv.focus();
+  }).catch(() => {
+    meldLive(t("ui.avvik.feil.generell"));
+    lukk();
+  });
+}
+
 export function visAvvik(hoved, ctx) {
   const leder = kan(ctx, "security:read");
   const kvittering = el("p", { class: "muted", role: "status" });
@@ -356,6 +421,14 @@ export function visAvvik(hoved, ctx) {
       const over = apne.filter((a) =>
         ventetid(a, d.sammendrag.tiltaksfrist_dogn).over).length;
       const kort = (a) => avvikskort(a, ctx, d.sammendrag, handling);
+      // Ett dokument med alle avvikene — åpne og behandlede.
+      const skrivUt = () => {
+        const k = el("button", { type: "button", class: "knapp liten",
+          text: t("ui.avvik.skriv_ut") });
+        k.addEventListener("click", () => visAvviksrapport(hoved, d,
+          () => tegn([status, d])));
+        return el("div", { class: "knapperad" }, k);
+      };
       sett(liste,
         seksjon("apne", t("ui.avvik.fane.apne"),
           apne.length ? el("p", { class: "muted", text: [
@@ -365,12 +438,14 @@ export function visAvvik(hoved, ctx) {
               .replace("{frist}", String(d.sammendrag.tiltaksfrist_dogn))
               : null].filter(Boolean).join(" ") }) : null,
           apne.length ? el("div", { class: "vakt-liste" }, ...apne.map(kort))
-            : el("p", { text: t("ui.avvik.ingen_apne") })),
+            : el("p", { text: t("ui.avvik.ingen_apne") }),
+          alle.length ? skrivUt() : null),
         seksjon("meld", t("ui.avvik.fane.meld"), meld()),
         seksjon("behandlet", t("ui.avvik.fane.behandlet"),
           ferdige.length
             ? el("div", { class: "vakt-liste" }, ...ferdige.map(kort))
-            : el("p", { text: t("ui.avvik.ingen_behandlet") })),
+            : el("p", { text: t("ui.avvik.ingen_behandlet") }),
+          alle.length ? skrivUt() : null),
         seksjon("oppsett", t("ui.avvik.fane.oppsett"),
           kan(ctx, "bestilling:opprett")
             ? oppsettfane(d.sammendrag, handling)

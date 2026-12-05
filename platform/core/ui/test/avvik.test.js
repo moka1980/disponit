@@ -248,3 +248,37 @@ test("fristen endres med alle fire grensene, og en leser kan ikke", async () => 
   assert.equal(knapp(l, S("skriv_tiltak")), undefined);
   assert.equal(l.querySelector("#avv-frist2"), null);
 });
+
+test("utskriften: alle avvikene med det som ble gjort, i ett dokument", async () => {
+  nullstill(true, [A(),
+    A({ avvik_id: "a-2", melderform: "anonym", melder_navn: null }),
+    A({ avvik_id: "a-3", status: "behandlet", antall_tiltak: 1 })]);
+  let skrevet = 0;
+  globalThis.print = () => { skrevet += 1; };
+  const h = nyHoved();
+  seksjonsfaner(h);
+  visAvvik(h, ctx());
+  assert.ok(await vent(() => h.querySelectorAll(".vakt-treff").length === 3));
+  knapp(h, S("skriv_ut")).click();
+  assert.ok(await vent(() => h.querySelector(".lf-rapport")));
+  const poster = [...h.querySelectorAll(".avv-post")];
+  assert.equal(poster.length, 3);
+  assert.ok(h.textContent.includes(S("rapport.ingress").replace("{n}", "3")
+    .replace("{apne}", "2").replace("{behandlet}", "1").split("{dato}")[0]));
+  // Det anonyme avviket bærer ikke et navn i dokumentet heller.
+  assert.ok(poster[1].textContent.includes(S("anonymt")));
+  assert.ok(!poster[1].textContent.includes("Ola Hansen"));
+  // Tiltakene er hentet for avviket som har noen — og bare for det.
+  assert.equal(KALL.filter((k) => k.endsWith("/tiltak")).length, 1);
+  assert.ok(poster[2].textContent.includes("Nytt vernedeksel er montert."));
+  assert.ok(poster[0].textContent.includes(S("rapport.ingen_tiltak")));
+  assert.ok(document.body.classList.contains("lf-skriver"));
+  const brudd = await alvorligeBrudd(h);
+  assert.deepEqual(brudd, [], beskrivBrudd(brudd));
+  knapp(h, S("rapport.skriv")).click();
+  assert.equal(skrevet, 1);
+  // «Tilbake» gir lista igjen, og utskriftsmodusen er av.
+  knapp(h, S("rapport.tilbake")).click();
+  assert.ok(await vent(() => h.querySelectorAll(".vakt-treff").length === 3));
+  assert.ok(!document.body.classList.contains("lf-skriver"));
+});
