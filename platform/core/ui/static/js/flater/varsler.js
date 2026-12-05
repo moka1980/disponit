@@ -47,7 +47,9 @@ const VAKTRUTE = { "vakt:nyefirma": "firmavakt", "vakt:tilskudd":
   // tallet for hver av dem.
   "vakt:samlet": "oversikt" };
 const SIDE_FOR_ART = { pliktfrist: "lovfrister", fristoversikt: "lovfrister",
-  motpart_endret: "kundevakt" };
+  motpart_endret: "kundevakt",
+  // 272: varselet om siste dag for oppsigelse går til Avtaler.
+  lisensutlop: "avtaler" };
 
 // -> { rute, side } eller null. `side: true` = uten ressurs_id i adressen.
 export function ruteFor(v) {
