@@ -1,0 +1,24 @@
+{
+  "bestatt": true,
+  "krav_id": "m22-suite-v1",
+  "maalt": {
+    "andel_exitkode": 0,
+    "andel_feilet": 0,
+    "andel_hoppet": 0,
+    "andel_tester": 32,
+    "suite_exitkode": 0,
+    "tester_feilet": 0,
+    "tester_hoppet": 0,
+    "tester_totalt": 5783
+  },
+  "oppsett": {
+    "andel_filer": [
+      "platform/core/tests/test_m22_lisens.py"
+    ],
+    "bevisrot_sha256": "08572a3118895c3e6d0df4ed8d2f7ce90a580e3495f3741837f2b68bc251ccc7",
+    "commit": "caeb5dd6ce7198d742748b36183fc12cdb5756f8",
+    "modul": "m22_lisens",
+    "vert": "cloud-server-10605510"
+  },
+  "ts": "2026-12-05T14:33:18.232769+00:00"
+}
