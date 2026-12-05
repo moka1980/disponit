@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "avtaler", "avvik", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "avtaler", "avvik", "risiko", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -606,6 +606,17 @@ function kortstatus(n, ctx) {
       const apne = (d.avvik || []).filter((a) => a.status === "apen").length;
       return { antall: apne,
         tekst: apne ? "ui.start.apne" : "ui.start.ingen_apne" };
+    });
+  }
+  if (n === "risiko") {
+    // 275: åpne risikoer på høyeste nivå (sannsynlighet × konsekvens ≥ 6).
+    return hentJson("/v1/risiko").then((d) => {
+      const alle = d.risikoer || [];
+      if (!alle.length) return { oppsett: true };
+      const hoye = alle.filter((r) => r.status === "apen"
+        && r.sannsynlighet * r.konsekvens >= 6).length;
+      return { antall: hoye,
+        tekst: hoye ? "ui.start.hoy_risiko" : "ui.start.ingen_hoy_risiko" };
     });
   }
   if (n === "kundeservice") {

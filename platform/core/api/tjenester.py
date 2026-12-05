@@ -48,6 +48,8 @@ _EGNE = (
     # 270: tilbud med oppfølging — firmaets egen, enkle tilbudsside.
     # (`tilbud` over er M-26s register bak policy og modultoken.)
     "kundetilbud",
+    # 275: risikovurdering og vernerunde.
+    "risiko",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})

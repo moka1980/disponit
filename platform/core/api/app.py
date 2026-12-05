@@ -3742,6 +3742,20 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     # (`test_rutescope_registeret_dekker_alle_ruter`) leser dem fra
     # kildekoden, og en rute laget i en løkke er usynlig for den.
     # 270: tilbud med oppfølging.
+    from . import risiko as risikomodul
+
+    def risiko_les(request: Request) -> Response:
+        return risikomodul.les_endepunkt(tjeneste, request)
+
+    def risiko_lagre(request: Request) -> Response:
+        return risikomodul.lagre_endepunkt(tjeneste, request)
+
+    def risiko_status(request: Request) -> Response:
+        return risikomodul.status_endepunkt(tjeneste, request)
+
+    def risiko_gjennomgang(request: Request) -> Response:
+        return risikomodul.gjennomgang_endepunkt(tjeneste, request)
+
     from . import avvik as avvikmodul
 
     def avvik_status(request: Request) -> Response:
@@ -5061,6 +5075,12 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/tjenester", pa_tjenester_sett,
               methods=["POST"]),
         # 270: de faste stiene FØR `{tilbud_id}`-stiene.
+        Route("/v1/risiko", risiko_les, methods=["GET"]),
+        Route("/v1/risiko", risiko_lagre, methods=["POST"]),
+        Route("/v1/risiko/gjennomgang", risiko_gjennomgang,
+              methods=["POST"]),
+        Route("/v1/risiko/{risiko_id:uuid}/status", risiko_status,
+              methods=["POST"]),
         Route("/v1/avvik", avvik_status, methods=["GET"]),
         Route("/v1/avvik", avvik_meld, methods=["POST"]),
         Route("/v1/avvik/oppsett", avvik_oppsett, methods=["POST"]),
@@ -6823,6 +6843,10 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester/firma"): "policy:read",
+    ("GET",  "/v1/risiko"): "decisions:read",
+    ("POST", "/v1/risiko"): "bestilling:opprett",
+    ("POST", "/v1/risiko/gjennomgang"): "bestilling:opprett",
+    ("POST", "/v1/risiko/{risiko_id:uuid}/status"): "bestilling:opprett",
     ("GET",  "/v1/avvik"): "decisions:read",
     ("POST", "/v1/avvik"): "avvik:meld",
     ("POST", "/v1/avvik/oppsett"): "bestilling:opprett",
