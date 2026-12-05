@@ -67,16 +67,21 @@ def tilbudstekst(t: dict) -> str:
     linjer = []
     for i, x in enumerate(t["linjer"], 1):
         linjer.append(f"{i}. {x['tekst']}")
-        linjer.append(f"   {_antall(x['antall'])} {x['enhet']} à "
-                      f"{kr(x['enhetspris_ore'])}  =  {kr(x['sum_ore'])}")
+        # Enheten uten antall foran: eldre linjer kan ha «1 stk» lagret.
+        enhet = re.sub(r"^\d[\d.,]*\s+(?=\S)", "", str(x["enhet"]).strip())
+        linjer.append(f"   {_antall(x['antall'])} {enhet} à "
+                      f"{kr(x['enhetspris_ore'])} = {kr(x['sum_ore'])}")
     summen = int(t["sum_ore"])
     if t.get("mva", True):
         mva = (summen * MVA_PROSENT + 50) // 100
-        summer = [f"Sum uten mva:   {kr(summen)}",
-                  f"Mva {MVA_PROSENT} %:       {kr(mva)}",
-                  f"Å betale:       {kr(summen + mva)}"]
+        # ÉTT mellomrom: e-postlesere viser brevet med proporsjonal
+        # skrift, og kolonner laget av mellomrom blir en skjev trapp
+        # (eiers prøvetilbud 5/12).
+        summer = [f"Sum uten mva: {kr(summen)}",
+                  f"Mva {MVA_PROSENT} %: {kr(mva)}",
+                  f"Å betale: {kr(summen + mva)}"]
     else:
-        summer = [f"Sum:   {kr(summen)}"]
+        summer = [f"Sum: {kr(summen)}"]
     deler = [f"Hei {_en_linje(t['kunde_navn'])},"]
     if (t.get("innledning") or "").strip():
         deler.append(t["innledning"].strip())

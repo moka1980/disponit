@@ -79,16 +79,23 @@ def test_brevet_er_lesbart_og_tallene_stemmer():
     assert m["Subject"] == "Tilbud nr. 12: Nytt bad i 2. etasje"
     tekst = m.get_content()
     for bit in ("Hei Per Hansen,", "Takk for hyggelig befaring.",
-                "1. Rørleggerarbeid", "32,5 t à 950,00 kr  =  30 875,00 kr",
-                "1 stk à 17 875,00 kr  =  17 875,00 kr",
-                "Sum uten mva:   48 750,00 kr", "Mva 25 %:       12 187,50 kr",
-                "Å betale:       60 937,50 kr",
+                "1. Rørleggerarbeid", "32,5 t à 950,00 kr = 30 875,00 kr",
+                "1 stk à 17 875,00 kr = 17 875,00 kr",
+                "Sum uten mva: 48 750,00 kr", "Mva 25 %: 12 187,50 kr",
+                "Å betale: 60 937,50 kr",
                 "Tilbudet gjelder til 15.01.2027.",
                 "Vennlig hilsen\nAkme Rør AS"):
         assert bit in tekst, bit
+    # «1 stk» skrevet i enhetsfeltet gir ikke «1 1 stk» i brevet.
+    med_tall = _t()
+    med_tall["linjer"][1]["enhet"] = "1 stk"
+    assert "   1 stk à 17 875,00 kr" in k.tilbudstekst(med_tall)
+    from api.kundetilbud import _enhet
+    assert [_enhet(v) for v in ("1 stk", "stk", " 2,5 t", "m2", "", "12")] \
+        == ["stk", "stk", "t", "m2", "stk", "12"]
     # Ikke mva-registrert: summen står alene, uten mva-linjer.
     uten = k.tilbudstekst(_t(mva=False))
-    assert "Sum:   48 750,00 kr" in uten and "Mva" not in uten \
+    assert "Sum: 48 750,00 kr" in uten and "Mva" not in uten \
         and "Å betale" not in uten
     # Egen signatur erstatter standardhilsenen.
     assert k.tilbudstekst(_t(signatur="Mvh\nKari")).rstrip().endswith(
@@ -337,7 +344,7 @@ def test_tilbudet_hele_veien_fra_prisliste_til_paaminnelse(
     m = sendt[0]
     assert m["To"] == EPOST and postboks in m["From"]
     assert m["Subject"] == "Tilbud nr. 1: Nytt bad"
-    assert "Sum uten mva:   48 750,00 kr" in m.get_content()
+    assert "Sum uten mva: 48 750,00 kr" in m.get_content()
     t = liste()["tilbud"][0]
     assert t["status"] == "sendt" and t["sendt_ts"] and not t["feil_grunn"]
     _runde(app, tenant, sender)
