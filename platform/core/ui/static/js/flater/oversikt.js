@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "avtaler", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "avtaler", "avvik", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -569,7 +569,7 @@ const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
 // Hvert kort spør for seg. Feiler ett, står kortet som før.
 const VAKTKORT = ["firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
-function kortstatus(n) {
+function kortstatus(n, ctx) {
   if (VAKTKORT.includes(n)) {
     return hentJson(`/v1/${n}`).then((d) => {
       if (!d.profil) return { oppsett: true };
@@ -597,6 +597,17 @@ function kortstatus(n) {
         tekst: snart ? "ui.start.frist_snart" : "ui.start.ingen_frist_snart" };
     });
   }
+  if (n === "avvik") {
+    // 274: lederen ser hvor mange avvik som venter. En ansatt ser ikke
+    // registeret, og kortet hennes sier derfor ingenting om det.
+    if (!(ctx.scopes || []).includes("security:read")) return null;
+    return hentJson("/v1/hms").then((d) => {
+      if (!(d.sammendrag || {}).har_krav) return { oppsett: true };
+      const apne = (d.avvik || []).filter((a) => a.status === "apen").length;
+      return { antall: apne,
+        tekst: apne ? "ui.start.apne" : "ui.start.ingen_apne" };
+    });
+  }
   if (n === "kundeservice") {
     return hentJson("/v1/kundeservice").then((d) => {
       const apne = Number((d.sammendrag || {}).apne) || 0;
@@ -611,7 +622,7 @@ function tjenestekort(hoved, ctx) {
   const ruter = new Set(byggRuter(ctx).map((r) => r.nokkel));
   const minRute = visningsToken(hoved);
   const kort = SNARVEIER.filter((n) => ruter.has(n)).map((n) => {
-    const venter = kortstatus(n);
+    const venter = kortstatus(n, ctx);
     // Bare kortene som HAR et tall, holder av plass til det.
     const status = venter ? el("p", { class: "start-status" }) : null;
     const lenke = el("a", { class: "lenkeknapp", href: `#/${n}`,

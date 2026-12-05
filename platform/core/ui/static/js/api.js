@@ -2028,6 +2028,15 @@ export const anonymiserAvvik = (avvikId, kropp, idem) =>
   _muter(`/v1/hms/avvik/${encodeURIComponent(avvikId)}/anonymiser`,
          "POST", kropp || {}, idem || nyIdempotensnokkel());
 
+// 274: AVVIK — kundens enkle side. `sendAvvik` er meldeveien hver ansatt
+// har (`avvik:meld`); `settOppAvvik` slår på mottaket med ett trykk.
+export const sendAvvik = (avvik, idem) =>
+  _muter("/v1/avvik", "POST", avvik, idem || nyIdempotensnokkel());
+
+export const settOppAvvik = (oppsett, idem) =>
+  _muter("/v1/avvik/oppsett", "POST", oppsett,
+         idem || nyIdempotensnokkel());
+
 export const lukkHmsfunn = (funnId, kropp, idem) =>
   _muter(`/v1/hms/funn/${encodeURIComponent(funnId)}/lukk`,
          "POST", kropp, idem || nyIdempotensnokkel());

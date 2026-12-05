@@ -3742,6 +3742,17 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     # (`test_rutescope_registeret_dekker_alle_ruter`) leser dem fra
     # kildekoden, og en rute laget i en løkke er usynlig for den.
     # 270: tilbud med oppfølging.
+    from . import avvik as avvikmodul
+
+    def avvik_status(request: Request) -> Response:
+        return avvikmodul.status_endepunkt(tjeneste, request)
+
+    def avvik_meld(request: Request) -> Response:
+        return avvikmodul.meld_endepunkt(tjeneste, request)
+
+    def avvik_oppsett(request: Request) -> Response:
+        return avvikmodul.oppsett_endepunkt(tjeneste, request)
+
     from . import kundetilbud as kundetilbudmodul
 
     def kundetilbud_les(request: Request) -> Response:
@@ -5050,6 +5061,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/tjenester", pa_tjenester_sett,
               methods=["POST"]),
         # 270: de faste stiene FØR `{tilbud_id}`-stiene.
+        Route("/v1/avvik", avvik_status, methods=["GET"]),
+        Route("/v1/avvik", avvik_meld, methods=["POST"]),
+        Route("/v1/avvik/oppsett", avvik_oppsett, methods=["POST"]),
         Route("/v1/kundetilbud", kundetilbud_les, methods=["GET"]),
         Route("/v1/kundetilbud", kundetilbud_lagre, methods=["POST"]),
         Route("/v1/kundetilbud/prisliste", kundetilbud_prisliste, methods=["POST"]),
@@ -5222,6 +5236,10 @@ BROWSER_MUTASJONSSCOPES = frozenset({
                                      # 245: kvitteringen på en frist.
                                      # CSRF gjennom `_browserkontekst`.
                                      "frist:lever",
+                                     # 274: en ansatt melder et HMS-avvik
+                                     # fra flaten, med CSRF gjennom
+                                     # `_browserkontekst`.
+                                     "avvik:meld",
                                      "exceptions:approve", "exceptions:reject",
                                      "exceptions:escalate",
                                      # PR-013: policyadministrasjon. `write`
@@ -6805,6 +6823,9 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester"): "policy:read",
     ("POST", "/v1/plattform/tjenester/firma"): "policy:read",
+    ("GET",  "/v1/avvik"): "decisions:read",
+    ("POST", "/v1/avvik"): "avvik:meld",
+    ("POST", "/v1/avvik/oppsett"): "bestilling:opprett",
     ("GET",  "/v1/kundetilbud"): "decisions:read",
     ("POST", "/v1/kundetilbud"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/prisliste"): "bestilling:opprett",
