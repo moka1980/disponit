@@ -272,5 +272,6 @@
   "271_tilbud_kunden_har_svart.sql": "93e947d8a98dec5bfedaa3a3fca82d7c77f157b63243cb4c72dfdfee8b18c73f",
   "272_avtaler.sql": "231ed4ce4340ad0c2b068a84fea8f9cc97bcce0afde7261e179122afacd2f972",
   "273_avtaler_ett_varsel_per_frist.sql": "4fb61a4f1a80c9d33879aab1f769ef387c95f56995dc7eabba534d0dba8e5ffd",
-  "274_avvik.sql": "2ac533d293c522f93d56650cee8f66928531214a91a611ca5ab7157bb7605306"
+  "274_avvik.sql": "2ac533d293c522f93d56650cee8f66928531214a91a611ca5ab7157bb7605306",
+  "275_risiko.sql": "156fa3bf094b8e24f8cf4c6918d0306f6216fa0aed95a8195b215e1a5503793e"
 }

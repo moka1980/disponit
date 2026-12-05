@@ -2037,6 +2037,18 @@ export const settOppAvvik = (oppsett, idem) =>
   _muter("/v1/avvik/oppsett", "POST", oppsett,
          idem || nyIdempotensnokkel());
 
+// 275: RISIKOVURDERING OG VERNERUNDE.
+export const lagreRisiko = (risiko, idem) =>
+  _muter("/v1/risiko", "POST", risiko, idem || nyIdempotensnokkel());
+
+export const settRisikostatus = (risikoId, kropp, idem) =>
+  _muter(`/v1/risiko/${encodeURIComponent(risikoId)}/status`, "POST",
+         kropp, idem || nyIdempotensnokkel());
+
+export const skrivRisikogjennomgang = (kropp, idem) =>
+  _muter("/v1/risiko/gjennomgang", "POST", kropp,
+         idem || nyIdempotensnokkel());
+
 export const lukkHmsfunn = (funnId, kropp, idem) =>
   _muter(`/v1/hms/funn/${encodeURIComponent(funnId)}/lukk`,
          "POST", kropp, idem || nyIdempotensnokkel());

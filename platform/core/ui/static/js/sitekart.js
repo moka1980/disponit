@@ -412,6 +412,9 @@ const BASISRUTER = [
   // behandler. Kundens enkle side oppå HMS- og avviksmottaket (`hms`
   // lenger ned er modulflaten for det samme registeret).
   { nokkel: "avvik", scope: "decisions:read" },
+  // 275: RISIKOVURDERING OG VERNERUNDE — rett etter Avvik: det ene er
+  // det som gikk galt, det andre det som kan gå galt.
+  { nokkel: "risiko", scope: "decisions:read" },
   // M-18 (103): onboardingløpene. MODULFLATE bak `decisions:read` —
   // scopet API-et bak flaten krever (`GET /v1/onboarding` i RUTESCOPE).
   //
