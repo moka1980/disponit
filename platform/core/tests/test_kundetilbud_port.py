@@ -184,14 +184,22 @@ def _henvendelse_fra(tenant, adresse):
     from db.pg import koble
     m = koble(MIGRATOR_DSN)
     try:
+        from db import kryptering
         _sett_kontekst(m, tenant)
+        key_id, dek = kryptering.hent_eller_opprett_aktiv_dek(m, tenant)
+        emne, n_emne = kryptering.krypter(dek, {"t": "Re: Tilbud"}, tenant,
+                                          key_id)
+        kropp, n_kropp = kryptering.krypter(dek, {"t": "Ja takk."}, tenant,
+                                            key_id)
         m.execute(
             "INSERT INTO henvendelse (tenant, henvendelse_id, kanal,"
-            " ekstern_ref, mottatt, avsender_hash, opprettet_av)"
+            " ekstern_ref, mottatt, avsender_hash, emne_kryptert,"
+            " kropp_kryptert, nonce_emne, nonce_kropp, key_id, opprettet_av)"
             " VALUES (%s,%s,'epost',%s, now() + interval '1 minute',%s,"
-            " 'test')",
+            " %s,%s,%s,%s,%s,'test')",
             (tenant, uuid.uuid4(), "ref-" + secrets.token_hex(6),
-             hashlib.sha256(adresse.encode()).hexdigest()))
+             hashlib.sha256(adresse.encode()).hexdigest(), emne, kropp,
+             n_emne, n_kropp, key_id))
         m.commit()
     finally:
         m.close()
