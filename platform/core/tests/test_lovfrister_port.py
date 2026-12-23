@@ -150,8 +150,12 @@ def test_profilen_gir_nettopp_de_riktige_pliktene(klient, fast_dag,
             "aksjonaerregisteroppgave", "skattemelding_selskap",
             "arsregnskap", "forskuddsskatt_selskap"} <= nokler
     assert not nokler & {"forskuddsskatt_enk", "skattemelding_enk"}
-    assert all(f["registrert"] and f["status"] == "apen"
-               for f in d["frister"])
+    # BASEN REGISTRERER FRA DEN EKTE DATOEN (238), mens flaten her regner
+    # fra `fast_dag`. En katalogfrist mellom de to står på lista, men er
+    # alt forbi og blir ikke lagt inn — porten gjelder de som ligger foran.
+    foran = [f for f in d["frister"] if f["frist"] >= _idag().isoformat()]
+    assert foran
+    assert all(f["registrert"] and f["status"] == "apen" for f in foran)
     # Fristene står i M-21 — der varslene og kvitteringen bor.
     plikter = klient.get("/v1/plikt", cookies=c).json()["plikter"]
     assert len(plikter) == d["nye"]
@@ -169,7 +173,10 @@ def test_profilen_gir_nettopp_de_riktige_pliktene(klient, fast_dag,
     assert len(klient.get("/v1/plikt", cookies=c).json()["plikter"]) == len(
         plikter)
 
-    # … men en ny frist i katalogen kommer med.
+    # … men en ny frist i katalogen kommer med. Telleren måles som ØKNING:
+    # frister mellom `fast_dag` og den ekte datoen står alt som «nye» på
+    # flaten uten at basen legger dem inn (se over).
+    for_ = klient.get("/v1/lovfrister", cookies=c).json()["nye_i_katalogen"]
     ec, eh = _eier()
     r = klient.post("/v1/plattform/pliktkatalog/frist", cookies=ec,
                     headers=eh, json={"nokkel": "mva_termin",
@@ -177,7 +184,7 @@ def test_profilen_gir_nettopp_de_riktige_pliktene(klient, fast_dag,
                                       "frist": "2027-12-20"})
     assert r.status_code == 200, r.text
     assert klient.get("/v1/lovfrister", cookies=c).json()[
-        "nye_i_katalogen"] == 1
+        "nye_i_katalogen"] == for_ + 1
     r = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
         "orgnummer": "923609016", "orgform": "AS", "mva": True,
         "ansatte": True, "kilde": "brreg"})
@@ -691,8 +698,10 @@ def test_bransjen_avgjor_pliktene(klient, fast_dag, ren_katalog):
         assert r.status_code == 200, r.text
         d = r.json()
         assert d["profil"]["naeringskode"] == naering
-        # Det flaten viser, er det basen registrerte.
-        assert all(f["registrert"] for f in d["frister"])
+        # Det flaten viser, er det basen registrerte — fra den ekte
+        # datoen og framover (238; flaten regner her fra `fast_dag`).
+        assert all(f["registrert"] for f in d["frister"]
+                   if f["frist"] >= _idag().isoformat())
         return {f["nokkel"] for f in d["frister"]}
 
     elektriker = nokler("43.210", True)

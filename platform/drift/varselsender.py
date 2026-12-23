@@ -40,6 +40,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import smtplib
 import ssl
 import sys
@@ -126,6 +127,9 @@ def _locale(sprak: str) -> dict:
     return json.loads(sti.read_text(encoding="utf-8"))
 
 
+_ISODATO = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+
+
 def rendre(tekster: dict, nokkel: str, parametre: dict) -> str:
     """Nøkkel + parametre → setning. Ukjent nøkkel gir nøkkelen selv.
 
@@ -135,7 +139,11 @@ def rendre(tekster: dict, nokkel: str, parametre: dict) -> str:
     """
     s = tekster.get(nokkel, nokkel)
     for k, v in (parametre or {}).items():
-        s = s.replace("{" + str(k) + "}", str(v))
+        # En dato fra basen (2026-12-06) vises som ellers i Disponit —
+        # samme regel som portalen har (`flater/varsler.js`).
+        d = _ISODATO.fullmatch(str(v))
+        s = s.replace("{" + str(k) + "}",
+                      f"{d[3]}.{d[2]}.{d[1]}" if d else str(v))
     return s
 
 
