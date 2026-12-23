@@ -1,0 +1,24 @@
+{
+  "bestatt": true,
+  "krav_id": "m21-suite-v1",
+  "maalt": {
+    "andel_exitkode": 0,
+    "andel_feilet": 0,
+    "andel_hoppet": 0,
+    "andel_tester": 23,
+    "suite_exitkode": 0,
+    "tester_feilet": 0,
+    "tester_hoppet": 0,
+    "tester_totalt": 5793
+  },
+  "oppsett": {
+    "andel_filer": [
+      "platform/core/tests/test_m21_pliktregister.py"
+    ],
+    "bevisrot_sha256": "8625940abb4d503e567975fef5cf5719f9f3174f424cfde8b6ab285a2556f9e1",
+    "commit": "c2f8fd2bffa62a6cdc87ca251e937a1decbcaeba",
+    "modul": "m21_avtalefrist",
+    "vert": "cloud-server-10605510"
+  },
+  "ts": "2026-12-23T21:17:57.205917+00:00"
+}
