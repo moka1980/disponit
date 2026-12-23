@@ -531,9 +531,9 @@ function visFirma(hoved, ctx) {
               t(`ui.firma.rolle.${id}`));
           })),
         invitasjonsdel(ctx)),
-      identitetsdel(ctx),
       // Fanenavnet er ETT ord; hva som godkjennes, står i fanen.
       godkjenningsregelDel(ctx, "ui.firma.godkjenning"),
+      identitetsdel(ctx),
       kidel(ctx),
       eksportdel(ctx),
       abonnementsdel(ctx)));
