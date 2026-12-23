@@ -51,7 +51,9 @@ const SIDE_FOR_ART = { pliktfrist: "lovfrister", fristoversikt: "lovfrister",
   // 272: varselet om siste dag for oppsigelse går til Avtaler.
   lisensutlop: "avtaler",
   // 274: «et avvik er meldt» går til Avvik.
-  avvik_meldt: "avvik" };
+  avvik_meldt: "avvik",
+  // 277: «fristen for tiltaket er ute» går til Risiko.
+  risikotiltak_forfalt: "risiko" };
 
 // -> { rute, side } eller null. `side: true` = uten ressurs_id i adressen.
 export function ruteFor(v) {

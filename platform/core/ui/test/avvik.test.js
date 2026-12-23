@@ -289,3 +289,59 @@ test("utskriften: alle avvikene med det som ble gjort, i ett dokument", async ()
   assert.ok(await vent(() => h.querySelectorAll(".vakt-treff").length === 3));
   assert.ok(!document.body.classList.contains("lf-skriver"));
 });
+
+test("avviket blir et forslag i risikovurderingen — uten meldingens ord når det er vernet", async (t0) => {
+  const { visRisiko } = await import("../static/js/flater/risiko.js");
+  const R = (n) => t(`ui.risiko.${n}`);
+  // Risiko-siden leser sitt eget register; resten svarer som før.
+  const forrige = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) =>
+    (String(url).split("?")[0] === "/v1/risiko" && !opts.method
+      ? ok({ risikoer: [], gjennomganger: [], firma: null })
+      : forrige(url, opts));
+  t0.after(() => { globalThis.fetch = forrige; });
+  const forslagFra = async (avvik, c = ctx()) => {
+    KLAR = true; AVVIK = [avvik]; POSTER.length = 0;
+    const h = nyHoved();
+    seksjonsfaner(h);
+    visAvvik(h, c);
+    assert.ok(await vent(() => h.querySelector(".vakt-treff")));
+    const k = knapp(h, S("til_risiko"));
+    if (!k) return null;
+    window.location.hash = "";
+    k.click();
+    assert.equal(window.location.hash, "#/risiko");
+    // Risiko-siden tegnes av ruteren; her tegner vi den selv.
+    const r = nyHoved();
+    seksjonsfaner(r);
+    visRisiko(r, c);
+    assert.ok(await vent(() => r.querySelector("#ri-fare")));
+    return r;
+  };
+  // NAVNGITT: stedet og beskrivelsen følger med, vurderingen gjør hun selv.
+  let r = await forslagFra(A());
+  assert.equal(r.querySelector("#ri-omrade").value, "Lageret");
+  assert.equal(r.querySelector("#ri-fare").value, "Stigen gled på vått gulv.");
+  assert.equal(r.querySelector("#ri-s").value, "");
+  assert.equal(r.querySelector("#ri-k").value, "");
+  assert.ok(r.textContent.includes(R("fra_avvik")));
+  assert.equal(POSTER.length, 0, "ingenting lagres før hun har lest over");
+  // BRUKT ÉN GANG: neste gang siden åpnes, er skjemaet tomt.
+  const igjen = nyHoved();
+  seksjonsfaner(igjen);
+  visRisiko(igjen, ctx());
+  assert.ok(await vent(() => igjen.querySelector("#ri-fare")));
+  assert.equal(igjen.querySelector("#ri-omrade").value, "");
+  assert.ok(!igjen.textContent.includes(R("fra_avvik")));
+  // ANONYMT og VARSEL: bare stedet.
+  r = await forslagFra(A({ melderform: "anonym", melder_navn: null }));
+  assert.equal(r.querySelector("#ri-omrade").value, "Lageret");
+  assert.equal(r.querySelector("#ri-fare").value, "");
+  r = await forslagFra(A({ avvikstype: "varsel" }));
+  assert.equal(r.querySelector("#ri-fare").value, "");
+  // UTEN SKRIVETILGANG, eller uten tjenesten Risiko: ingen knapp.
+  assert.equal(await forslagFra(A(), ctx([...ANSATT, "security:read"])), null);
+  assert.equal(await forslagFra(A(),
+    { ...ctx(), tjenester: ["avvik", "lovfrister"] }), null);
+  assert.ok(await forslagFra(A(), { ...ctx(), tjenester: ["avvik", "risiko"] }));
+});

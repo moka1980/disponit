@@ -54,16 +54,33 @@ function felt(id, ledetekst, kontroll, hjelp) {
       : null);
 }
 
+// Det Avvik la igjen da lederen trykket «Legg inn i risikovurderingen» på
+// et avvik. I MINNET, ikke i nettleserens lager (samme form som
+// tilbudsutkastet fra Kundeservice): stedet og beskrivelsen skal ikke bli
+// liggende etter at fanen er lukket. Hentes ÉN gang.
+let fraAvvik = null;
+export function leggIgjenRisikoforslag(forslag) {
+  fraAvvik = forslag && typeof forslag === "object" ? { ...forslag } : null;
+}
+function hentForslag() {
+  const f = fraAvvik;
+  fraAvvik = null;
+  return f;
+}
+
 // SKJEMAET — for en ny risiko og for å endre en som finnes (`r`).
-function skjema(r, ferdig, feil, avbryt) {
+// `forslag` fyller ut stedet og faren i et NYTT skjema; sannsynlighet og
+// konsekvens velger hun fortsatt selv.
+function skjema(r, ferdig, feil, avbryt, forslag) {
   const p = r ? `ri-${r.risiko_id}` : "ri";
   const inp = (id, attr = {}) => el("input", { id, class: "felt-inp",
     autocomplete: "off", ...attr });
   const fare = el("textarea", { id: `${p}-fare`, class: "felt-inp", rows: "2",
     required: "", maxlength: "500" });
-  fare.value = r ? r.fare : "";
+  const fra = !r && forslag ? forslag : null;
+  fare.value = r ? r.fare : String((fra && fra.fare) || "").slice(0, 500);
   const omrade = inp(`${p}-omrade`, { required: "", maxlength: "120",
-    value: r ? r.omrade : "" });
+    value: r ? r.omrade : String((fra && fra.omrade) || "").slice(0, 120) });
   const velg = (id, art, verdi) => {
     const s = el("select", { id, class: "felt-inp", required: "" });
     // INGEN FORHÅNDSVALGT VERDI: et standardsvar hun ikke la merke til,
@@ -120,6 +137,9 @@ function skjema(r, ferdig, feil, avbryt) {
   }
   const f = el("form", { class: `kv-skjema lev-skjema av-skjema${
     r ? " av-inline" : ""}`, novalidate: "" },
+    // ALLE ANSATTE LESER RISIKOVURDERINGEN. Det som kom fra et avvik, må
+    // hun lese over før det lagres — et navn hører ikke hjemme her.
+    fra ? el("p", { class: "melding", text: t("ui.risiko.fra_avvik") }) : null,
     r ? null : el("p", { class: "muted", text: t("ui.risiko.ny_ingress") }),
     r ? null : hurtig,
     felt(`${p}-fare`, "ui.risiko.hva", fare, "ui.risiko.hva_hjelp"),
@@ -368,6 +388,8 @@ export function visRisiko(hoved, ctx) {
       .find((f) => f.textContent.trim() === tittel)?.click();
   };
   const hent = () => hentJson("/v1/risiko");
+  // Forslaget fra Avvik står i skjemaet til det er lagret.
+  let forslag = skriver ? hentForslag() : null;
 
   const tegn = (d, tekst, fane) => {
     const alle = d.risikoer || [];
@@ -423,8 +445,11 @@ export function visRisiko(hoved, ctx) {
             : "ui.risiko.ingen_leser") }),
         alle.length ? skrivUt() : null),
       skriver ? seksjon("ny", t("ui.risiko.fane.ny"), skjema(null,
-        () => hent().then((ny) => tegn(ny, t("ui.risiko.lagt_til"),
-          t("ui.risiko.fane.risikoer"))).catch((e) => feil(e)), feil))
+        () => {
+          forslag = null;
+          return hent().then((ny) => tegn(ny, t("ui.risiko.lagt_til"),
+            t("ui.risiko.fane.risikoer"))).catch((e) => feil(e));
+        }, feil, null, forslag))
         : null,
       seksjon("gjennomgang", t("ui.risiko.fane.gjennomgang"), sistlinje,
         skriver ? gjennomgangskjema((svar) => hent().then((ny) => tegn(ny,
@@ -442,7 +467,7 @@ export function visRisiko(hoved, ctx) {
     kvittering.textContent = tekst || "";
     if (tekst) meldLive(tekst);
     // Uten risikoer er skjemaet det lederen skal se.
-    const maal = fane || (!alle.length && skriver
+    const maal = fane || ((forslag || !alle.length) && skriver
       ? t("ui.risiko.fane.ny") : null);
     if (maal) setTimeout(() => visFane(maal), 0);
   };

@@ -113,6 +113,9 @@ class Reapresultat:
     katalogvarsel_feilet: bool = False
     regelvarsel: int = 0
     regelvarsel_feilet: bool = False
+    #: Antall varsler om risikotiltak som er gått over fristen (277).
+    risikovarsel: int = 0
+    risikovarsel_feilet: bool = False
 
 
 def kjor(conn, *, grense: int = BATCHGRENSE,
@@ -123,7 +126,7 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
          lovfristgrense: int = LOVFRISTGRENSE,
          ukesbrev_naa=None, forfalt_naa=None,
          velkomst_naa=None, katalog_naa=None,
-         regel_naa=None) -> Reapresultat:
+         regel_naa=None, risiko_naa=None) -> Reapresultat:
     """Én reaperkjøring: evidensfristene først, så kandidatdatagrensen,
     så e-postdatagrensen (088). Overlapp er trygt uten lås i alle tre:
     funksjonene bruker `FOR UPDATE SKIP LOCKED`, så to samtidige
@@ -310,4 +313,21 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.regelvarsel_feilet = True
+    # 277: RISIKOTILTAK OVER FRISTEN. Administratorene får ett varsel per
+    # tiltak, dagen etter. Døra køer bare på dagtid, og hendelsen er
+    # fristen selv — et gjenspill er en no-op.
+    try:
+        if risiko_naa is None:
+            n = conn.execute("SELECT risiko_koe_forfalt()").fetchone()[0]
+        else:
+            n = conn.execute("SELECT risiko_koe_forfalt(500, %s)",
+                             (risiko_naa,)).fetchone()[0]
+        conn.commit()
+        r.risikovarsel = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.risikovarsel_feilet = True
     return r

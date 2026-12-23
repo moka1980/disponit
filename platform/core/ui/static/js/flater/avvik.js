@@ -23,6 +23,8 @@ import { ApiFeil, UautorisertFeil, hentJson, sendAvvik, settOppAvvik,
          registrerTiltak, settHmskrav } from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode, medStatus } from "./felles.js";
+import { leggIgjenRisikoforslag } from "./risiko.js";
+import { harTjeneste } from "../sitekart.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 export const dato = (iso) =>
@@ -262,6 +264,24 @@ function avvikskort(a, ctx, sammendrag, handling) {
       hva.focus();
     });
     rad.append(skriv);
+  }
+  // AVVIKET VAR ÉN HENDELSE; FAREN ER DER FORTSATT. Ett trykk tar stedet
+  // og beskrivelsen med til «Ny risiko», der hun velger sannsynlighet og
+  // konsekvens selv. Er avviket anonymt eller et varsel om kritikkverdige
+  // forhold, følger bare stedet med: risikovurderingen leses av alle
+  // ansatte, og meldingens ord kan peke på den som skrev dem.
+  if (kan(ctx, "bestilling:opprett") && harTjeneste(ctx, "risiko")) {
+    const til = el("button", { type: "button", class: "knapp liten",
+      text: t("ui.avvik.til_risiko"),
+      "aria-label": `${t("ui.avvik.til_risiko")}: ${
+        t(`ui.avvik.type.${a.avvikstype}`)}, ${a.sted}` });
+    til.addEventListener("click", () => {
+      const vernet = a.melderform === "anonym" || a.avvikstype === "varsel";
+      leggIgjenRisikoforslag({ omrade: a.sted || "",
+        fare: vernet ? "" : (a.beskrivelse || "") });
+      window.location.hash = "#/risiko";
+    });
+    rad.append(til);
   }
   if (rad.children.length) kort.append(rad);
   kort.append(under);

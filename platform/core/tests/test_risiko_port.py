@@ -6,7 +6,10 @@ ansatt i samme firma — og et annet firma ved siden av.
 MUTASJONER SOM DREPER DISSE: la `POST /v1/risiko` gå på `decisions:read`,
 ta tenantleddet ut av `risiko_liste`, la «utført» gå uten tiltak, la en
 fjernet risiko lagres på nytt, la et gjentatt kall kvittere ut fristen
-én gang til, ta `risiko` ut av katalogen.
+én gang til, ta `risiko` ut av katalogen. For 277: varsle om natten,
+varsle hver kjøring, varsle et tiltak som er utført eller ikke skrevet,
+varsle en ansatt som ikke er administrator, la kallet stå ukalt i
+`evidensreaper.kjor`.
 """
 from __future__ import annotations
 
@@ -207,3 +210,117 @@ def test_tekstene_finnes_paa_begge_spraak():
             assert sprak[f"ui.risiko.konsekvens.{n}"]
     assert {k for k in nb if k.startswith("ui.risiko.")} == {
         k for k in en if k.startswith("ui.risiko.")}
+
+
+# ---------------------------------------------------------------------------
+# 277: varselet når fristen for et tiltak er gått ut
+# ---------------------------------------------------------------------------
+
+def _risikovarsler(tenant):
+    from db.pg import koble, sett_kontekst
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, tenant, "sys", "risikotest")
+        return m.execute(
+            "SELECT b.sub, v.ressurs_id, v.hendelse, v.parametre::text,"
+            "       v.epost_status"
+            "  FROM varsel v JOIN brukeridentitet b"
+            "    ON b.bruker_id = v.bruker_id"
+            " WHERE v.tenant = %s AND v.art = 'risikotiltak_forfalt'"
+            " ORDER BY v.id", (tenant,)).fetchall()
+    finally:
+        m.rollback()
+        m.close()
+
+
+@pg
+def test_tiltak_over_fristen_varsler_administratoren_en_gang(klient, app):
+    from drift import evidensreaper
+
+    from .test_lovfrister_port import _idag, _klokka
+    from .test_outbox_bestilling import _reaperkobling
+    tenant, c, h = _kunde()
+    _bid, _ac, _ah = _ansatt(tenant)
+    nabo, c2, h2 = _kunde()
+    # Ingen av firmaene har en rad i `firma` — som eldre tenanter (190).
+    naa = _klokka(12)
+    idag = _idag()
+
+    def dag(n):
+        return (idag + datetime.timedelta(days=n)).isoformat()
+
+    def ny(c_, h_, **over):
+        r = _lagre(klient, c_, h_, **over)
+        assert r.status_code == 200, r.text
+        return r.json()["risiko_id"]
+
+    forfalt = ny(c, h, fare="Fall fra stillas", omrade="Byggeplassen",
+                 tiltak="Montere rekkverk.", ansvarlig="Ola",
+                 frist=dag(-1))
+    # DISSE SKAL IKKE VARSLES: fristen er ikke ute, tiltaket er utført,
+    # tiltaket er ikke skrevet, fristen gikk ut for lenge siden, og
+    # risikoen er fjernet.
+    ny(c, h, fare="Støy", tiltak="Hørselvern.", frist=dag(0))
+    utfort = ny(c, h, fare="Løft", tiltak="Løftebord.", frist=dag(-2))
+    assert klient.post(f"/v1/risiko/{utfort}/status",
+                       json={"status": "utfort", "dato": dag(-1)},
+                       cookies=c, headers=_ny(h)).status_code == 200
+    ny(c, h, fare="Kjemikalier", frist=dag(-1))
+    ny(c, h, fare="Brann", tiltak="Slokkeapparat.", frist=dag(-30))
+    fjernet = ny(c, h, fare="Alenearbeid", tiltak="Alarm.", frist=dag(-1))
+    assert klient.post(f"/v1/risiko/{fjernet}/status",
+                       json={"status": "fjernet"},
+                       cookies=c, headers=_ny(h)).status_code == 200
+    # Nabofirmaet har sitt eget, og skal bare høre om det.
+    naborisiko = ny(c2, h2, fare="Trusler", omrade="Butikken",
+                    tiltak="Opplæring.", frist=dag(-3))
+
+    rp, _rolle = _reaperkobling()
+    try:
+        # Om natten: ingenting.
+        res = evidensreaper.kjor(rp, risiko_naa=_klokka(3))
+        assert not res.risikovarsel_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert _risikovarsler(tenant) == []
+        res = evidensreaper.kjor(rp, risiko_naa=naa)
+        assert not res.risikovarsel_feilet and res.risikovarsel >= 2
+        # Fem minutter senere: samme tilstand, ingen nye.
+        evidensreaper.kjor(rp, risiko_naa=naa
+                           + datetime.timedelta(minutes=5))
+    finally:
+        rp.close()
+
+    varsler = _risikovarsler(tenant)
+    assert [(v[0], v[1], v[2]) for v in varsler] == [
+        (f"{tenant}-admin", f"risiko:{forfalt}", dag(-1))], varsler
+    assert json.loads(varsler[0][3]) == {
+        "fare": "Fall fra stillas", "omrade": "Byggeplassen",
+        "ansvarlig": "Ola",
+        "frist": (idag - datetime.timedelta(days=1)).strftime("%d.%m.%Y")}
+    assert varsler[0][4] == "koet"
+    assert [(v[0], v[1]) for v in _risikovarsler(nabo)] == [
+        (f"{nabo}-admin", f"risiko:{naborisiko}")]
+    # Hun ser det under Varsler, med tekst på begge språk.
+    mine = [v for v in klient.get("/v1/varsel", cookies=c).json()["varsler"]
+            if v["art"] == "risikotiltak_forfalt"]
+    assert len(mine) == 1
+    assert mine[0]["tekstnokkel"] == "varsel.risikotiltak_forfalt"
+    for sprak in ("nb", "en"):
+        tekst = json.loads((ROT / "locales" / f"{sprak}.json").read_text(
+            encoding="utf-8"))["varsel.risikotiltak_forfalt"]
+        for n in ("{fare}", "{omrade}", "{frist}", "{ansvarlig}"):
+            assert n in tekst
+
+    # EN NY FRIST ER EN NY HENDELSE: flyttes fristen og går ut igjen,
+    # kommer det ett varsel til — og bare ett.
+    r = _lagre(klient, c, h, risiko_id=forfalt, fare="Fall fra stillas",
+               omrade="Byggeplassen", tiltak="Montere rekkverk.",
+               ansvarlig="Ola", frist=dag(-2))
+    assert r.status_code == 200, r.text
+    rp, _rolle = _reaperkobling()
+    try:
+        for _ in range(2):
+            evidensreaper.kjor(rp, risiko_naa=naa)
+    finally:
+        rp.close()
+    assert [v[2] for v in _risikovarsler(tenant)] == [dag(-1), dag(-2)]
