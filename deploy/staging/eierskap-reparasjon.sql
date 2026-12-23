@@ -122,6 +122,9 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'risiko_sett_status(text,uuid,text,date,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'risiko_gjennomganger(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'risiko_gjennomgang_ny(text,uuid,date,text,text,text,text)', 'disponit_m37_claimer'),
+    -- 277: varselet når fristen for et tiltak er gått ut.
+    ('FUNCTION', 'risiko_forfalt_for_tenant(text,date)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'risiko_koe_forfalt(integer,timestamp with time zone)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_profil(text,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_sett_profil(text,text,text[],text[],text[],boolean,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'vakt_treff(text,text,integer)', 'disponit_m37_claimer'),
