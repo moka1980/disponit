@@ -551,6 +551,8 @@ test("varsler om treff og frister går til siden — uten ressurs-id i adressen"
       { rute: "oversikt", side: true });
     assert.equal(ruteFor({ art: "pliktfrist" }).rute, "lovfrister");
     assert.equal(ruteFor({ art: "motpart_endret" }).rute, "kundevakt");
+    assert.deepEqual(ruteFor({ art: "risikotiltak_forfalt",
+      ressurs_id: "risiko:r-1" }), { rute: "risiko", side: true });
     assert.deepEqual(ruteFor({ art: "attestering_venter" }),
       { rute: "policyadmin", side: false });
     assert.equal(ruteFor({ art: "noe_annet" }), null);
