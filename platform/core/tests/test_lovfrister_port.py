@@ -173,7 +173,10 @@ def test_profilen_gir_nettopp_de_riktige_pliktene(klient, fast_dag,
     assert len(klient.get("/v1/plikt", cookies=c).json()["plikter"]) == len(
         plikter)
 
-    # … men en ny frist i katalogen kommer med.
+    # … men en ny frist i katalogen kommer med. Telleren måles som ØKNING:
+    # frister mellom `fast_dag` og den ekte datoen står alt som «nye» på
+    # flaten uten at basen legger dem inn (se over).
+    for_ = klient.get("/v1/lovfrister", cookies=c).json()["nye_i_katalogen"]
     ec, eh = _eier()
     r = klient.post("/v1/plattform/pliktkatalog/frist", cookies=ec,
                     headers=eh, json={"nokkel": "mva_termin",
@@ -181,7 +184,7 @@ def test_profilen_gir_nettopp_de_riktige_pliktene(klient, fast_dag,
                                       "frist": "2027-12-20"})
     assert r.status_code == 200, r.text
     assert klient.get("/v1/lovfrister", cookies=c).json()[
-        "nye_i_katalogen"] == 1
+        "nye_i_katalogen"] == for_ + 1
     r = klient.post("/v1/lovfrister", cookies=c, headers=h, json={
         "orgnummer": "923609016", "orgform": "AS", "mva": True,
         "ansatte": True, "kilde": "brreg"})
