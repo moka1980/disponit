@@ -980,12 +980,16 @@ def test_invariant_forpass_stanset_ordinaer_sending(migrator, monkeypatch):
     # den egne except-grenen ville de to sveipene delt skjebne — og en
     # feil i den nyeste modulen ville gjort den eldstes varsler tause.
     # Plikten står med frist om fem døgn, så M-21s punkter 30 og 7 er nådd
-    # mens 1 ikke er det — to varsler, ikke tre. Tallet er valgt slik med
-    # vilje: en rigg der ALLE punktene fyrte kunne ikke skilt «forpasset
-    # kjørte» fra «forpasset kjørte delvis».
+    # mens 1 ikke er det. De to passerte punktene gir ETT varsel (276),
+    # og hvert sitt anker — ankrene er det som skiller «forpasset kjørte»
+    # fra «forpasset kjørte delvis».
+    assert migrator.execute(
+        "SELECT count(*) FROM pliktvarsel_sendt WHERE tenant=%s",
+        (ten,)).fetchone()[0] == 2, \
+        "M-22s forpass rev med seg M-21s — de deler transaksjon"
     assert migrator.execute(
         "SELECT count(*) FROM varsel WHERE tenant=%s AND art='pliktfrist'",
-        (ten,)).fetchone()[0] == 2, \
+        (ten,)).fetchone()[0] == 1, \
         "M-22s forpass rev med seg M-21s — de deler transaksjon"
     migrator.rollback()
 

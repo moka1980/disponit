@@ -332,9 +332,10 @@ def test_tiden_lukker_ingenting(migrator):
         assert status == "apen", \
             "sveipen lukket en frist — tiden skal ikke kunne lukke noe"
         # …og den forfalte plikten ble faktisk VARSLET: alle tre punktene
-        # er passert, så alle tre fyrer. En port der ingenting skjedde
-        # ville bestått uten å ha målt noe.
-        assert len(_varsler(migrator, ten)) == 3
+        # er passert, så alle tre er ankret — mot ETT varsel (276). En
+        # port der ingenting skjedde ville bestått uten å ha målt noe.
+        assert len(_ankre(migrator, ten)) == 3
+        assert len(_varsler(migrator, ten)) == 1
     finally:
         c.close()
         v.close()
@@ -346,18 +347,28 @@ def test_tiden_lukker_ingenting(migrator):
 
 @pg
 def test_invariant_varsel_duplisert_per_varslingspunkt(migrator):
-    """TRE SVEIP PÅ SAMME TILSTAND → ETT VARSEL PER PUNKT.
+    """TRE SVEIP PÅ SAMME TILSTAND → ETT VARSEL PER FRIST (276).
 
     En frist nærmer seg over mange sveip — timeren går hvert femte minutt
     — og et varsel per kjøring ville gjort varselet til støy folk lærer
     seg å overse. Da forsvinner de viktige med dem.
 
+    276 strammer regelen ett hakk til, etter #696s mønster for M-22: en
+    plikt som registreres sent, med flere passerte punkter i SAMME
+    periode, skal gi ÉN melding — ikke tre like. Det mest presserende
+    passerte punktet gir varselet; de andre passerte punktene ankres
+    mot det samme varselet, så de er brukt opp og kan ikke fyre senere.
+    Punkter som ennå ikke er nådd, varsles som før når dagen kommer.
+
     Fristen ligger fem døgn fram, så punktene 30 og 7 er nådd og 1 er det
     ikke. Det er med vilje: en port der ALLE punktene fyrer kan ikke
-    skille «ett per punkt» fra «ett per plikt».
+    skille «ett per punkt» fra «ett per plikt», og en port der INGEN er
+    passert kan ikke måle samlingen 276 krever.
 
     MUTASJONEN SOM DREPER DENNE: fjern `NOT EXISTS`-leddet mot
-    `pliktvarsel_sendt` i sveipen, eller `dogn_for` fra ankerets PK.
+    `pliktvarsel_sendt` i sveipen, eller `dogn_for` fra ankerets PK, eller
+    276-grenen som ankrer et innhentet punkt mot det mest presserende
+    punktets varsel.
     """
     ten = _tenantnavn("idem")
     eier = _bruker(migrator, ten)
@@ -368,14 +379,16 @@ def test_invariant_varsel_duplisert_per_varslingspunkt(migrator):
             "punktene 30 og 7 er nådd, 1 er det ikke"
         assert _sveip_her(v, migrator, ten) == 0
         assert _sveip_her(v, migrator, ten) == 0
+        # 276: ÉN melding, ikke to. Det mest presserende punktet (7) ga
+        # varselet; 30 ble ankret mot det samme.
         varsler = _varsler(migrator, ten)
-        assert len(varsler) == 2, varsler
-        assert {r[0] for r in varsler} == {str(pid)}
-        # Ett anker per punkt, og hvert anker peker på SITT varsel.
+        assert len(varsler) == 1, varsler
+        assert varsler[0][0] == str(pid)
+        # Ett anker per punkt — men BEGGE peker på det SAMME varselet.
         ankre = _ankre(migrator, ten)
         assert sorted(a[1] for a in ankre) == [7, 30]
-        assert len({a[3] for a in ankre}) == 2, \
-            "to ankre peker på samme varsel"
+        assert len({a[3] for a in ankre}) == 1, \
+            "de to ankrene peker ikke på samme varsel"
     finally:
         c.close()
         v.close()
@@ -392,11 +405,12 @@ def test_neste_forekomst_far_sitt_eget_varsel(migrator):
     neste — og idempotensen ville blitt taushet.
 
     Riggen er den ekte situasjonen: en månedlig plikt som er TO DØGN
-    FOR SENT. Alle tre punktene er passert, så første sveip køer tre
-    varsler. Så kvitteres forekomsten ut, og fristen ruller til 28 døgn
-    fram — der 30-punktet er nådd med det samme, mens 7 og 1 ikke er
-    det. Neste sveip køer derfor NØYAKTIG ett nytt varsel: samme plikt,
-    samme punkt, en annen frist i nøkkelen.
+    FOR SENT. Alle tre punktene er passert, så første sveip ankrer tre
+    (men samler dem til ETT varsel — 276). Så kvitteres forekomsten ut,
+    og fristen ruller til 28 døgn fram — der 30-punktet er nådd med det
+    samme, mens 7 og 1 ikke er det. Neste sveip ankrer derfor NØYAKTIG
+    ett nytt punkt, og det får sitt eget nye varsel: samme plikt, samme
+    punkt, en annen frist i nøkkelen.
 
     MUTASJONEN SOM DREPER DENNE: ta `frist_ts` ut av
     `pliktvarsel_sendt`s PK og ut av sveipens anti-join — da ville 30-
@@ -575,9 +589,11 @@ def test_varsel_og_anker_er_samme_transaksjon(migrator):
         assert _ankre(migrator, ten) == [], \
             "et anker overlevde en rullet sveip — uten sitt varsel"
         # …og etter rollbacken er tilstanden uendret, så en ny sveip gjør
-        # nøyaktig det samme arbeidet om igjen.
+        # nøyaktig det samme arbeidet om igjen. 276: ett VARSEL for de to
+        # passerte punktene, men ANKRE for begge — så idempotens-leddet
+        # (NOT EXISTS) står på hvert punkt for seg.
         assert _sveip_her(v, migrator, ten) == 2
-        assert len(_varsler(migrator, ten)) == 2
+        assert len(_varsler(migrator, ten)) == 1
         assert len(_ankre(migrator, ten)) == 2
     finally:
         c.close()
@@ -1092,7 +1108,8 @@ def test_enumsplicen_er_gronn_mot_BEBODD_varseltabell(migrator):
         " (%s,%s,'attestering_venter','policyutkast',%s,'r','x')",
         (ten, eier, "u-" + secrets.token_hex(4)))
     migrator.commit()
-    assert len(_varsler(migrator, ten)) == 3, "tabellen er ikke bebodd"
+    # 276: de tre passerte punktene er samlet til ETT pliktvarsel.
+    assert len(_varsler(migrator, ten)) == 1, "tabellen er ikke bebodd"
 
     sql = MIGRASJON.read_text(encoding="utf-8")
     blokk = sql[sql.index("-- 6. Varselenumene"):]
