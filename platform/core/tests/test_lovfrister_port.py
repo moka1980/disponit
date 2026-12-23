@@ -150,8 +150,12 @@ def test_profilen_gir_nettopp_de_riktige_pliktene(klient, fast_dag,
             "aksjonaerregisteroppgave", "skattemelding_selskap",
             "arsregnskap", "forskuddsskatt_selskap"} <= nokler
     assert not nokler & {"forskuddsskatt_enk", "skattemelding_enk"}
-    assert all(f["registrert"] and f["status"] == "apen"
-               for f in d["frister"])
+    # BASEN REGISTRERER FRA DEN EKTE DATOEN (238), mens flaten her regner
+    # fra `fast_dag`. En katalogfrist mellom de to står på lista, men er
+    # alt forbi og blir ikke lagt inn — porten gjelder de som ligger foran.
+    foran = [f for f in d["frister"] if f["frist"] >= _idag().isoformat()]
+    assert foran
+    assert all(f["registrert"] and f["status"] == "apen" for f in foran)
     # Fristene står i M-21 — der varslene og kvitteringen bor.
     plikter = klient.get("/v1/plikt", cookies=c).json()["plikter"]
     assert len(plikter) == d["nye"]
@@ -691,8 +695,10 @@ def test_bransjen_avgjor_pliktene(klient, fast_dag, ren_katalog):
         assert r.status_code == 200, r.text
         d = r.json()
         assert d["profil"]["naeringskode"] == naering
-        # Det flaten viser, er det basen registrerte.
-        assert all(f["registrert"] for f in d["frister"])
+        # Det flaten viser, er det basen registrerte — fra den ekte
+        # datoen og framover (238; flaten regner her fra `fast_dag`).
+        assert all(f["registrert"] for f in d["frister"]
+                   if f["frist"] >= _idag().isoformat())
         return {f["nokkel"] for f in d["frister"]}
 
     elektriker = nokler("43.210", True)

@@ -332,9 +332,10 @@ def test_tiden_lukker_ingenting(migrator):
         assert status == "apen", \
             "sveipen lukket en frist — tiden skal ikke kunne lukke noe"
         # …og den forfalte plikten ble faktisk VARSLET: alle tre punktene
-        # er passert, så alle tre fyrer. En port der ingenting skjedde
-        # ville bestått uten å ha målt noe.
-        assert len(_varsler(migrator, ten)) == 3
+        # er passert, så alle tre er ankret — mot ETT varsel (276). En
+        # port der ingenting skjedde ville bestått uten å ha målt noe.
+        assert len(_ankre(migrator, ten)) == 3
+        assert len(_varsler(migrator, ten)) == 1
     finally:
         c.close()
         v.close()
