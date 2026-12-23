@@ -273,6 +273,22 @@ def test_rendre_viser_ukjent_nokkel_i_stedet_for_tomhet():
         == "varsel.finnes.ikke"
 
 
+def test_rendre_viser_datoer_som_i_portalen():
+    """Eier 5/12: e-posten sa «2026-12-06», portalen «06.12.2026». Samme
+    regel begge steder: en ren ISO-dato vises norsk, alt annet står urørt —
+    også et tidsstempel og en dato inne i en lengre verdi."""
+    tekster = {"k": "Frist {frist}, {n} dager, {ts}, {ref}"}
+    assert varselsender.rendre(tekster, "k", {
+        "frist": "2026-12-06", "n": 7, "ts": "2026-12-06T10:00:00Z",
+        "ref": "sak 2026-12-06"}) \
+        == "Frist 06.12.2026, 7 dager, 2026-12-06T10:00:00Z, sak 2026-12-06"
+    # Den ekte fristteksten, med parametrene sveipen skriver (096).
+    nb = varselsender._locale("nb")
+    tekst = varselsender.rendre(nb, "varsel.pliktfrist", {
+        "tittel": "MVA-melding", "dogn_for": 7, "frist": "2026-12-06"})
+    assert "06.12.2026" in tekst and "2026-12-06" not in tekst, tekst
+
+
 # ---------------------------------------------------------------------------
 # SPRÅKET. Løftet er mottakerens språk der hun har valgt, og installasjonens
 # der hun ikke har. Innboksen har alltid holdt den første halvdelen — den
