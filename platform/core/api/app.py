@@ -3793,6 +3793,21 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def kundetilbud_oppsett(request: Request) -> Response:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
+    # 280: beredskapslista — hvem firmaet ringer når noe går galt.
+    from . import beredskap as beredskapmodul
+
+    def beredskap_les(request: Request) -> Response:
+        return beredskapmodul.les_endepunkt(tjeneste, request)
+
+    def beredskap_lagre(request: Request) -> Response:
+        return beredskapmodul.lagre_endepunkt(tjeneste, request)
+
+    def beredskap_slett(request: Request) -> Response:
+        return beredskapmodul.slett_endepunkt(tjeneste, request)
+
+    def beredskap_gjennomgang(request: Request) -> Response:
+        return beredskapmodul.gjennomgang_endepunkt(tjeneste, request)
+
     # 279: personvernforespørsler — kundens enkle side oppå M-30.
     from . import gdpr as gdprmodul
 
@@ -5140,6 +5155,11 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        # 280: den faste stien FØR `{punkt_id}`-stien.
+        Route("/v1/beredskap", beredskap_les, methods=["GET"]),
+        Route("/v1/beredskap", beredskap_lagre, methods=["POST"]),
+        Route("/v1/beredskap/gjennomgang", beredskap_gjennomgang, methods=["POST"]),
+        Route("/v1/beredskap/{punkt_id:uuid}/slett", beredskap_slett, methods=["POST"]),
         Route("/v1/gdpr", gdpr_les, methods=["GET"]),
         Route("/v1/gdpr", gdpr_registrer, methods=["POST"]),
         Route("/v1/gdpr/{sak_id:uuid}/svar", gdpr_svar, methods=["POST"]),
@@ -6921,6 +6941,10 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/beredskap"): "decisions:read",
+    ("POST", "/v1/beredskap"): "bestilling:opprett",
+    ("POST", "/v1/beredskap/gjennomgang"): "bestilling:opprett",
+    ("POST", "/v1/beredskap/{punkt_id:uuid}/slett"): "bestilling:opprett",
     ("GET",  "/v1/gdpr"): "security:read",
     ("POST", "/v1/gdpr"): "bestilling:opprett",
     ("POST", "/v1/gdpr/{sak_id:uuid}/svar"): "bestilling:opprett",

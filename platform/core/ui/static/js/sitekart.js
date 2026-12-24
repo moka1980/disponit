@@ -424,6 +424,9 @@ const BASISRUTER = [
   // ikke noe hver ansatt skal lese. (`personvern` lenger ned er M-30s
   // fagregister.)
   { nokkel: "gdpr", scope: "security:read" },
+  // 280: BEREDSKAPSLISTA — hvem firmaet ringer når noe går galt. Alle
+  // ansatte leser den. (`kontinuitet` lenger ned er M-35s register.)
+  { nokkel: "beredskap", scope: "decisions:read" },
   // M-18 (103): onboardingløpene. MODULFLATE bak `decisions:read` —
   // scopet API-et bak flaten krever (`GET /v1/onboarding` i RUTESCOPE).
   //

@@ -537,6 +537,15 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 280: beredskapslista.
+export const hentBeredskap = () => hentJson("/v1/beredskap");
+export const lagreBeredskap = (punkt, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/beredskap", "POST", punkt, idem);
+export const slettBeredskap = (id, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/beredskap/${encodeURIComponent(id)}/slett`, "POST", {}, idem);
+export const beredskapSettOver = (gjennomgang,
+                                  idem = nyIdempotensnokkel()) =>
+  _muter("/v1/beredskap/gjennomgang", "POST", gjennomgang, idem);
 // 279: personvernforespørsler — den enkle siden.
 export const hentGdpr = () => hentJson("/v1/gdpr");
 export const registrerGdpr = (sak, idem = nyIdempotensnokkel()) =>

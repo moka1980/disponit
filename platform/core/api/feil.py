@@ -134,6 +134,8 @@ FEILVEIER: tuple[Feilvei, ...] = (
     # purres nå (ikke forfalt, purret denne uka, tre ganger alt), eller
     # har fått en påminnelse og kan ikke slettes.
     Feilvei("utestaende_ulovlig_tilstand", 409, ("avvis",), None),
+    # 280: «vi har sett over lista» når lista er tom.
+    Feilvei("beredskap_tom_liste", 409, ("avvis",), None),
     # 278: fakturanummeret finnes alt hos firmaet.
     Feilvei("utestaende_finnes", 409, ("avvis",), None),
     # 103 (M-18): onboardingregisterets doerer og vakter nekter det
