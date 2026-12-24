@@ -112,13 +112,27 @@ LESESCOPE = "security:read"
 
 def liste_endepunkt(tjeneste, request):
     """GET /v1/invitasjoner — `security:read` (se modulens topp)."""
-    from .app import _rid, kanonisk_json
-    from .policyadmin_http import _browserkontekst, _med_conn
+    from . import kjerne
+    from .app import _autentiser, _rid, kanonisk_json
+    from .policyadmin_http import (_Avbrudd, _feil, _gjenopprett_kontekst,
+                                   _med_conn)
     rid = _rid(request)
 
     def kjor(conn):
-        tenant, _bid = _browserkontekst(tjeneste, request, conn, rid,
-                                        LESESCOPE)
+        # EN LESING KREVER IKKE CSRF. Ruten sto bak `_browserkontekst`, som
+        # er skriveveienes dør (økt + CSRF). Nettleseren sender aldri
+        # CSRF-hodet på en GET, så lista svarte `csrf_ugyldig` til hver
+        # eneste administrator, og siden svelget feilen: «hvem har jeg
+        # invitert» ble aldri vist. Porten gikk grønn fordi den sendte
+        # hodet selv. Samme dør som `epost_kilde._leseauth_epost`.
+        try:
+            auth = _autentiser(tjeneste, request, conn, rid, LESESCOPE)
+        except kjerne.Feilsvar as f:
+            raise _Avbrudd(_feil(f.kode, rid))
+        tenant = auth.tenant
+        conn.rollback()
+        _gjenopprett_kontekst(
+            conn, tenant, auth.token_id.split("sesjon:", 1)[-1], rid)
         rader = conn.execute(
             "SELECT token_hash, roller, opprettet_av, opprettet, utloper,"
             " brukt_ts FROM invitasjon_liste(%s)", (tenant,)).fetchall()

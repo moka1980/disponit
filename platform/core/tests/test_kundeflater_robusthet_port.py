@@ -145,3 +145,25 @@ def test_administratoren_faar_aldri_500(klient, app, monkeypatch):
             if r.status_code >= 500 and r.status_code != 503:
                 feil.append((metode, mal, repr(kropp)[:40], r.status_code))
     assert not feil, feil
+
+
+@pg
+def test_ingen_leserute_krever_csrf(klient, app, monkeypatch):
+    """Nettleseren sender CSRF-hodet bare når den skriver. En leserute som
+    likevel krever det, svarer 403 til hver bruker, og siden som leser
+    den står tom (målt 24/12: lista over invitasjoner på Firma-siden).
+    Gjelder HVER GET i rutetabellen, ikke bare kundetjenestene."""
+    import socket
+
+    from api.app import RUTESCOPE
+
+    def _stengt(*a, **k):
+        raise OSError("nettet er stengt i denne porten")
+    monkeypatch.setattr(socket, "create_connection", _stengt)
+
+    _tenant, c, _h = _kunde()
+    maler = sorted(s for (m, s) in RUTESCOPE if m == "GET")
+    assert len(maler) > 200, len(maler)
+    krever = [mal for mal in maler
+              if "csrf" in klient.get(_sti(mal), cookies=c).text.lower()]
+    assert not krever, krever
