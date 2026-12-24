@@ -500,10 +500,11 @@ export function visKundetilbud(hoved, ctx) {
     const s = d.sammendrag || {};
     const feil = (e) => {
       if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
-      kvittering.textContent = t(e instanceof ApiFeil && e.status === 409
-        ? "ui.kundetilbud.feil.tilstand" : "ui.kundetilbud.feil.generell");
-      meldLive(kvittering.textContent);
-      tegn(d);
+      // Meldingen går GJENNOM tegningen: `tegn` setter kvitteringslinja,
+      // og en melding satt før den ble visket ut i samme øyeblikk (målt
+      // 25/12: «serveren sa nei» sto aldri på skjermen).
+      tegn(d, t(e instanceof ApiFeil && e.status === 409
+        ? "ui.kundetilbud.feil.tilstand" : "ui.kundetilbud.feil.generell"));
     };
     const handling = (lofte, ok) => lofte.then((ny) => tegn(ny, ok))
       .catch(feil);
