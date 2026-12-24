@@ -3857,6 +3857,15 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def pa_ki_test(request: Request) -> Response:
         return kimodul.test_endepunkt(tjeneste, request)
 
+    # Firmaets navn og organisasjonsnummer, rettet av firmaet selv.
+    def firma_identitet(request: Request) -> Response:
+        from . import firmaidentitet
+        return firmaidentitet.les_endepunkt(tjeneste, request)
+
+    def firma_identitet_sett(request: Request) -> Response:
+        from . import firmaidentitet
+        return firmaidentitet.sett_endepunkt(tjeneste, request)
+
     def firma_ki(request: Request) -> Response:
         return kimodul.firma_les_endepunkt(tjeneste, request)
 
@@ -5119,6 +5128,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/ki", pa_ki, methods=["GET"]),
         Route("/v1/plattform/ki", pa_ki_sett, methods=["POST"]),
         Route("/v1/plattform/ki/test", pa_ki_test, methods=["POST"]),
+        Route("/v1/firma/identitet", firma_identitet, methods=["GET"]),
+        Route("/v1/firma/identitet", firma_identitet_sett,
+              methods=["POST"]),
         Route("/v1/firma/ki", firma_ki, methods=["GET"]),
         Route("/v1/firma/ki", firma_ki_sett, methods=["POST"]),
         Route("/v1/ki/svarutkast/{henvendelse_id:uuid}",
@@ -6878,6 +6890,8 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/plattform/ki"): "policy:read",
     ("POST", "/v1/plattform/ki"): "policy:read",
     ("POST", "/v1/plattform/ki/test"): "policy:read",
+    ("GET",  "/v1/firma/identitet"): "decisions:read",
+    ("POST", "/v1/firma/identitet"): "firma:avslutt",
     ("GET",  "/v1/firma/ki"): "policy:read",
     ("POST", "/v1/firma/ki"): "firma:avslutt",
     ("POST", "/v1/ki/svarutkast/{henvendelse_id:uuid}"):

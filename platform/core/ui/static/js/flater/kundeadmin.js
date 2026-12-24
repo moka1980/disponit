@@ -2,7 +2,8 @@ import { el, sett } from "../dom.js";
 import { t } from "../i18n.js";
 import { flateHode } from "./felles.js";
 import { KUNDEROLLER, modulerFraIder, tenantTelling } from "../plattformdata.js";
-import { hentGodkjenningsregel, settGodkjenningsregel } from "../api.js";
+import { hentFirmaidentitet, hentGodkjenningsregel, settFirmaidentitet,
+         settGodkjenningsregel } from "../api.js";
 import { ApiFeil, UautorisertFeil, loggUt, opprettInvitasjon,
          hentInvitasjoner, siOppAbonnement, hentEksport,
          hentFirmaKi, settFirmaKi,
@@ -435,6 +436,81 @@ export function kidel(ctx) {
   return boks;
 }
 
+// NAVNET OG ORGANISASJONSNUMMERET. Et firma kan registrere seg uten
+// organisasjonsnummer, og før denne delen fantes det ingen vei inn for
+// kunden etterpå — utskriftene (frister, avvik, risiko) sto uten nummer.
+// Bare administratoren (`firma:avslutt`); en tenant uten rad i
+// firmaregisteret ser ikke delen.
+export function identitetsdel(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "fid-t" });
+  boks.hidden = true;
+  if (!new Set(ctx.scopes || []).has("firma:avslutt")) return boks;
+  const tegn = (d, tekst) => {
+    if (!d || d.registrert !== true) return;
+    const navn = el("input", { id: "fid-navn", class: "felt-inp",
+      required: "", maxlength: "200", autocomplete: "organization",
+      value: d.navn || "" });
+    const org = el("input", { id: "fid-org", class: "felt-inp",
+      inputmode: "numeric", autocomplete: "off", maxlength: "11",
+      "aria-describedby": "fid-org-h", value: d.orgnummer || "" });
+    const melding = el("p", { class: "melding", role: "status",
+      text: tekst || "" });
+    const knapp = el("button", { type: "submit", class: "knapp primar",
+      text: t("ui.firma.identitet.lagre") });
+    const si = (nokkel, node) => {
+      melding.textContent = t(nokkel);
+      meldLive(melding.textContent);
+      node?.setAttribute("aria-invalid", "true");
+      node?.focus();
+    };
+    const f = el("form", { class: "kv-skjema lev-skjema", novalidate: "" },
+      el("div", { class: "felt" },
+        el("label", { for: "fid-navn", text: t("ui.firma.identitet.navn") }),
+        navn),
+      el("div", { class: "felt" },
+        el("label", { for: "fid-org", text: t("ui.firma.identitet.orgnr") }),
+        org,
+        el("p", { id: "fid-org-h", class: "hjelpetekst",
+          text: t("ui.firma.identitet.orgnr_hjelp") })),
+      el("div", { class: "knapperad" }, knapp), melding);
+    f.addEventListener("submit", (ev) => {
+      ev.preventDefault();
+      if (knapp.disabled) return;
+      navn.removeAttribute("aria-invalid");
+      org.removeAttribute("aria-invalid");
+      const n = navn.value.trim();
+      const nr = org.value.replace(/\s+/g, "");
+      if (!n) return si("ui.firma.identitet.feil.navn", navn);
+      if (nr && !/^[0-9]{9}$/.test(nr)) {
+        return si("ui.firma.identitet.feil.orgnr", org);
+      }
+      knapp.disabled = true;
+      return settFirmaidentitet({ navn: n, orgnummer: nr || null })
+        .then((ny) => {
+          const ok = t("ui.firma.identitet.lagret");
+          tegn(ny, ok);
+          meldLive(ok);
+        })
+        .catch((e) => {
+          knapp.disabled = false;
+          if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+          // 400 = ni sifre som ikke er et organisasjonsnummer.
+          if (e && e.status === 400) {
+            si("ui.firma.identitet.feil.orgnr", org);
+          } else si("ui.firma.identitet.feil.generell");
+        });
+    });
+    sett(boks,
+      el("h2", { id: "fid-t", text: t("ui.firma.identitet.tittel") }),
+      el("p", { class: "muted", text: t("ui.firma.identitet.tekst") }), f);
+    boks.hidden = false;
+  };
+  hentFirmaidentitet().then((d) => tegn(d)).catch((e) => {
+    if (e instanceof UautorisertFeil) ctx.paaUautorisert?.();
+  });
+  return boks;
+}
+
 // KUNDENS «FIRMA» (eier 1/12: «ryddig dashboard for kunden … enkel å
 // bruke»). Den gamle flaten under forteller om moduler, plattformløfter og
 // planlagte integrasjoner — vårt språk, og ingenting kunden kan GJØRE noe
@@ -457,6 +533,7 @@ function visFirma(hoved, ctx) {
         invitasjonsdel(ctx)),
       // Fanenavnet er ETT ord; hva som godkjennes, står i fanen.
       godkjenningsregelDel(ctx, "ui.firma.godkjenning"),
+      identitetsdel(ctx),
       kidel(ctx),
       eksportdel(ctx),
       abonnementsdel(ctx)));
