@@ -123,7 +123,8 @@ def test_katalogen_er_plattformeierens(klient):
     # 279: + personvernforespørsler (den enkle siden).
     # 280: + beredskapslista.
     # 281: + jobber (den enkle siden oppå prosjektregisteret).
-    assert len(r.json()["tjenester"]) == 72
+    # 282: + kontosjekk (den enkle siden oppå kontoregisteret).
+    assert len(r.json()["tjenester"]) == 73
 
 
 @pg
@@ -192,7 +193,7 @@ def test_plattformeieren_ser_alt(klient):
     ec, _eh = _eier()
     s = klient.get("/v1/sesjon", cookies=ec).json()
     assert s["plattformeier"] is True
-    assert len(s["tjenester"]) == 72
+    assert len(s["tjenester"]) == 73
     # Ikke klar for kunder — men eieren må kunne prøve den.
     assert klient.get("/v1/kunnskap", cookies=ec).status_code == 200
     _t, c, _h = _kunde()

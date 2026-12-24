@@ -3793,6 +3793,18 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def kundetilbud_oppsett(request: Request) -> Response:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
+    # 282: kontosjekk — kundens enkle side oppå kontoregisteret (M-42).
+    from . import kontosjekk as kontosjekkmodul
+
+    def kontosjekk_les(request: Request) -> Response:
+        return kontosjekkmodul.les_endepunkt(tjeneste, request)
+
+    def kontosjekk_oppgi(request: Request) -> Response:
+        return kontosjekkmodul.oppgi_endepunkt(tjeneste, request)
+
+    def kontosjekk_kontrollert(request: Request) -> Response:
+        return kontosjekkmodul.kontrollert_endepunkt(tjeneste, request)
+
     # 281: jobber — kundens enkle side oppå prosjektregisteret (M-25).
     from . import jobber as jobbermodul
 
@@ -5176,6 +5188,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        Route("/v1/kontosjekk", kontosjekk_les, methods=["GET"]),
+        Route("/v1/kontosjekk", kontosjekk_oppgi, methods=["POST"]),
+        Route("/v1/kontosjekk/{oppgave_id:uuid}/kontrollert", kontosjekk_kontrollert, methods=["POST"]),
         Route("/v1/jobber", jobber_les, methods=["GET"]),
         Route("/v1/jobber", jobber_registrer, methods=["POST"]),
         Route("/v1/jobber/{jobb_id:uuid}/milepaeler", jobber_milepaeler, methods=["POST"]),
@@ -6968,6 +6983,9 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/kontosjekk"): "okonomi:read",
+    ("POST", "/v1/kontosjekk"): "bestilling:opprett",
+    ("POST", "/v1/kontosjekk/{oppgave_id:uuid}/kontrollert"): "bestilling:opprett",
     ("GET",  "/v1/jobber"): "okonomi:read",
     ("POST", "/v1/jobber"): "bestilling:opprett",
     ("POST", "/v1/jobber/{jobb_id:uuid}/milepaeler"): "bestilling:opprett",

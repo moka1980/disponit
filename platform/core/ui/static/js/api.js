@@ -537,6 +537,14 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 282: kontosjekk — den enkle siden oppå kontoregisteret.
+export const hentKontosjekk = () => hentJson("/v1/kontosjekk");
+export const forKontosjekk = (konto, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/kontosjekk", "POST", konto, idem);
+export const kontosjekkKontrollert = (oppgaveId, kontroll,
+                                      idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/kontosjekk/${encodeURIComponent(oppgaveId)}/kontrollert`,
+         "POST", kontroll, idem);
 // 281: jobber — den enkle siden oppå prosjektregisteret.
 export const hentJobber = () => hentJson("/v1/jobber");
 export const registrerJobb = (jobb, idem = nyIdempotensnokkel()) =>

@@ -62,6 +62,9 @@ _EGNE = (
     # 281: jobber — kundens enkle side oppå prosjektregisteret (M-25).
     # (`prosjekt` over er M-25s fagregister.)
     "jobber",
+    # 282: kontosjekk — kundens enkle side oppå kontoregisteret (M-42).
+    # (`kontovakt` over er M-42s fagregister.)
+    "kontosjekk",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})
