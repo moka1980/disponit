@@ -3793,6 +3793,24 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def kundetilbud_oppsett(request: Request) -> Response:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
+    # 279: personvernforespørsler — kundens enkle side oppå M-30.
+    from . import gdpr as gdprmodul
+
+    def gdpr_les(request: Request) -> Response:
+        return gdprmodul.les_endepunkt(tjeneste, request)
+
+    def gdpr_registrer(request: Request) -> Response:
+        return gdprmodul.registrer_endepunkt(tjeneste, request)
+
+    def gdpr_svar(request: Request) -> Response:
+        return gdprmodul.svar_endepunkt(tjeneste, request)
+
+    def gdpr_avslaa(request: Request) -> Response:
+        return gdprmodul.avslaa_endepunkt(tjeneste, request)
+
+    def gdpr_forleng(request: Request) -> Response:
+        return gdprmodul.forleng_endepunkt(tjeneste, request)
+
     # 278: utestående — ubetalte fakturaer med varsel og påminnelse.
     from . import utestaende as utestaendemodul
 
@@ -5122,6 +5140,11 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        Route("/v1/gdpr", gdpr_les, methods=["GET"]),
+        Route("/v1/gdpr", gdpr_registrer, methods=["POST"]),
+        Route("/v1/gdpr/{sak_id:uuid}/svar", gdpr_svar, methods=["POST"]),
+        Route("/v1/gdpr/{sak_id:uuid}/avslaa", gdpr_avslaa, methods=["POST"]),
+        Route("/v1/gdpr/{sak_id:uuid}/forleng", gdpr_forleng, methods=["POST"]),
         # 278: de faste stiene FØR `{faktura_id}`-stiene.
         Route("/v1/utestaende", utestaende_les, methods=["GET"]),
         Route("/v1/utestaende", utestaende_lagre, methods=["POST"]),
@@ -6898,6 +6921,11 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/gdpr"): "security:read",
+    ("POST", "/v1/gdpr"): "bestilling:opprett",
+    ("POST", "/v1/gdpr/{sak_id:uuid}/svar"): "bestilling:opprett",
+    ("POST", "/v1/gdpr/{sak_id:uuid}/avslaa"): "bestilling:opprett",
+    ("POST", "/v1/gdpr/{sak_id:uuid}/forleng"): "bestilling:opprett",
     ("GET",  "/v1/utestaende"): "decisions:read",
     ("POST", "/v1/utestaende"): "bestilling:opprett",
     ("POST", "/v1/utestaende/oppsett"): "bestilling:opprett",

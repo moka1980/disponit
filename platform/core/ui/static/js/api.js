@@ -537,6 +537,18 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 279: personvernforespørsler — den enkle siden.
+export const hentGdpr = () => hentJson("/v1/gdpr");
+export const registrerGdpr = (sak, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/gdpr", "POST", sak, idem);
+export const svarGdpr = (id, svar, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/gdpr/${encodeURIComponent(id)}/svar`, "POST", { svar }, idem);
+export const avslaaGdpr = (id, begrunnelse, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/gdpr/${encodeURIComponent(id)}/avslaa`, "POST",
+         { begrunnelse }, idem);
+export const forlengGdpr = (id, begrunnelse, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/gdpr/${encodeURIComponent(id)}/forleng`, "POST",
+         { begrunnelse }, idem);
 // 278: utestående — ubetalte fakturaer med varsel og påminnelse.
 export const hentUtestaende = () => hentJson("/v1/utestaende");
 export const lagreUtestaende = (faktura, idem = nyIdempotensnokkel()) =>

@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "utestaende", "avtaler", "avvik", "risiko", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "utestaende", "avtaler", "avvik", "risiko", "gdpr", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -615,6 +615,18 @@ function kortstatus(n, ctx) {
       const forfalte = Number((d.sammendrag || {}).forfalte) || 0;
       return { antall: forfalte,
         tekst: forfalte ? "ui.start.forfalte" : "ui.start.ingen_forfalte" };
+    });
+  }
+  if (n === "gdpr") {
+    // 279: forespørsler som venter på svar. Bare administratoren ser dem.
+    if (!(ctx.scopes || []).includes("security:read")) return null;
+    return hentJson("/v1/gdpr").then((d) => {
+      const s = d.sammendrag || {};
+      if (s.over_fristen) {
+        return { antall: s.over_fristen, tekst: "ui.start.over_fristen" };
+      }
+      return { antall: s.apne || 0,
+        tekst: s.apne ? "ui.start.venter_svar" : "ui.start.ingen_venter" };
     });
   }
   if (n === "risiko") {

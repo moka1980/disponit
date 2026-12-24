@@ -419,6 +419,11 @@ const BASISRUTER = [
   // 275: RISIKOVURDERING OG VERNERUNDE — rett etter Avvik: det ene er
   // det som gikk galt, det andre det som kan gå galt.
   { nokkel: "risiko", scope: "decisions:read" },
+  // 279: PERSONVERNFORESPØRSLER — den enkle siden oppå M-30. Bak
+  // `security:read` som registeret selv: hvem som har bedt om innsyn, er
+  // ikke noe hver ansatt skal lese. (`personvern` lenger ned er M-30s
+  // fagregister.)
+  { nokkel: "gdpr", scope: "security:read" },
   // M-18 (103): onboardingløpene. MODULFLATE bak `decisions:read` —
   // scopet API-et bak flaten krever (`GET /v1/onboarding` i RUTESCOPE).
   //
