@@ -197,8 +197,12 @@ def test_jobben_hele_veien_med_fristene_i_frister(klient, app):
         "bortfalt", "bortfalt", "bortfalt", "lukket", "lukket"]
     # En avsluttet jobb tar ikke imot mer.
     assert post(f"/v1/jobber/{jid}/arbeid", arbeid).status_code in (400, 409)
+    # Et trykk til på «ferdig» er registerets stille ja — og rører ingen
+    # frist.
+    foer = _frister(tenant)
     assert post(f"/v1/jobber/{jid}/ferdig",
-                {"merknad": "Igjen"}).status_code in (400, 409)
+                {"merknad": "Igjen"}).status_code == 200
+    assert _frister(tenant) == foer and jobb(jid)["aktiv"] is False
 
     # UTEN PRIS OG MILEPÆLER går også: bare fristen i Frister.
     r = post("/v1/jobber", {"kunde": "Per", "navn": "Befaring",
