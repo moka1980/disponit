@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "utestaende", "jobber", "kontosjekk", "avtaler", "avvik", "risiko", "gdpr", "ansatte", "moter", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "utestaende", "jobber", "kontosjekk", "avtaler", "avvik", "risiko", "gdpr", "ansatte", "moter", "brevmaler", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -654,6 +654,14 @@ function kortstatus(n, ctx) {
       return { antall: s.gjenstaar || 0,
         tekst: s.gjenstaar ? "ui.start.steg_gjenstaar"
           : "ui.start.alt_gjort" };
+    });
+  }
+  if (n === "brevmaler") {
+    // 287: hvor mange maler firmaet har.
+    return hentJson("/v1/brevmaler").then((d) => {
+      const s = d.sammendrag || {};
+      if (!s.maler) return { oppsett: true };
+      return { antall: s.maler, tekst: "ui.start.maler_klare" };
     });
   }
   if (n === "moter") {

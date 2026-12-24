@@ -3794,6 +3794,17 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
     # 283: ny ansatt — sjekklista når noen begynner.
+    from . import brevmaler as brevmalmodul
+
+    def brevmaler_les(request: Request) -> Response:
+        return brevmalmodul.les_endepunkt(tjeneste, request)
+
+    def brevmaler_lagre(request: Request) -> Response:
+        return brevmalmodul.lagre_endepunkt(tjeneste, request)
+
+    def brevmaler_arkiver(request: Request) -> Response:
+        return brevmalmodul.arkiver_endepunkt(tjeneste, request)
+
     from . import moter as motermodul
 
     def moter_les(request: Request) -> Response:
@@ -5220,6 +5231,10 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        # 287: maler — firmaets egne brev.
+        Route("/v1/brevmaler", brevmaler_les, methods=["GET"]),
+        Route("/v1/brevmaler", brevmaler_lagre, methods=["POST"]),
+        Route("/v1/brevmaler/{mal_id:uuid}/arkiver", brevmaler_arkiver, methods=["POST"]),
         # 286: møter og referat.
         Route("/v1/moter", moter_les, methods=["GET"]),
         Route("/v1/moter", moter_ny, methods=["POST"]),
@@ -7026,6 +7041,9 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/brevmaler"): "decisions:read",
+    ("POST", "/v1/brevmaler"): "bestilling:opprett",
+    ("POST", "/v1/brevmaler/{mal_id:uuid}/arkiver"): "bestilling:opprett",
     ("GET",  "/v1/moter"): "decisions:read",
     ("POST", "/v1/moter"): "bestilling:opprett",
     ("POST", "/v1/moter/{mote_id:uuid}/oppgave"): "bestilling:opprett",
