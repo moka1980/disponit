@@ -325,7 +325,8 @@ function felt(id, tekst, kontroll, hjelp) {
 // Rammen skjemaene deler: idempotensnøkkel per intensjon, knappelås,
 // feilvisning og gjenlasting.
 function skjemaramme(ctx, last, { skjema, knapp, utfall, send,
-                                  tilbakestill, okNokkel, kvitter }) {
+                                  tilbakestill, okNokkel, kvitter,
+                                  ugyldigNokkel }) {
   // Én nøkkel per intensjon (PR-014 R1): nullstilles når innholdet
   // endres, og ved 4xx — et avvist forsøk har FORBRUKT nøkkelen.
   let idem = null;
@@ -343,9 +344,13 @@ function skjemaramme(ctx, last, { skjema, knapp, utfall, send,
       if (e instanceof UautorisertFeil) { ctx.paaUautorisert(); return; }
       if (e && e.status >= 400 && e.status < 500) idem = null;
       sett(utfall, el("span", { role: "alert",
+        // 400 er skjemaets egen feil, og «prøv igjen» med samme innhold
+        // gir samme svar: si at det er feltene som må rettes.
         text: e && e.status === 409
           ? t("ui.kundeservice.feil.tilstand")
-          : t("ui.kundeservice.feil.generell") }));
+          : e && e.status === 400
+            ? t(ugyldigNokkel || "ui.kundeservice.feil.ugyldig")
+            : t("ui.kundeservice.feil.generell") }));
       return;
     }
     idem = null;
@@ -663,6 +668,7 @@ function stilleSeksjon(ctx, last, kvitter) {
   skjemaramme(ctx, last, {
     skjema, knapp, utfall, kvitter,
     okNokkel: "ui.kundeservice.stille.ok",
+    ugyldigNokkel: "ui.kundeservice.stille.ugyldig",
     send: async (idem) => {
       if (!lastet || lagrer) {
         const e = new Error("stilleregler ikke lastet"); e.status = 409;

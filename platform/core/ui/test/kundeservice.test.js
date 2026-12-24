@@ -564,7 +564,7 @@ test("Måltall: svartid og volum, i ord", async () => {
   visKundeservice(h, ctx());
   await vent(() => h.querySelector(".ks-maaltall") !== null);
   let tekst = h.querySelector(".ks-maaltall").textContent;
-  assert.ok(tekst.includes("Siste 30 døgn: 42 henvendelser inn, 38 besvart."));
+  assert.ok(tekst.includes("Siste 30 døgn: 42 inn, 38 besvart."));
   assert.ok(tekst.includes("Typisk svartid: 3 t 10 min."));
   assert.ok(tekst.includes("6 døgn gammel"));
 
@@ -936,6 +936,39 @@ test("Kundeservice: stille avsendere — liste, legg til sender HELE settet,"
 
   const brudd = await alvorligeBrudd(h);
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+});
+
+test("Kundeservice: en adresse under «Domene» avvises med beskjed om hva"
+  + " som skal rettes, ikke «prøv igjen»", async () => {
+  // Målt i nettleser mot riggen 24/12: serveren svarer 400, og skjemaet
+  // sa «Noe gikk galt. Prøv igjen.» — samme innhold gir samme svar.
+  SVAR = fullSvar();
+  SVAR["/v1/kundeservice/stilleregler"] = REGLER;
+  const opprinnelig = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => {
+    if (url.split("?")[0] === "/v1/kundeservice/stilleregler"
+        && opts && opts.method === "POST") {
+      return { ok: false, status: 400,
+               json: async () => ({ feil: "request_feilformet" }) };
+    }
+    return opprinnelig(url, opts);
+  };
+  try {
+    const h = nyHoved();
+    visKundeservice(h, ctx());
+    await vent(() => h.querySelectorAll(".brikkerad .brikke").length === 2);
+    h.querySelector("#ks-stille-monster").value = "per@nordvik.example";
+    const skjema = h.querySelector("#ks-stille-monster").closest("form");
+    skjema.dispatchEvent(new window.Event("submit", { cancelable: true }));
+    const varsler = () => [...h.querySelectorAll('[role="alert"]')]
+      .map((e) => e.textContent);
+    assert.ok(await vent(() => varsler().includes(
+      t("ui.kundeservice.stille.ugyldig")), 400), varsler().join(" | "));
+    assert.notEqual(t("ui.kundeservice.stille.ugyldig"),
+      "ui.kundeservice.stille.ugyldig");
+  } finally {
+    globalThis.fetch = opprinnelig;
+  }
 });
 
 test("Kundeservice: fjern-knappen sender settet UTEN regelen", async () => {
