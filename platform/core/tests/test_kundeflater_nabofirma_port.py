@@ -193,7 +193,7 @@ def _epost(tenant: str, merke: str) -> tuple[str, str]:
 
 @pg
 def test_nabofirmaet_naar_verken_innboks_kunder_eller_vakter(
-        klient, app, register):
+        klient, app, register, request):
     """Det samme for resten av de åpne tjenestene: E-post, Kundeservice,
     kundelista, Kundevakt og de fire vaktene. Vaktene og Kundevakt har
     ingen id i stien — der er det firmaets EGEN profil og egne motparter
@@ -208,6 +208,12 @@ def test_nabofirmaet_naar_verken_innboks_kunder_eller_vakter(
 
     # FIRMA A FYLLER TJENESTENE.
     kilde_id, melding_id = _epost(a, merke)
+    # En aktiv postboks plukkes av HVER innhentingsrunde i basen, også i
+    # de andre portene (målt i CI: runden ga denne kilden sida som var
+    # ment for en annen). Firmaet kobler den fra når målingen er over.
+    request.addfinalizer(lambda: klient.post(
+        f"/v1/epost/kilder/{kilde_id}/deaktiver", json={}, cookies=c,
+        headers=_ny(h)))
     ider = {
         "kilde": kilde_id, "melding": melding_id,
         "henvendelse": post("/v1/kundeservice/henvendelse", {
