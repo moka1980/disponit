@@ -131,7 +131,12 @@ def test_lista_viser_aldri_tokenet(miljo, migrator, klient):
     token = _kall(klient, "/v1/invitasjoner", cookie, csrf,
                   {"roller": ["leser"]}).json()["token"]
 
-    r = _kall(klient, "/v1/invitasjoner", cookie, csrf, metode="GET")
+    # SAMME DØR SOM NETTLESEREN: en GET bærer økten, aldri CSRF-hodet.
+    # Porten sendte hodet selv og sto grønn mens lista svarte
+    # `csrf_ugyldig` til hver administrator i produksjon.
+    from api import sesjon as sesjonmodul
+    r = klient.get("/v1/invitasjoner", cookies={
+        sesjonmodul.C_SESJON: cookie, sesjonmodul.C_CSRF: csrf})
     assert r.status_code == 200, r.text
     tekst = r.text
     assert token not in tekst, "lista lekket råtokenet"
