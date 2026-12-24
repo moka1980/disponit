@@ -9,13 +9,16 @@
 // * «Forespørsler»    — de som venter på svar, med fristen i ord.
 // * «Ny forespørsel»  — tre felt: hva de ber om, hvem, og når den kom.
 // * «Avsluttet»       — det som er besvart eller avslått, med svaret.
+// * «Brudd» (285)     — personopplysninger på avveie: 72 timer til
+//                       Datatilsynet, og hva firmaet kom fram til.
 //
 // FLATEN REGNER INGEN FRISTER. Fristen og dagene som er igjen kommer fra
 // registeret; varselet før fristen ligger i Frister.
 import { el, sett } from "../dom.js";
 import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentGdpr, registrerGdpr, svarGdpr,
-         avslaaGdpr, forlengGdpr } from "../api.js";
+         avslaaGdpr, forlengGdpr, meldGdprbrudd, avgjorGdprbrudd }
+  from "../api.js";
 import { meldLive } from "../komponenter.js";
 import { flateHode, medStatus } from "./felles.js";
 
@@ -206,6 +209,136 @@ function nyttskjema(ctx, ferdig) {
   return f;
 }
 
+// ---------------------------------------------------------------------
+// 285: PERSONVERNBRUDD — 72 timer til Datatilsynet
+// ---------------------------------------------------------------------
+
+const klokke = (lokal) => (lokal
+  ? `${dato(lokal)} kl. ${lokal.slice(11, 16)}` : "");
+const naaLokal = () => {
+  const d = new Date();
+  const to = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${to(d.getMonth() + 1)}-${to(d.getDate())}`
+    + `T${to(d.getHours())}:${to(d.getMinutes())}`;
+};
+
+// Fristen i ord: «41 timer igjen», «under 1 time igjen», «6 timer over».
+export function timetekst(timer) {
+  if (timer < 0) {
+    return t(timer === -1 ? "ui.gdpr.brudd.over_en" : "ui.gdpr.brudd.over")
+      .replace("{n}", String(-timer));
+  }
+  if (timer === 0) return t("ui.gdpr.brudd.under_en");
+  return t(timer === 1 ? "ui.gdpr.brudd.igjen_en" : "ui.gdpr.brudd.igjen")
+    .replace("{n}", String(timer));
+}
+
+function bruddkort(b, i, ctx, handling) {
+  const kort = el("article", { class: "kort vakt-treff" },
+    el("h3", { text: b.hva.length > 80 ? `${b.hva.slice(0, 77)}…` : b.hva }),
+    el("p", { class: "muted", text: [
+      t("ui.gdpr.brudd.oppdaget").replace("{naar}", klokke(b.oppdaget)),
+      t("ui.gdpr.brudd.frist").replace("{naar}", klokke(b.frist)),
+      b.berorte ? t("ui.gdpr.brudd.berorte_linje")
+        .replace("{hvem}", b.berorte) : null]
+      .filter(Boolean).join(" · ") }),
+    b.hva.length > 80 ? el("p", { text: b.hva }) : null);
+  if (b.status !== "apen") {
+    kort.append(
+      el("p", {}, el("strong", { class: `merke ${b.status === "meldt"
+        ? "tillat" : "ukjent"}`,
+      text: t(`ui.gdpr.brudd.status.${b.status}`)
+        .replace("{naar}", klokke(b.avgjort)) })),
+      el("p", {}, el("strong", { text: t("ui.gdpr.brudd.vurdering") }),
+        " ", b.begrunnelse || ""));
+    return kort;
+  }
+  kort.append(el("p", {}, el("strong", {
+    class: `merke ${b.timer_til_frist < 24 ? "stopp" : "unntak"}`,
+    text: timetekst(b.timer_til_frist) })));
+  if (!kan(ctx, "bestilling:opprett")) return kort;
+  const plass = el("div", {});
+  const rad = el("div", { class: "knapperad" });
+  for (const [utfall, klasse] of [["meldt", "knapp liten primar"],
+    ["ikke_meldepliktig", "knapp liten"]]) {
+    const knapp = el("button", { type: "button", class: klasse,
+      text: t(`ui.gdpr.brudd.knapp.${utfall}`) });
+    knapp.addEventListener("click", () => {
+      sett(plass, tekstskjema(`gd-b-${utfall}-${i}`, { sak_id: b.brudd_id },
+        { ledetekst: `ui.gdpr.brudd.${utfall}.ledetekst`,
+          hjelp: `ui.gdpr.brudd.${utfall}.hjelp`,
+          knapp: `ui.gdpr.brudd.${utfall}.lagre`,
+          tom: "ui.gdpr.brudd.tom", ok: `ui.gdpr.brudd.${utfall}.ok`,
+          maks: 2000 },
+        (id, tekst, ok) => handling(avgjorGdprbrudd(id, utfall, tekst), ok),
+        () => { sett(plass); knapp.focus(); }));
+      plass.querySelector("textarea").focus();
+    });
+    rad.append(knapp);
+  }
+  kort.append(rad, plass);
+  return kort;
+}
+
+function bruddskjema(ctx, ferdig) {
+  const naar = el("input", { id: "gd-b-naar", class: "felt-inp",
+    type: "datetime-local", required: "", value: naaLokal(),
+    max: naaLokal(), "aria-describedby": "gd-b-naar-h" });
+  const hva = el("textarea", { id: "gd-b-hva", class: "felt-inp", rows: "3",
+    maxlength: "2000", required: "", "aria-describedby": "gd-b-hva-h" });
+  const berorte = el("input", { id: "gd-b-berorte", class: "felt-inp",
+    autocomplete: "off", maxlength: "500",
+    "aria-describedby": "gd-b-berorte-h" });
+  const melding = el("p", { class: "melding", role: "status" });
+  const knapp = el("button", { type: "submit", class: "knapp primar",
+    text: t("ui.gdpr.brudd.ny.lagre") });
+  const feltet = (id, ledetekst, kontroll, hjelp) =>
+    el("div", { class: "felt" },
+      el("label", { for: id, text: t(ledetekst) }), kontroll,
+      el("p", { id: `${id}-h`, class: "hjelpetekst", text: t(hjelp) }));
+  const f = el("form", { class: "kv-skjema lev-skjema kt-skjema",
+    novalidate: "" },
+  el("h3", { text: t("ui.gdpr.brudd.ny.tittel") }),
+  feltet("gd-b-hva", "ui.gdpr.brudd.ny.hva", hva, "ui.gdpr.brudd.ny.hva_hjelp"),
+  el("div", { class: "kt-to" },
+    feltet("gd-b-naar", "ui.gdpr.brudd.ny.naar", naar,
+      "ui.gdpr.brudd.ny.naar_hjelp"),
+    feltet("gd-b-berorte", "ui.gdpr.brudd.ny.berorte", berorte,
+      "ui.gdpr.brudd.ny.berorte_hjelp")),
+  el("div", { class: "knapperad" }, knapp), melding);
+  f.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    const si = (nokkel, fokus) => {
+      melding.textContent = t(nokkel);
+      meldLive(melding.textContent);
+      fokus.focus();
+    };
+    if (!hva.value.trim()) return si("ui.gdpr.brudd.feil.hva", hva);
+    if (!naar.value || naar.value > naaLokal()) {
+      return si("ui.gdpr.brudd.feil.naar", naar);
+    }
+    knapp.disabled = true;
+    const k = { oppdaget: naar.value, hva: hva.value.trim() };
+    if (berorte.value.trim()) k.berorte = berorte.value.trim();
+    return meldGdprbrudd(k)
+      .then((svar) => ferdig(svar, t(svar.paaminnelse === false
+        ? "ui.gdpr.brudd.ny.ok_uten_frist" : "ui.gdpr.brudd.ny.ok")))
+      .catch((e) => {
+        knapp.disabled = false;
+        if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+        melding.textContent = t(e instanceof ApiFeil && e.status === 400
+          ? "ui.gdpr.brudd.feil.skjema" : "ui.gdpr.feil.generell");
+        meldLive(melding.textContent);
+      });
+  });
+  if (!kan(ctx, "bestilling:opprett")) {
+    for (const x of f.querySelectorAll("input, button, textarea")) {
+      x.disabled = true;
+    }
+  }
+  return f;
+}
+
 export function visGdpr(hoved, ctx) {
   const kvittering = el("p", { class: "muted", role: "status" });
   const liste = el("div", { class: "kpi-kort-liste en-kolonne" });
@@ -243,7 +376,16 @@ export function visGdpr(hoved, ctx) {
         lukket.length ? el("div", { class: "vakt-liste" },
           ...lukket.map((s, i) => sakskort(s, apne.length + i, ctx,
             handling)))
-          : el("p", { text: t("ui.gdpr.ingen_avsluttet") })));
+          : el("p", { text: t("ui.gdpr.ingen_avsluttet") })),
+      // 285: PERSONVERNBRUDD. Egen fane: en annen frist (72 timer), og en
+      // annen mottaker (Datatilsynet).
+      seksjon("brudd", t("ui.gdpr.fane.brudd"),
+        el("p", { text: t("ui.gdpr.brudd.slik") }),
+        (d.brudd || []).length ? el("div", { class: "vakt-liste" },
+          ...(d.brudd || []).map((b, i) => bruddkort(b, i, ctx, handling)))
+          : el("p", { class: "muted", text: t("ui.gdpr.brudd.ingen") }),
+        bruddskjema(ctx, (ny, ok) => tegn(ny, ok,
+          t("ui.gdpr.fane.brudd")))));
     sett(hoved,
       ...flateHode(t("ui.nav.gdpr"), t("ui.gdpr.undertittel")),
       kvittering, liste);

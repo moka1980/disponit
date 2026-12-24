@@ -590,6 +590,13 @@ export const avslaaGdpr = (id, begrunnelse, idem = nyIdempotensnokkel()) =>
 export const forlengGdpr = (id, begrunnelse, idem = nyIdempotensnokkel()) =>
   _muter(`/v1/gdpr/${encodeURIComponent(id)}/forleng`, "POST",
          { begrunnelse }, idem);
+// 285: personvernbrudd — 72 timer.
+export const meldGdprbrudd = (brudd, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/gdpr/brudd", "POST", brudd, idem);
+export const avgjorGdprbrudd = (id, utfall, begrunnelse,
+                                idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/gdpr/brudd/${encodeURIComponent(id)}/avgjor`, "POST",
+         { utfall, begrunnelse }, idem);
 // 278: utestående — ubetalte fakturaer med varsel og påminnelse.
 export const hentUtestaende = () => hentJson("/v1/utestaende");
 export const lagreUtestaende = (faktura, idem = nyIdempotensnokkel()) =>

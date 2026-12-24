@@ -19,7 +19,8 @@ import json
 import pathlib
 import secrets
 
-from .test_api import DSN, MIGRATOR_DSN, app, klient, miljo  # noqa: F401
+from .test_api import (DSN, MIGRATOR_DSN, app, dekker,  # noqa: F401
+                       klient, miljo)
 from .test_avvik_port import _ansatt
 from .test_lovfrister_port import _idag, _idem, _kunde
 from .test_plattform_http import pg
@@ -73,7 +74,8 @@ def test_forespoerselen_hele_veien_med_fristen_i_frister(klient, app):
     r0 = klient.get("/v1/gdpr", cookies=c)
     assert r0.status_code == 200, r0.text
     assert r0.json()["saker"] == []
-    assert r0.json()["sammendrag"] == {"apne": 0, "over_fristen": 0}
+    assert r0.json()["sammendrag"] == {"apne": 0, "over_fristen": 0,
+        "brudd_apne": 0, "brudd_over_fristen": 0}
 
     # FORMEN.
     god = {"type": "innsyn", "hvem": NAVN, "mottatt": _om(-5)}
@@ -101,7 +103,8 @@ def test_forespoerselen_hele_veien_med_fristen_i_frister(klient, app):
     assert s["dogn_til_frist"] == (datetime.date.fromisoformat(frist)
                                    - _idag()).days
     assert klient.get("/v1/gdpr", cookies=c).json()["sammendrag"] == {
-        "apne": 1, "over_fristen": 0}
+        "apne": 1, "over_fristen": 0,
+        "brudd_apne": 0, "brudd_over_fristen": 0}
 
     # FRISTEN STÅR I FRISTER — uten navnet.
     f = _frister(tenant)
@@ -169,13 +172,15 @@ def test_forespoerselen_hele_veien_med_fristen_i_frister(klient, app):
         "avvist", "Bokføringsloven krever at fakturaene beholdes.")
     assert sorted(x[1] for x in _frister(tenant)) == [
         "bortfalt", "bortfalt", "lukket"]
-    assert r.json()["sammendrag"] == {"apne": 0, "over_fristen": 0}
+    assert r.json()["sammendrag"] == {"apne": 0, "over_fristen": 0,
+        "brudd_apne": 0, "brudd_over_fristen": 0}
 
     # OVER FRISTEN teller for seg.
     r = post("/v1/gdpr", {"type": "retting", "hvem": "Per",
                           "mottatt": _om(-40)})
     assert r.status_code == 200, r.text
-    assert r.json()["sammendrag"] == {"apne": 1, "over_fristen": 1}
+    assert r.json()["sammendrag"] == {"apne": 1, "over_fristen": 1,
+        "brudd_apne": 0, "brudd_over_fristen": 0}
     assert sak(r.json()["sak_id"])["dogn_til_frist"] < 0
 
 
@@ -195,3 +200,105 @@ def test_tjenesten_staar_i_katalogen_og_har_tekster():
         for r in RETTIGHETER:
             assert f"ui.gdpr.type.{r}" in tekster, (sprak, r)
             assert f"ui.gdpr.typevalg.{r}" in tekster, (sprak, r)
+
+
+@pg
+@dekker("personvernbrudd_avgjort")
+def test_personvernbruddet_har_72_timer_og_lukkes_med_en_begrunnelse(
+        klient, app):
+    """285: bruddet føres inn med tidspunktet firmaet fikk vite det;
+    fristen er 72 timer etter, regnet av basen, og står i Frister. Det
+    lukkes som meldt eller som ikke meldepliktig — begge med begrunnelse.
+
+    MUTASJONER SOM DREPER DENNE: regn 72 timer fra da det ble ført inn,
+    lukk uten begrunnelse, la naboen avgjøre, la en ansatt lese."""
+    from zoneinfo import ZoneInfo
+    oslo = ZoneInfo("Europe/Oslo")
+    tenant, c, h = _kunde()
+
+    def post(sti, kropp, kake=c, hode=h, idem=None):
+        hoder = _idem(hode)
+        if idem:
+            hoder["Idempotency-Key"] = idem
+        return klient.post(sti, cookies=kake, headers=hoder, json=kropp)
+
+    naa = datetime.datetime.now(oslo).replace(second=0, microsecond=0)
+    oppdaget = naa - datetime.timedelta(hours=10)
+    god = {"oppdaget": oppdaget.strftime("%Y-%m-%dT%H:%M"),
+           "hva": "Sendte lønnsslipp til feil ansatt på e-post.",
+           "berorte": "én ansatt"}
+    for feil in ({**god, "hva": " "}, {**god, "oppdaget": "i går"},
+                 {**god, "oppdaget": (naa + datetime.timedelta(
+                     hours=2)).strftime("%Y-%m-%dT%H:%M")},
+                 {**god, "berorte": "x" * 501}):
+        assert post("/v1/gdpr/brudd", feil).status_code == 400, feil
+
+    nokkel = secrets.token_hex(16)
+    r = post("/v1/gdpr/brudd", god, idem=nokkel)
+    assert r.status_code == 200, r.text
+    bid = r.json()["brudd_id"]
+    assert (r.json()["ny"], r.json()["paaminnelse"]) == (True, True)
+    r2 = post("/v1/gdpr/brudd", god, idem=nokkel)
+    assert (r2.json()["brudd_id"], r2.json()["ny"]) == (bid, False)
+    b = r.json()["brudd"][0]
+    # 72 TIMER FRA DA DE FIKK VITE DET — ikke fra da det ble ført inn.
+    frist = oppdaget + datetime.timedelta(hours=72)
+    assert (b["oppdaget"], b["frist"], b["status"], b["berorte"]) == (
+        god["oppdaget"], frist.strftime("%Y-%m-%dT%H:%M"), "apen",
+        "én ansatt")
+    assert b["timer_til_frist"] in (61, 62)
+    assert r.json()["sammendrag"] == {
+        "apne": 0, "over_fristen": 0, "brudd_apne": 1,
+        "brudd_over_fristen": 0}
+    f = _frister(tenant)
+    assert [(x[0], x[1], x[2]) for x in f] == [
+        ("Personvernbrudd: meld til Datatilsynet eller begrunn", "apen",
+         frist.date().isoformat())], f
+
+    # EN ANSATT ser ikke bruddene; ET ANNET FIRMA kan ikke avgjøre dem.
+    _b, ac, ah = _ansatt(tenant)
+    assert post("/v1/gdpr/brudd", god, ac, ah).status_code == 403
+    nabo, c2, h2 = _kunde()
+    assert klient.get("/v1/gdpr", cookies=c2).json()["brudd"] == []
+    assert post(f"/v1/gdpr/brudd/{bid}/avgjor",
+                {"utfall": "meldt", "begrunnelse": "Kapret"},
+                c2, h2).status_code == 404
+
+    # AVGJØR: utfallet er ett av to, og begrunnelsen er påkrevd.
+    for galt in ({"utfall": "glemt", "begrunnelse": "x"},
+                 {"utfall": "meldt", "begrunnelse": " "},
+                 {"utfall": "meldt"}):
+        assert post(f"/v1/gdpr/brudd/{bid}/avgjor",
+                    galt).status_code == 400, galt
+    r = post(f"/v1/gdpr/brudd/{bid}/avgjor", {
+        "utfall": "meldt",
+        "begrunnelse": "Meldt i Datatilsynets skjema. E-posten er trukket."})
+    assert r.status_code == 200, r.text
+    b = r.json()["brudd"][0]
+    assert (b["status"], b["begrunnelse"], b["timer_til_frist"]) == (
+        "meldt", "Meldt i Datatilsynets skjema. E-posten er trukket.", None)
+    assert b["avgjort"] is not None
+    assert r.json()["sammendrag"]["brudd_apne"] == 0
+    assert [x[1] for x in _frister(tenant)] == ["lukket"]
+    # Et avgjort brudd kan ikke avgjøres igjen.
+    r = post(f"/v1/gdpr/brudd/{bid}/avgjor",
+             {"utfall": "ikke_meldepliktig", "begrunnelse": "Angrer"})
+    assert (r.status_code, r.json()["feil"]) == (
+        409, "personvernbrudd_avgjort")
+
+    # ET GAMMELT BRUDD: over fristen telles for seg — og «ikke
+    # meldepliktig» lukker det med vurderingen.
+    r = post("/v1/gdpr/brudd", {
+        "oppdaget": (naa - datetime.timedelta(hours=80)).strftime(
+            "%Y-%m-%dT%H:%M"), "hva": "Brev sendt til gammel adresse."})
+    assert r.status_code == 200, r.text
+    gammel = next(x for x in r.json()["brudd"] if x["status"] == "apen")
+    assert gammel["timer_til_frist"] in (-9, -8)
+    assert r.json()["sammendrag"]["brudd_over_fristen"] == 1
+    r = post(f"/v1/gdpr/brudd/{gammel['brudd_id']}/avgjor", {
+        "utfall": "ikke_meldepliktig",
+        "begrunnelse": "Brevet kom uåpnet i retur."})
+    assert r.status_code == 200, r.text
+    assert sorted(x["status"] for x in r.json()["brudd"]) == [
+        "ikke_meldepliktig", "meldt"]
+    assert r.json()["sammendrag"]["brudd_over_fristen"] == 0
