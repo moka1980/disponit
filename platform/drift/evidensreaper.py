@@ -116,6 +116,9 @@ class Reapresultat:
     #: Antall varsler om risikotiltak som er gått over fristen (277).
     risikovarsel: int = 0
     risikovarsel_feilet: bool = False
+    #: Antall varsler om fakturaer som er forfalt og ubetalt (278).
+    fakturavarsel: int = 0
+    fakturavarsel_feilet: bool = False
 
 
 def kjor(conn, *, grense: int = BATCHGRENSE,
@@ -126,7 +129,8 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
          lovfristgrense: int = LOVFRISTGRENSE,
          ukesbrev_naa=None, forfalt_naa=None,
          velkomst_naa=None, katalog_naa=None,
-         regel_naa=None, risiko_naa=None) -> Reapresultat:
+         regel_naa=None, risiko_naa=None,
+         faktura_naa=None) -> Reapresultat:
     """Én reaperkjøring: evidensfristene først, så kandidatdatagrensen,
     så e-postdatagrensen (088). Overlapp er trygt uten lås i alle tre:
     funksjonene bruker `FOR UPDATE SKIP LOCKED`, så to samtidige
@@ -330,4 +334,20 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.risikovarsel_feilet = True
+    # 278: FAKTURAER FORFALT OG UBETALT. Administratorene får ett varsel
+    # dagen etter forfall og ett etter fjorten dager. Samme form som 277.
+    try:
+        if faktura_naa is None:
+            n = conn.execute("SELECT utestaende_koe_forfalt()").fetchone()[0]
+        else:
+            n = conn.execute("SELECT utestaende_koe_forfalt(500, %s)",
+                             (faktura_naa,)).fetchone()[0]
+        conn.commit()
+        r.fakturavarsel = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.fakturavarsel_feilet = True
     return r

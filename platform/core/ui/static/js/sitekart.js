@@ -404,6 +404,10 @@ const BASISRUTER = [
   // etter Kundeservice: henvendelsen kommer inn der, tilbudet går ut her.
   // (`tilbud` lenger ned er M-26s register, bak policy og modultoken.)
   { nokkel: "kundetilbud", scope: "decisions:read" },
+  // 278: UTESTÅENDE — fakturaene kundene ikke har betalt. Rett etter
+  // Tilbud: tilbudet går ut der, pengene kommer inn her. (`fordring`
+  // lenger ned er M-23s register, bak policy og purreplan.)
+  { nokkel: "utestaende", scope: "decisions:read" },
   // 272: AVTALER — firmaets løpende avtaler med varsel før siste dag for
   // oppsigelse. Kundens enkle side oppå lisensregisteret (`lisens`
   // lenger opp er modulflaten for det samme registeret).

@@ -50,6 +50,9 @@ _EGNE = (
     "kundetilbud",
     # 275: risikovurdering og vernerunde.
     "risiko",
+    # 278: utestående — ubetalte fakturaer med varsel og påminnelse.
+    # (`fordring` over er M-23s register bak policy og purreplan.)
+    "utestaende",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})

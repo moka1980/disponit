@@ -37,6 +37,7 @@ import { visAvtalefrist } from "./flater/avtalefrist.js";
 import { visLovfrister } from "./flater/lovfrister.js";
 import { visKundevakt } from "./flater/kundevakt.js";
 import { visKundetilbud } from "./flater/kundetilbud.js";
+import { visUtestaende } from "./flater/utestaende.js";
 import { visAvtaler } from "./flater/avtaler.js";
 import { visAvvik } from "./flater/avvik.js";
 import { visRisiko } from "./flater/risiko.js";
@@ -142,6 +143,7 @@ const FLATER = {
   firmavakt: visFirmavakt, tilskuddsvakt: visTilskuddsvakt,
   anbudsvakt: visAnbudsvakt, innsynsvakt: visInnsynsvakt,
   kundetilbud: visKundetilbud,
+  utestaende: visUtestaende,
   avtaler: visAvtaler,
   avvik: visAvvik,
   risiko: visRisiko,

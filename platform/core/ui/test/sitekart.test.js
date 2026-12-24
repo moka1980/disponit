@@ -113,7 +113,9 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
       "nokkeltall", "policy", "beslutninger",
       "unntak", "kundeadmin", "wcagkontroll", "rekruttering", "dokumentmal",
       // 270: Tilbud, rett etter Kundeservice — samme lesescope.
-      "kunnskap", "avtalefrist", "lisens", "kundeservice", "kundetilbud", "avtaler",
+      "kunnskap", "avtalefrist", "lisens", "kundeservice", "kundetilbud",
+      // 278: Utestående, rett etter Tilbud.
+      "utestaende", "avtaler",
       // 274: Avvik — hver ansatt kan melde.
       "avvik", "risiko",
       "onboarding"]);

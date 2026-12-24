@@ -3793,6 +3793,27 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def kundetilbud_oppsett(request: Request) -> Response:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
+    # 278: utestående — ubetalte fakturaer med varsel og påminnelse.
+    from . import utestaende as utestaendemodul
+
+    def utestaende_les(request: Request) -> Response:
+        return utestaendemodul.les_endepunkt(tjeneste, request)
+
+    def utestaende_lagre(request: Request) -> Response:
+        return utestaendemodul.lagre_endepunkt(tjeneste, request)
+
+    def utestaende_oppsett(request: Request) -> Response:
+        return utestaendemodul.oppsett_endepunkt(tjeneste, request)
+
+    def utestaende_purr(request: Request) -> Response:
+        return utestaendemodul.purr_endepunkt(tjeneste, request)
+
+    def utestaende_status(request: Request) -> Response:
+        return utestaendemodul.status_endepunkt(tjeneste, request)
+
+    def utestaende_slett(request: Request) -> Response:
+        return utestaendemodul.slett_endepunkt(tjeneste, request)
+
     def firmavakt_les(request: Request) -> Response:
         return vaktmodul.les_endepunkt(tjeneste, request, "nyefirma")
 
@@ -5101,6 +5122,13 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        # 278: de faste stiene FØR `{faktura_id}`-stiene.
+        Route("/v1/utestaende", utestaende_les, methods=["GET"]),
+        Route("/v1/utestaende", utestaende_lagre, methods=["POST"]),
+        Route("/v1/utestaende/oppsett", utestaende_oppsett, methods=["POST"]),
+        Route("/v1/utestaende/{faktura_id:uuid}/purr", utestaende_purr, methods=["POST"]),
+        Route("/v1/utestaende/{faktura_id:uuid}/status", utestaende_status, methods=["POST"]),
+        Route("/v1/utestaende/{faktura_id:uuid}/slett", utestaende_slett, methods=["POST"]),
         Route("/v1/firmavakt", firmavakt_les, methods=["GET"]),
         Route("/v1/firmavakt/profil", firmavakt_profil, methods=["POST"]),
         Route("/v1/firmavakt/status", firmavakt_status, methods=["POST"]),
@@ -6870,6 +6898,12 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/utestaende"): "decisions:read",
+    ("POST", "/v1/utestaende"): "bestilling:opprett",
+    ("POST", "/v1/utestaende/oppsett"): "bestilling:opprett",
+    ("POST", "/v1/utestaende/{faktura_id:uuid}/purr"): "bestilling:opprett",
+    ("POST", "/v1/utestaende/{faktura_id:uuid}/status"): "bestilling:opprett",
+    ("POST", "/v1/utestaende/{faktura_id:uuid}/slett"): "bestilling:opprett",
     ("GET",  "/v1/firmavakt"): "decisions:read",
     ("POST", "/v1/firmavakt/profil"): "bestilling:opprett",
     ("POST", "/v1/firmavakt/status"): "bestilling:opprett",

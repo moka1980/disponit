@@ -537,6 +537,21 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 278: utestående — ubetalte fakturaer med varsel og påminnelse.
+export const hentUtestaende = () => hentJson("/v1/utestaende");
+export const lagreUtestaende = (faktura, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/utestaende", "POST", faktura, idem);
+export const purrUtestaende = (id, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/utestaende/${encodeURIComponent(id)}/purr`, "POST", {}, idem);
+export const settUtestaendeStatus = (id, status,
+                                     idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/utestaende/${encodeURIComponent(id)}/status`, "POST",
+         { status }, idem);
+export const slettUtestaende = (id, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/utestaende/${encodeURIComponent(id)}/slett`, "POST", {}, idem);
+export const settUtestaendeOppsett = (oppsett,
+                                      idem = nyIdempotensnokkel()) =>
+  _muter("/v1/utestaende/oppsett", "POST", oppsett, idem);
 // 261: vaktene — `tj` er tjenesten (firmavakt, tilskuddsvakt).
 export const hentVakt = (tj) => hentJson(`/v1/${tj}`);
 export const settVaktprofil = (tj, profil, idem = nyIdempotensnokkel()) =>

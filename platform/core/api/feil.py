@@ -130,6 +130,12 @@ FEILVEIER: tuple[Feilvei, ...] = (
     # 270: tilbudet har gått ut (sendt) og kan ikke endres, eller er
     # ikke sendt og kan ikke avgjøres.
     Feilvei("kundetilbud_ulovlig_tilstand", 409, ("avvis",), None),
+    # 278: fakturaen er betalt eller avskrevet og kan ikke endres, kan ikke
+    # purres nå (ikke forfalt, purret denne uka, tre ganger alt), eller
+    # har fått en påminnelse og kan ikke slettes.
+    Feilvei("utestaende_ulovlig_tilstand", 409, ("avvis",), None),
+    # 278: fakturanummeret finnes alt hos firmaet.
+    Feilvei("utestaende_finnes", 409, ("avvis",), None),
     # 103 (M-18): onboardingregisterets doerer og vakter nekter det
     # tilstanden ikke tillater — et steg fullfoert foer sitt
     # forgjengersteg, et loep merket «fullfoert» med obligatoriske steg

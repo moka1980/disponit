@@ -363,13 +363,17 @@ def kjor_en_runde(tjeneste, conn) -> dict:
     # treg e-posttjener skal ikke ta ned resten av runden.
     from plan.kundetilbud import kjor_en_runde as kundetilbudrunde
     kundetilbud = _isolert("kundetilbud", kundetilbudrunde, tjeneste, conn)
+    # 278: påminnelsene om ubetalte fakturaer et menneske har trykket
+    # «Send» på — samme postboks, samme isolering.
+    from plan.utestaende import kjor_en_runde as utestaenderunde
+    utestaende = _isolert("utestaende", utestaenderunde, tjeneste, conn)
     res = {"plukket": len(forfalte), "pausete": pausete,
            "resultater": resultater, "klassifisering": klassifisering,
            "purring": purring, "kampanje": kampanje, "svar": svar,
            "bokforing": bokforing, "tilbud": tilbud, "epost": epost,
            "epost_imap": epost_imap,
            "stilleregler": stille, "vaktkilder": vaktkilder,
-           "kundetilbud": kundetilbud}
+           "kundetilbud": kundetilbud, "utestaende": utestaende}
     if forfalte or pausete:
         print(json.dumps({"hendelse": "plan_runde", **res},
                          ensure_ascii=False, default=str), flush=True)

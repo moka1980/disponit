@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "avtaler", "avvik", "risiko", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "utestaende", "avtaler", "avvik", "risiko", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -606,6 +606,15 @@ function kortstatus(n, ctx) {
       const apne = (d.avvik || []).filter((a) => a.status === "apen").length;
       return { antall: apne,
         tekst: apne ? "ui.start.apne" : "ui.start.ingen_apne" };
+    });
+  }
+  if (n === "utestaende") {
+    // 278: fakturaene som er forfalt og ikke betalt.
+    return hentJson("/v1/utestaende").then((d) => {
+      if (!(d.fakturaer || []).length) return { oppsett: true };
+      const forfalte = Number((d.sammendrag || {}).forfalte) || 0;
+      return { antall: forfalte,
+        tekst: forfalte ? "ui.start.forfalte" : "ui.start.ingen_forfalte" };
     });
   }
   if (n === "risiko") {
