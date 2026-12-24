@@ -356,3 +356,30 @@ test("prislista og innstillingene lagres med øre og hele tall", async () => {
     avsender_navn: "Akme Rør AS", signatur: "", purre: true, purredager: 7,
     mva: false } });
 });
+
+test("serveren sier nei: meldingen STÅR på skjermen etter at lista er"
+  + " tegnet på nytt", async () => {
+  // Målt 25/12: feilen ble satt på kvitteringslinja og visket ut av
+  // tegningen i samme øyeblikk — hun trykket «Send» og så ingenting.
+  SVAR = { ...SVAR0(), tilbud: [T()] };
+  const opprinnelig = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    if ((opts.method || "GET") === "POST") {
+      return { ok: false, status: 409,
+        json: async () => ({ feil: "kundetilbud_ulovlig_tilstand" }) };
+    }
+    return opprinnelig(url, opts);
+  };
+  try {
+    const h = nyHoved();
+    visKundetilbud(h, ctx());
+    assert.ok(await vent(() => knapper(h, "Send").length === 1));
+    knapper(h, "Send")[0].click();
+    assert.ok(await vent(() => h.textContent.includes(
+      t("ui.kundetilbud.feil.tilstand"))));
+    // …og knappen er tilbake, så hun kan prøve igjen.
+    assert.equal(knapper(h, "Send")[0].disabled, false);
+  } finally {
+    globalThis.fetch = opprinnelig;
+  }
+});

@@ -2229,6 +2229,14 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
     minmax(4rem, 1fr) minmax(7rem, 1.5fr) auto; }
 }
 .kt-sum { margin: 0; font-weight: 600; }
+/* To felt i bredden står på samme linje: avstanden mellom dem er
+   rutenettets, ikke skjemaets «neste felt»-marg (målt 25/12: det høyre
+   feltet sto tolv piksler lavere enn det venstre, også i Tilbud). */
+.kt-to > .felt + .felt { margin-top: 0; }
+/* UTESTÅENDE (278): brevet slik kunden får det — ren tekst som brytes. */
+.ut-brev { margin: 0; padding: var(--sp-3); border: 1px solid var(--line);
+  border-radius: var(--radius-sm); white-space: pre-wrap;
+  overflow-wrap: anywhere; font: inherit; max-width: 44rem; }
 /* Navnet er det lange feltet; enheten er to–tre tegn. */
 @media (min-width: 720px) {
   .kt-vareform { grid-template-columns: minmax(0, 3fr) minmax(5rem, 1fr)

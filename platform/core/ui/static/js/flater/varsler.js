@@ -53,7 +53,9 @@ const SIDE_FOR_ART = { pliktfrist: "lovfrister", fristoversikt: "lovfrister",
   // 274: «et avvik er meldt» går til Avvik.
   avvik_meldt: "avvik",
   // 277: «fristen for tiltaket er ute» går til Risiko.
-  risikotiltak_forfalt: "risiko" };
+  risikotiltak_forfalt: "risiko",
+  // 278: «fakturaen er forfalt og ubetalt» går til Utestående.
+  faktura_forfalt: "utestaende" };
 
 // -> { rute, side } eller null. `side: true` = uten ressurs_id i adressen.
 export function ruteFor(v) {

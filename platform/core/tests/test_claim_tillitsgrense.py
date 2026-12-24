@@ -244,6 +244,8 @@ def test_execute_settet_er_kallsettet(migrator):
               # 270: tilbudene sendes av planarbeideren, fra firmaets
               # egen postboks — køen, brevet og kvitteringen er dens dører.
               ROT / "platform" / "core" / "plan" / "kundetilbud.py",
+              # 278: påminnelsene om ubetalte fakturaer — samme dører.
+              ROT / "platform" / "core" / "plan" / "utestaende.py",
               ROT / "platform" / "core" / "api" / "bestilling.py"]
     kalt = set()
     for fil in kilder:

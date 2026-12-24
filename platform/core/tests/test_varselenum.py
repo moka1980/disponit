@@ -67,7 +67,9 @@ KANONISK = {
         "vakt_treff",
         "avvik_meldt",    # 274
         # 277: fristen for et risikotiltak er gått ut.
-        "risikotiltak_forfalt"),
+        "risikotiltak_forfalt",
+        # 278: en faktura firmaet har lagt inn, er forfalt og ubetalt.
+        "faktura_forfalt"),
     "varsel_ressurs_type_chk": (
         "policyutkast", "modultoken", "domene", "plan",
         "backupverifisering", "selvtest",
