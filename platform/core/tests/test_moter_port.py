@@ -169,7 +169,7 @@ def test_referatet_hele_veien_med_oppgavene_i_frister(klient, app):
 def test_tjenesten_er_koblet_i_katalogen_og_menyen():
     from api.tjenester import _EGNE
     assert "moter" in _EGNE
-    sql = (ROT / "platform/core/db/migrations/286_moter.sql").read_text()
+    sql = (ROT / "platform/core/db/migrations/286_moter.sql").read_text(encoding="utf-8")
     assert "VALUES ('moter', false, false" in sql
-    kart = (ROT / "platform/core/ui/static/js/sitekart.js").read_text()
+    kart = (ROT / "platform/core/ui/static/js/sitekart.js").read_text(encoding="utf-8")
     assert '{ nokkel: "moter", scope: "decisions:read" }' in kart
