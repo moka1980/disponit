@@ -118,6 +118,8 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
       "utestaende", "avtaler",
       // 274: Avvik — hver ansatt kan melde.
       "avvik", "risiko",
+      // 280: Beredskap — lista alle ansatte skal kunne lese.
+      "beredskap",
       "onboarding"]);
   // …og en leseøkt skal FAKTISK nå flaten: uten rute slipper
   // `tillatteFlater` heller ikke en håndskrevet `#/rekruttering` gjennom,

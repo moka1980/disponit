@@ -56,6 +56,9 @@ _EGNE = (
     # 279: personvernforespørsler — kundens enkle side oppå M-30.
     # (`personvern` over er M-30s fagregister.)
     "gdpr",
+    # 280: beredskapslista — hvem firmaet ringer når noe går galt.
+    # (`kontinuitet` over er M-35s register.)
+    "beredskap",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})
