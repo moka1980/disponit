@@ -8893,5 +8893,6 @@
   "ui.ansatte.feil.start": "Choose the first working day.",
   "ui.ansatte.feil.skjema": "Check the fields and try again. The first working day cannot be more than a year away.",
   "ui.ansatte.feil.arkivert": "That did not work: the checklist is already archived.",
-  "ui.ansatte.feil.generell": "Something went wrong. Try again."
+  "ui.ansatte.feil.generell": "Something went wrong. Try again.",
+  "ui.ansatte.merke.ikke_gjort": "Not done"
 }

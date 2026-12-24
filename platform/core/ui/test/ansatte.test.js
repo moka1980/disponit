@@ -111,6 +111,10 @@ test("lista: hvert steg med frist i ord, og «Gjort» på det som gjenstår",
     const b = kort(h, "Kari Svenn");
     assert.equal(b.querySelectorAll("button").length, 0);
     assert.ok(b.textContent.includes(t("ui.ansatte.uten_provetid")));
+    // I arkivet løper ingen frist: «Ikke gjort», aldri «Over fristen».
+    assert.equal(b.querySelectorAll(".merke.stopp").length, 0);
+    assert.ok(b.textContent.includes(t("ui.ansatte.merke.ikke_gjort")));
+    assert.ok(!b.textContent.includes("over fristen"));
 
     const brudd = await alvorligeBrudd(h);
     assert.equal(brudd.length, 0, beskrivBrudd(brudd));

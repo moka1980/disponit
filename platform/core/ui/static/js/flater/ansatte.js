@@ -49,11 +49,17 @@ function stegrad(a, s, ctx, handling) {
       el("strong", { text: navn }),
       el("span", { class: "muted", text: s.ferdig_dato
         ? t("ui.ansatte.gjort_dato").replace("{dato}", dato(s.ferdig_dato))
-        : `${t("ui.ansatte.innen").replace("{dato}", dato(s.frist))} · ${
-          fristtekst(s.dogn_til_frist)}` }),
-      s.ferdig_dato ? null : el("span", { class: "muted",
+        // I ARKIVET løper ingen frist: «40 dager over» på en liste som er
+        // lagt bort, er en alarm om noe ingen skal gjøre noe med.
+        : !a.aktiv ? t("ui.ansatte.innen").replace("{dato}", dato(s.frist))
+          : `${t("ui.ansatte.innen").replace("{dato}", dato(s.frist))} · ${
+            fristtekst(s.dogn_til_frist)}` }),
+      s.ferdig_dato || !a.aktiv ? null : el("span", { class: "muted",
         text: t(`ui.ansatte.hvorfor.${s.kode}`, "") })));
-  if (!s.ferdig_dato) {
+  if (!s.ferdig_dato && !a.aktiv) {
+    li.prepend(el("strong", { class: "merke ukjent",
+      text: t("ui.ansatte.merke.ikke_gjort") }));
+  } else if (!s.ferdig_dato) {
     li.prepend(el("strong", { class: `merke ${s.dogn_til_frist < 0 ? "stopp"
       : s.dogn_til_frist <= 7 ? "unntak" : "ukjent"}`,
     text: t(s.dogn_til_frist < 0 ? "ui.ansatte.merke.over"
