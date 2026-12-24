@@ -120,6 +120,8 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
       "avvik", "risiko",
       // 286: Møter — referatene leser alle ansatte.
       "moter",
+      // 287: Maler — alle ansatte fyller ut brevene.
+      "brevmaler",
       // 280: Beredskap — lista alle ansatte skal kunne lese.
       "beredskap",
       "onboarding"]);

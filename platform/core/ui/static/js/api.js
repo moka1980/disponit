@@ -537,6 +537,13 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 287: maler — firmaets egne brev.
+export const hentBrevmaler = () => hentJson("/v1/brevmaler");
+export const lagreBrevmal = (mal, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/brevmaler", "POST", mal, idem);
+export const arkiverBrevmal = (id, arkivert, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/brevmaler/${encodeURIComponent(id)}/arkiver`, "POST",
+         { arkivert }, idem);
 // 286: møter og referat.
 export const hentMoter = () => hentJson("/v1/moter");
 export const nyttMote = (mote, idem = nyIdempotensnokkel()) =>
