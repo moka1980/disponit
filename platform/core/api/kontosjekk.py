@@ -170,26 +170,30 @@ def oppgi_endepunkt(tjeneste, request):
         oid = _utled("oppgave", tenant, "kontosjekk\x1f" + nokkel)
         idag = datetime.datetime.now(OSLO).date()
         foer = _siste_oppgave(conn, tenant, mid)
+        if foer is not None and foer["oppgave_id"] == str(oid):
+            # SAMME TRYKK ÉN GANG TIL (tapt svar + nytt klikk): føringen
+            # står alt. Døren ville svart med en nøkkelkonflikt — en
+            # historikk som ER beviset, skal ikke få to like linjer.
+            maske = conn.execute(
+                "SELECT kontonummer_maske FROM m42_mottakerne(%s,%s)"
+                " WHERE mottaker_id = %s", (tenant, 1000, mid)).fetchone()[0]
+            return {"leverandor_id": str(mid), "oppgave_id": str(oid),
+                    "konto_maske": maske, "ny": False, "paaminnelse": True}
         maske = conn.execute(
             "SELECT m42_oppgi_konto(%s,%s,%s,%s,%s,%s,%s::date,%s,%s)",
             (tenant, oid, mid, konto, oppgitt_av, kanal, idag.isoformat(),
              notat, bid)).fetchone()[0]
-        siste = _siste_oppgave(conn, tenant, mid)
-        ny = siste is not None and siste["oppgave_id"] == str(oid) \
-            and (foer is None or foer["oppgave_id"] != str(oid))
-        paaminnelse = True
-        if ny:
-            frist = datetime.datetime.combine(
-                idag + datetime.timedelta(days=1), datetime.time(23, 59),
-                tzinfo=OSLO)
-            paaminnelse = _i_frister(
-                conn,
-                "SELECT m21_registrer_plikt(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
-                (tenant, _pid(tenant, oid),
-                 f"Kontroller kontonummeret til {navn} før dere betaler"[:300],
-                 bid, FRISTKILDE, frist, "engang", None, bid))
+        frist = datetime.datetime.combine(
+            idag + datetime.timedelta(days=1), datetime.time(23, 59),
+            tzinfo=OSLO)
+        paaminnelse = _i_frister(
+            conn, "SELECT m21_registrer_plikt(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (tenant, _pid(tenant, oid),
+             f"Kontroller kontonummeret til {navn} før dere betaler"[:300],
+             bid, FRISTKILDE, frist, "engang", None, bid))
         return {"leverandor_id": str(mid), "oppgave_id": str(oid),
-                "konto_maske": maske, "ny": ny, "paaminnelse": paaminnelse}
+                "konto_maske": maske, "ny": True,
+                "paaminnelse": paaminnelse}
     return _skriv(tjeneste, request, fn)
 
 
