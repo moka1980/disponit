@@ -1,0 +1,24 @@
+{
+  "bestatt": true,
+  "krav_id": "m25-suite-v1",
+  "maalt": {
+    "andel_exitkode": 0,
+    "andel_feilet": 0,
+    "andel_hoppet": 0,
+    "andel_tester": 28,
+    "suite_exitkode": 0,
+    "tester_feilet": 0,
+    "tester_hoppet": 0,
+    "tester_totalt": 5815
+  },
+  "oppsett": {
+    "andel_filer": [
+      "platform/core/tests/test_m25_prosjekt.py"
+    ],
+    "bevisrot_sha256": "88eec9915177fdd8647b3a8278b505d4efe408a33f375f2a28881331daf66a4b",
+    "commit": "c61b2d140a504468b128242e2816988264403149",
+    "modul": "m25_prosjekt",
+    "vert": "cloud-server-10605510"
+  },
+  "ts": "2026-12-24T16:58:07.450289+00:00"
+}
