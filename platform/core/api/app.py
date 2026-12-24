@@ -3794,6 +3794,20 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
     # 283: ny ansatt — sjekklista når noen begynner.
+    from . import pengeflyt as pengeflytmodul
+
+    def pengeflyt_les(request: Request) -> Response:
+        return pengeflytmodul.les_endepunkt(tjeneste, request)
+
+    def pengeflyt_saldo(request: Request) -> Response:
+        return pengeflytmodul.saldo_endepunkt(tjeneste, request)
+
+    def pengeflyt_ny(request: Request) -> Response:
+        return pengeflytmodul.ny_endepunkt(tjeneste, request)
+
+    def pengeflyt_slett(request: Request) -> Response:
+        return pengeflytmodul.slett_endepunkt(tjeneste, request)
+
     from . import brevmaler as brevmalmodul
 
     def brevmaler_les(request: Request) -> Response:
@@ -5231,6 +5245,11 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        # 288: likviditet — inn og ut de neste ukene.
+        Route("/v1/pengeflyt", pengeflyt_les, methods=["GET"]),
+        Route("/v1/pengeflyt", pengeflyt_ny, methods=["POST"]),
+        Route("/v1/pengeflyt/saldo", pengeflyt_saldo, methods=["POST"]),
+        Route("/v1/pengeflyt/{post_id:uuid}/slett", pengeflyt_slett, methods=["POST"]),
         # 287: maler — firmaets egne brev.
         Route("/v1/brevmaler", brevmaler_les, methods=["GET"]),
         Route("/v1/brevmaler", brevmaler_lagre, methods=["POST"]),
@@ -7041,6 +7060,10 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/pengeflyt"): "security:read",
+    ("POST", "/v1/pengeflyt"): "bestilling:opprett",
+    ("POST", "/v1/pengeflyt/saldo"): "bestilling:opprett",
+    ("POST", "/v1/pengeflyt/{post_id:uuid}/slett"): "bestilling:opprett",
     ("GET",  "/v1/brevmaler"): "decisions:read",
     ("POST", "/v1/brevmaler"): "bestilling:opprett",
     ("POST", "/v1/brevmaler/{mal_id:uuid}/arkiver"): "bestilling:opprett",

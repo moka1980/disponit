@@ -57,7 +57,9 @@ PREFIKSER = ("/v1/lovfrister", "/v1/plikt", "/v1/kundevakt", "/v1/epost",
              # 286: møter og referat.
              "/v1/moter",
              # 287: maler.
-             "/v1/brevmaler")
+             "/v1/brevmaler",
+             # 288: likviditet.
+             "/v1/pengeflyt")
 
 #: OAuth-returen: nettleseren kommer hit fra leverandøren, uten vår økt i
 #: forespørselen. Den er bundet av tilstandsparameteren, ikke av 401.
