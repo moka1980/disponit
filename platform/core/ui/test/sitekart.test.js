@@ -118,6 +118,8 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
       "utestaende", "avtaler",
       // 274: Avvik — hver ansatt kan melde.
       "avvik", "risiko",
+      // 286: Møter — referatene leser alle ansatte.
+      "moter",
       // 280: Beredskap — lista alle ansatte skal kunne lese.
       "beredskap",
       "onboarding"]);

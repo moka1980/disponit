@@ -43,6 +43,7 @@ import { visBeredskap } from "./flater/beredskap.js";
 import { visJobber } from "./flater/jobber.js";
 import { visKontosjekk } from "./flater/kontosjekk.js";
 import { visAnsatte } from "./flater/ansatte.js";
+import { visMoter } from "./flater/moter.js";
 import { visAvtaler } from "./flater/avtaler.js";
 import { visAvvik } from "./flater/avvik.js";
 import { visRisiko } from "./flater/risiko.js";
@@ -154,6 +155,7 @@ const FLATER = {
   jobber: visJobber,
   kontosjekk: visKontosjekk,
   ansatte: visAnsatte,
+  moter: visMoter,
   avtaler: visAvtaler,
   avvik: visAvvik,
   risiko: visRisiko,

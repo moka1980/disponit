@@ -68,6 +68,9 @@ _EGNE = (
     # 283: ny ansatt — sjekklista når noen begynner.
     # (`medarbeider` over er M-40s fagregister.)
     "ansatte",
+    # 286: møter og referat — hvem gjør hva innen når.
+    # (`mote` er M-7s register.)
+    "moter",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})
