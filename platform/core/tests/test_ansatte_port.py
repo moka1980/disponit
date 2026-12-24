@@ -204,3 +204,57 @@ def test_tjenesten_staar_i_katalogen_og_har_tekster():
     # Regelen som IKKE gjelder lenger, står ikke i teksten.
     nb = (ROT / "locales/nb.json").read_text(encoding="utf-8")
     assert "fredag uken etter" not in nb.lower()
+
+
+def test_sluttlista_regnes_av_reglene():
+    from api.ansatte import sluttliste
+    assert [(s["kode"], s["frist"]) for s in sluttliste(D(2027, 3, 15))] == [
+        ("sluttoppgjor", D(2027, 3, 15)), ("sluttattest", D(2027, 3, 15)),
+        ("utstyr", D(2027, 3, 15)),
+        ("a_melding_slutt", D(2027, 4, 5)),          # 5. i måneden etter
+        ("epost", D(2027, 4, 14))]                   # tretti dager
+    assert dict((s["kode"], s["frist"]) for s in sluttliste(
+        D(2026, 12, 31)))["a_melding_slutt"] == D(2027, 1, 5)
+
+
+@pg
+def test_en_som_slutter_faar_sluttlista_og_fristene(klient, app):
+    """284: samme side, en annen liste. `startdato` er siste arbeidsdag."""
+    from api.ansatte import sluttliste
+    tenant, c, h = _kunde()
+    slutt = _idag() + datetime.timedelta(days=10)
+
+    def post(sti, kropp):
+        return klient.post(sti, cookies=c, headers=_idem(h), json=kropp)
+
+    assert post("/v1/ansatte", {"navn": "Per Slutter", "type": "permisjon",
+                                "startdato": slutt.isoformat()}
+                ).status_code == 400
+    r = post("/v1/ansatte", {"navn": "Per Slutter", "type": "slutt",
+                             "stilling": "Rørlegger",
+                             "startdato": slutt.isoformat()})
+    assert r.status_code == 200 and r.json()["paaminnelse"] is True, r.text
+    a = r.json()["ansatte"][0]
+    assert (a["type"], a["startdato"], a["provetid_slutt"],
+            a["gjenstaar"]) == ("slutt", slutt.isoformat(), None, 5)
+    assert [(s["kode"], s["frist"]) for s in a["steg"]] == [
+        (s["kode"], s["frist"].isoformat()) for s in sluttliste(slutt)]
+    f = _frister(tenant)
+    assert sorted(x[0] for x in f) == sorted([
+        "Lønn og feriepenger utbetalt – Per Slutter",
+        "Sluttattest – Per Slutter",
+        "Nøkler, utstyr og tilganger – Per Slutter",
+        "Sluttdato i a-meldingen – Per Slutter",
+        "E-postkontoen avsluttet – Per Slutter"]), f
+    # En som begynner i samme firma, er fortsatt en startliste.
+    r = post("/v1/ansatte", {"navn": "Ola Lærling",
+                             "startdato": _idag().isoformat()})
+    typer = {x["navn"]: x["type"] for x in r.json()["ansatte"]}
+    assert typer == {"Per Slutter": "slutt", "Ola Lærling": "start"}
+    # Et steg på sluttlista kvitterer ut fristen sin; arkivering tar resten.
+    aid = a["ansatt_id"]
+    assert post(f"/v1/ansatte/{aid}/steg",
+                {"kode": "sluttattest", "ferdig": True}).status_code == 200
+    assert post(f"/v1/ansatte/{aid}/arkiver", {}).status_code == 200
+    mine = [x for x in _frister(tenant) if x[0].endswith("Per Slutter")]
+    assert sorted(x[1] for x in mine) == ["bortfalt"] * 4 + ["lukket"]

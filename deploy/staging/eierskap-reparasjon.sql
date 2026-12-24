@@ -129,6 +129,7 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'ansatte_ny(text,uuid,text,text,date,integer,jsonb,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'ansatte_steg(text,uuid,text,boolean,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'ansatte_arkiver(text,uuid)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'ansatte_slutt_ny(text,uuid,text,text,date,jsonb,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'beredskap_punkter(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'beredskap_lagre(text,uuid,text,text,text,text,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'beredskap_slett(text,uuid)', 'disponit_m37_claimer'),

@@ -185,3 +185,39 @@ test("uten skriverett: lista vises, men ingenting kan endres", async () => {
   assert.ok([...h.querySelectorAll("form input, form button, form select")]
     .every((x) => x.disabled));
 });
+
+test("284: en som slutter — «Slutter» som ord, siste arbeidsdag, og ingen"
+  + " prøvetid i skjemaet", async () => {
+  SVAR = S0([A({ ansatt_id: "a-3", navn: "Per Slutter", type: "slutt",
+    provetid_mnd: 0, provetid_slutt: null, steg: [
+      { kode: "sluttattest", frist: "2027-01-04", ferdig_dato: null,
+        dogn_til_frist: 10 },
+      { kode: "epost", frist: "2027-02-03", ferdig_dato: null,
+        dogn_til_frist: 40 }] })]);
+  const h = nyHoved();
+  visAnsatte(h, ctx());
+  assert.ok(await vent(() => !!kort(h, "Per Slutter")));
+  const a = kort(h, "Per Slutter");
+  assert.equal(a.querySelector(".merke.unntak").textContent, "Slutter");
+  assert.ok(a.textContent.includes("siste arbeidsdag 04.01.2027"));
+  assert.ok(!a.textContent.includes("prøvetid"));
+  assert.ok(rad(a, "Sluttattest").textContent.includes("§ 15-15"));
+  assert.ok(rad(a, "E-postkontoen avsluttet").textContent
+    .includes("Vi har satt 30 dager"));
+  // Skjemaet: valget bytter ledeteksten og skjuler prøvetiden.
+  const hva = h.querySelector("#an-type");
+  const prove = h.querySelector("#an-provetid").closest(".felt");
+  assert.equal(prove.hidden, false);
+  hva.value = "slutt";
+  hva.dispatchEvent(new window.Event("change", { bubbles: true }));
+  assert.equal(prove.hidden, true);
+  assert.equal(h.querySelector('label[for="an-start"]').textContent,
+    "Siste arbeidsdag");
+  h.querySelector("#an-navn").value = "Per Slutter";
+  h.querySelector("#an-start").value = "2027-01-04";
+  POSTER.length = 0;
+  sendInn(h.querySelector("#an-navn").closest("form"));
+  assert.ok(await vent(() => POSTER.length === 1));
+  assert.deepEqual(POSTER[0].kropp, { navn: "Per Slutter",
+    startdato: "2027-01-04", type: "slutt" });
+});
