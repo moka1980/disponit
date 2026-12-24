@@ -8894,5 +8894,21 @@
   "ui.ansatte.feil.skjema": "Sjekk feltene og prøv igjen. Første arbeidsdag kan ikke ligge mer enn et år unna.",
   "ui.ansatte.feil.arkivert": "Det gikk ikke: sjekklista er alt arkivert.",
   "ui.ansatte.feil.generell": "Noe gikk galt. Prøv igjen.",
-  "ui.ansatte.merke.ikke_gjort": "Ikke gjort"
+  "ui.ansatte.merke.ikke_gjort": "Ikke gjort",
+  "ui.ansatte.merke.slutter": "Slutter",
+  "ui.ansatte.siste_dag": "siste arbeidsdag {dato}",
+  "ui.ansatte.ny.type": "Hva gjelder det?",
+  "ui.ansatte.ny.type_start": "Noen begynner hos oss",
+  "ui.ansatte.ny.type_slutt": "Noen slutter hos oss",
+  "ui.ansatte.ny.siste_dag": "Siste arbeidsdag",
+  "ui.ansatte.steg.sluttoppgjor": "Lønn og feriepenger utbetalt",
+  "ui.ansatte.steg.sluttattest": "Sluttattest",
+  "ui.ansatte.steg.utstyr": "Nøkler, utstyr og tilganger",
+  "ui.ansatte.steg.a_melding_slutt": "Sluttdato i a-meldingen",
+  "ui.ansatte.steg.epost": "E-postkontoen avsluttet",
+  "ui.ansatte.hvorfor.sluttoppgjor": "Siste lønn og alle opptjente feriepenger skal være utbetalt siste vanlige lønningsdag før den ansatte slutter (ferieloven § 11).",
+  "ui.ansatte.hvorfor.sluttattest": "Den som slutter, har krav på en skriftlig attest med navn, fødselsdato, hva arbeidet besto i og hvor lenge det varte (arbeidsmiljøloven § 15-15).",
+  "ui.ansatte.hvorfor.utstyr": "Få tilbake nøkler, telefon og verktøy, og steng tilgangene til systemene deres.",
+  "ui.ansatte.hvorfor.a_melding_slutt": "Sluttdatoen meldes i a-meldingen, som leveres senest den 5. i måneden etter.",
+  "ui.ansatte.hvorfor.epost": "E-postkontoen skal avsluttes, og det dere ikke trenger, slettes innen rimelig tid. Vi har satt 30 dager."
 }

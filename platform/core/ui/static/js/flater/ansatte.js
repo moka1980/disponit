@@ -8,7 +8,8 @@
 //
 // * «Sjekklister» — de som er i gang: hvert steg med fristen i ord, og
 //                   «Gjort» på det som gjenstår.
-// * «Ny ansatt»   — navn, stilling, første arbeidsdag og prøvetid.
+// * «Ny ansatt»   — navn, stilling, første arbeidsdag og prøvetid — eller
+//                   (284) en som SLUTTER, med siste arbeidsdag.
 // * «Arkiv»       — listene som er ferdige.
 //
 // FLATEN KJENNER IKKE REGLENE. Stegene og fristene kommer fra API-et;
@@ -29,7 +30,9 @@ const iDagIso = () => {
     + `${String(d.getDate()).padStart(2, "0")}`;
 };
 export const KODER = ["forsikring", "opplaering", "arbeidsavtale",
-  "a_melding", "provetid"];
+  "a_melding", "provetid",
+  // 284: når noen slutter.
+  "sluttoppgjor", "sluttattest", "utstyr", "a_melding_slutt", "epost"];
 
 // Fristen i ord: «om 6 dager», «i dag», «3 dager over».
 export function fristtekst(dogn) {
@@ -87,11 +90,17 @@ function stegrad(a, s, ctx, handling) {
 function ansattkort(a, ctx, handling) {
   const kort = el("article", { class: "kort vakt-treff" },
     el("h3", { text: a.stilling ? `${a.navn} · ${a.stilling}` : a.navn }),
+    // 284: «Slutter» står som ORD på kortet — de to listene ligner, og
+    // datoen betyr to forskjellige ting.
+    a.type === "slutt" ? el("p", {}, el("strong", { class: "merke unntak",
+      text: t("ui.ansatte.merke.slutter") })) : null,
     el("p", { class: "muted", text: [
-      t("ui.ansatte.start").replace("{dato}", dato(a.startdato)),
-      a.provetid_slutt ? t("ui.ansatte.provetid_til")
-        .replace("{dato}", dato(a.provetid_slutt))
-        : t("ui.ansatte.uten_provetid"),
+      t(a.type === "slutt" ? "ui.ansatte.siste_dag" : "ui.ansatte.start")
+        .replace("{dato}", dato(a.startdato)),
+      a.type === "slutt" ? null
+        : a.provetid_slutt ? t("ui.ansatte.provetid_til")
+          .replace("{dato}", dato(a.provetid_slutt))
+          : t("ui.ansatte.uten_provetid"),
       a.aktiv ? t(a.gjenstaar === 1 ? "ui.ansatte.gjenstaar_en"
         : a.gjenstaar ? "ui.ansatte.gjenstaar" : "ui.ansatte.alt_gjort")
         .replace("{n}", String(a.gjenstaar)) : null]
@@ -131,19 +140,32 @@ function nyttskjema(ctx, ferdig) {
   const provetid = el("select", { id: "an-provetid", class: "felt-inp" },
     ...[6, 3, 0].map((n) => el("option", { value: String(n),
       text: t(`ui.ansatte.ny.provetid_${n}`) })));
+  // 284: BEGYNNER ELLER SLUTTER. Valget bytter ledeteksten på datoen og
+  // skjuler prøvetiden — en som slutter, har ingen.
+  const hva = el("select", { id: "an-type", class: "felt-inp" },
+    el("option", { value: "start", text: t("ui.ansatte.ny.type_start") }),
+    el("option", { value: "slutt", text: t("ui.ansatte.ny.type_slutt") }));
   const melding = el("p", { class: "melding", role: "status" });
   const knapp = el("button", { type: "submit", class: "knapp primar",
     text: t("ui.ansatte.ny.lagre") });
+  const startfelt = felt("an-start", "ui.ansatte.ny.start", start);
+  const provefelt = felt("an-provetid", "ui.ansatte.ny.provetid", provetid,
+    "ui.ansatte.ny.provetid_hjelp");
+  const bytt = () => {
+    const slutter = hva.value === "slutt";
+    startfelt.querySelector("label").textContent = t(slutter
+      ? "ui.ansatte.ny.siste_dag" : "ui.ansatte.ny.start");
+    provefelt.hidden = slutter;
+  };
+  hva.addEventListener("change", bytt);
   const f = el("form", { class: "kv-skjema lev-skjema kt-skjema",
     novalidate: "" },
   el("p", { class: "muted", text: t("ui.ansatte.ny.ingress") }),
+  felt("an-type", "ui.ansatte.ny.type", hva),
   el("div", { class: "kt-to" },
     felt("an-navn", "ui.ansatte.ny.navn", navn),
     felt("an-stilling", "ui.ansatte.ny.stilling", stilling)),
-  el("div", { class: "kt-to" },
-    felt("an-start", "ui.ansatte.ny.start", start),
-    felt("an-provetid", "ui.ansatte.ny.provetid", provetid,
-      "ui.ansatte.ny.provetid_hjelp")),
+  el("div", { class: "kt-to" }, startfelt, provefelt),
   el("div", { class: "knapperad" }, knapp), melding);
   f.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -155,8 +177,9 @@ function nyttskjema(ctx, ferdig) {
     if (!navn.value.trim()) return si("ui.ansatte.feil.navn", navn);
     if (!start.value) return si("ui.ansatte.feil.start", start);
     knapp.disabled = true;
-    const k = { navn: navn.value.trim(), startdato: start.value,
-      provetid_mnd: Number(provetid.value) };
+    const k = { navn: navn.value.trim(), startdato: start.value };
+    if (hva.value === "slutt") k.type = "slutt";
+    else k.provetid_mnd = Number(provetid.value);
     if (stilling.value.trim()) k.stilling = stilling.value.trim();
     return nyAnsatt(k)
       .then((svar) => ferdig(svar, t(svar.paaminnelse === false

@@ -8894,5 +8894,21 @@
   "ui.ansatte.feil.skjema": "Check the fields and try again. The first working day cannot be more than a year away.",
   "ui.ansatte.feil.arkivert": "That did not work: the checklist is already archived.",
   "ui.ansatte.feil.generell": "Something went wrong. Try again.",
-  "ui.ansatte.merke.ikke_gjort": "Not done"
+  "ui.ansatte.merke.ikke_gjort": "Not done",
+  "ui.ansatte.merke.slutter": "Leaving",
+  "ui.ansatte.siste_dag": "last working day {dato}",
+  "ui.ansatte.ny.type": "What is it about?",
+  "ui.ansatte.ny.type_start": "Someone is starting with us",
+  "ui.ansatte.ny.type_slutt": "Someone is leaving us",
+  "ui.ansatte.ny.siste_dag": "Last working day",
+  "ui.ansatte.steg.sluttoppgjor": "Salary and holiday pay paid",
+  "ui.ansatte.steg.sluttattest": "Certificate of employment",
+  "ui.ansatte.steg.utstyr": "Keys, equipment and access",
+  "ui.ansatte.steg.a_melding_slutt": "End date in the payroll report (a-melding)",
+  "ui.ansatte.steg.epost": "Email account closed",
+  "ui.ansatte.hvorfor.sluttoppgjor": "The final salary and all earned holiday pay must be paid on the last ordinary payday before the employee leaves (Holidays Act § 11).",
+  "ui.ansatte.hvorfor.sluttattest": "The person leaving is entitled to a written certificate with name, date of birth, what the work consisted of and how long it lasted (Working Environment Act § 15-15).",
+  "ui.ansatte.hvorfor.utstyr": "Get keys, phone and tools back, and close the access to your systems.",
+  "ui.ansatte.hvorfor.a_melding_slutt": "The end date is reported in the a-melding, which is due by the 5th of the following month.",
+  "ui.ansatte.hvorfor.epost": "The email account must be closed, and what you do not need deleted within a reasonable time. We have set 30 days."
 }

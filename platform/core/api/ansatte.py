@@ -50,7 +50,10 @@ OSLO = ZoneInfo("Europe/Oslo")
 _NS = uuidlib.uuid5(uuidlib.NAMESPACE_URL, "disponit:ansatte:283")
 FRISTKILDE = "Ny ansatt i Disponit"
 KODER = ("arbeidsavtale", "forsikring", "opplaering", "a_melding",
-         "provetid")
+         "provetid",
+         # 284: når noen slutter.
+         "sluttoppgjor", "sluttattest", "utstyr", "a_melding_slutt",
+         "epost")
 #: Det som står i Frister og i varselet, foran navnet.
 FRISTTITTEL = {
     "arbeidsavtale": "Skriftlig arbeidsavtale",
@@ -58,7 +61,16 @@ FRISTTITTEL = {
     "opplaering": "Opplæring i sikkerhet og rutiner",
     "a_melding": "Med i a-meldingen",
     "provetid": "Avklar prøvetiden",
+    "sluttoppgjor": "Lønn og feriepenger utbetalt",
+    "sluttattest": "Sluttattest",
+    "utstyr": "Nøkler, utstyr og tilganger",
+    "a_melding_slutt": "Sluttdato i a-meldingen",
+    "epost": "E-postkontoen avsluttet",
 }
+#: Dager etter siste arbeidsdag som e-postkontoen skal være avsluttet.
+#: Regelen sier «innen rimelig tid» uten en fast frist — TRETTI DAGER ER
+#: VÅRT VALG, og siden sier det.
+EPOST_DAGER = 30
 #: Dager før prøvetiden går ut som den skal være avklart.
 PROVETID_VARSEL_DAGER = 14
 
@@ -90,6 +102,30 @@ def sjekkliste(start: datetime.date, provetid_mnd: int) -> list[dict]:
     return steg
 
 
+def sluttliste(slutt: datetime.date) -> list[dict]:
+    """Stegene for en som har SISTE arbeidsdag `slutt` (284). Ren funksjon.
+
+      * sluttoppgjor — lønn og alle opptjente feriepenger utbetales siste
+        vanlige lønningsdag før fratreden (ferieloven § 11).
+      * sluttattest — den som slutter, har krav på attest
+        (arbeidsmiljøloven § 15-15).
+      * utstyr — nøkler og utstyr tilbake, tilgangene stengt.
+      * a_melding_slutt — sluttdatoen meldes i a-meldingen, som leveres
+        senest den 5. i måneden etter.
+      * epost — e-postkontoen avsluttes og det firmaet ikke trenger,
+        slettes «innen rimelig tid»; vi setter tretti dager.
+    """
+    neste = _pluss_mnd(slutt.replace(day=1), 1)
+    return [
+        {"kode": "sluttoppgjor", "frist": slutt},
+        {"kode": "sluttattest", "frist": slutt},
+        {"kode": "utstyr", "frist": slutt},
+        {"kode": "a_melding_slutt", "frist": neste.replace(day=5)},
+        {"kode": "epost",
+         "frist": slutt + datetime.timedelta(days=EPOST_DAGER)},
+    ]
+
+
 def svar_for(conn, tenant: str) -> dict:
     ansatte = []
     for r in conn.execute("SELECT * FROM ansatte_liste(%s)",
@@ -101,6 +137,9 @@ def svar_for(conn, tenant: str) -> dict:
             "provetid_slutt": (_pluss_mnd(r[3], r[4]).isoformat()
                                if r[4] else None),
             "aktiv": r[5] == "aktiv", "steg": steg,
+            # 284: `start` (begynner) eller `slutt` (slutter). Datoen i
+            # `startdato` er da siste arbeidsdag.
+            "type": r[7] if len(r) > 7 else "start",
             "gjenstaar": sum(1 for s in steg if not s["ferdig_dato"])})
     aktive = [a for a in ansatte if a["aktiv"]]
     return {"ansatte": ansatte, "sammendrag": {
@@ -171,7 +210,9 @@ def _skriv(tjeneste, request, bygg):
 
 
 def ny_endepunkt(tjeneste, request):
-    """POST /v1/ansatte {navn, startdato, stilling?, provetid_mnd?}."""
+    """POST /v1/ansatte {navn, startdato, stilling?, provetid_mnd?,
+    type?}. `type: "slutt"` (284) er en som slutter: `startdato` er da
+    siste arbeidsdag, og prøvetiden spørres det ikke om."""
     from .policyadmin_http import _Avbrudd, _feil
 
     def bygg(conn, tenant, bid, nokkel, kropp, rid):
@@ -189,14 +230,23 @@ def ny_endepunkt(tjeneste, request):
                 or not 0 <= mnd <= 6:
             raise _Avbrudd(_feil("request_feilformet", rid,
                                  detalj="provetid_mnd"))
+        slutter = _valg({"t": kropp.get("type", "start")}, "t", rid,
+                        ("start", "slutt")) == "slutt"
         aid = uuidlib.uuid5(_NS, f"{tenant}\x1f{nokkel}")
-        steg = sjekkliste(start, mnd)
-        ny = conn.execute(
-            "SELECT ansatte_ny(%s,%s,%s,%s,%s,%s,%s::jsonb,%s)",
-            (tenant, aid, navn, stilling, start, mnd,
-             json.dumps([{"kode": s["kode"],
-                          "frist": s["frist"].isoformat()} for s in steg]),
-             bid)).fetchone()[0]
+        steg = sluttliste(start) if slutter else sjekkliste(start, mnd)
+        stegjson = json.dumps([{"kode": s["kode"],
+                                "frist": s["frist"].isoformat()}
+                               for s in steg])
+        if slutter:
+            ny = conn.execute(
+                "SELECT ansatte_slutt_ny(%s,%s,%s,%s,%s,%s::jsonb,%s)",
+                (tenant, aid, navn, stilling, start, stegjson,
+                 bid)).fetchone()[0]
+        else:
+            ny = conn.execute(
+                "SELECT ansatte_ny(%s,%s,%s,%s,%s,%s,%s::jsonb,%s)",
+                (tenant, aid, navn, stilling, start, mnd, stegjson,
+                 bid)).fetchone()[0]
         paaminnelse = True
         if ny:
             for s in steg:
