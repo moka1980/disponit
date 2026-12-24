@@ -50,7 +50,7 @@ i18n_prefiks: prosjekt
 
 staging_sjekkliste:
   tester_gronne_pa_staging:
-    # MÅLT 18/9 PÅ disponit-srv med den generiske suiteprodusenten: fersk
+    # MÅLT 24/12 PÅ disponit-srv med den generiske suiteprodusenten: fersk
     # base fra utsjekket, hele suiten og modulens egen andel hver for seg.
     status: ja
     krav_id: m25-suite-v1
@@ -63,10 +63,10 @@ staging_sjekkliste:
       - maalt.tester_totalt
       - maalt.tester_hoppet
       - maalt.suite_exitkode
-    artefakt: deploy/staging/artefakter/m25-suite-v1-20260918T012032Z.json
-    artefakt_sha256: 084ec3351b915b0f97f359c125be72fc1d36c2fd31cd1bddd3368a72e1b679ec
+    artefakt: deploy/staging/artefakter/m25-suite-v1-20261224T164040Z.json
+    artefakt_sha256: 054069738c91870006a45e231adc6b2ee4522cdb029c404850b7a3ab51082883
     notat: >-
-      5509 tester, 0 feilet, 0 hoppet; modulens andel 28 tester,
+      5815 tester, 0 feilet, 0 hoppet; modulens andel 28 tester,
       0 feilet, 0 hoppet. Bevisroten dekker produsenten OG andelen,
       så en endret testfil felles av porten.
   syntetisk_datasett_likt_lokalt:

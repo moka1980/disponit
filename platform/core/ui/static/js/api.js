@@ -537,6 +537,21 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 281: jobber — den enkle siden oppå prosjektregisteret.
+export const hentJobber = () => hentJson("/v1/jobber");
+export const registrerJobb = (jobb, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/jobber", "POST", jobb, idem);
+const _jobb = (id, ledd, kropp, idem) =>
+  _muter(`/v1/jobber/${encodeURIComponent(id)}/${ledd}`, "POST", kropp,
+         idem || nyIdempotensnokkel());
+export const settJobbmilepaeler = (id, milepaeler, idem) =>
+  _jobb(id, "milepaeler", { milepaeler }, idem);
+export const jobbmilepaelFerdig = (id, nr, hva, idem) =>
+  _jobb(id, "milepael", { nr, hva }, idem);
+export const forJobbarbeid = (id, arbeid, idem) =>
+  _jobb(id, "arbeid", arbeid, idem);
+export const jobbFerdig = (id, merknad, idem) =>
+  _jobb(id, "ferdig", { merknad }, idem);
 // 280: beredskapslista.
 export const hentBeredskap = () => hentJson("/v1/beredskap");
 export const lagreBeredskap = (punkt, idem = nyIdempotensnokkel()) =>

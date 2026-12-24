@@ -3793,6 +3793,27 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def kundetilbud_oppsett(request: Request) -> Response:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
+    # 281: jobber — kundens enkle side oppå prosjektregisteret (M-25).
+    from . import jobber as jobbermodul
+
+    def jobber_les(request: Request) -> Response:
+        return jobbermodul.les_endepunkt(tjeneste, request)
+
+    def jobber_registrer(request: Request) -> Response:
+        return jobbermodul.registrer_endepunkt(tjeneste, request)
+
+    def jobber_milepaeler(request: Request) -> Response:
+        return jobbermodul.milepaeler_endepunkt(tjeneste, request)
+
+    def jobber_milepael(request: Request) -> Response:
+        return jobbermodul.milepael_ferdig_endepunkt(tjeneste, request)
+
+    def jobber_arbeid(request: Request) -> Response:
+        return jobbermodul.arbeid_endepunkt(tjeneste, request)
+
+    def jobber_ferdig(request: Request) -> Response:
+        return jobbermodul.ferdig_endepunkt(tjeneste, request)
+
     # 280: beredskapslista — hvem firmaet ringer når noe går galt.
     from . import beredskap as beredskapmodul
 
@@ -5155,6 +5176,12 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        Route("/v1/jobber", jobber_les, methods=["GET"]),
+        Route("/v1/jobber", jobber_registrer, methods=["POST"]),
+        Route("/v1/jobber/{jobb_id:uuid}/milepaeler", jobber_milepaeler, methods=["POST"]),
+        Route("/v1/jobber/{jobb_id:uuid}/milepael", jobber_milepael, methods=["POST"]),
+        Route("/v1/jobber/{jobb_id:uuid}/arbeid", jobber_arbeid, methods=["POST"]),
+        Route("/v1/jobber/{jobb_id:uuid}/ferdig", jobber_ferdig, methods=["POST"]),
         # 280: den faste stien FØR `{punkt_id}`-stien.
         Route("/v1/beredskap", beredskap_les, methods=["GET"]),
         Route("/v1/beredskap", beredskap_lagre, methods=["POST"]),
@@ -6941,6 +6968,12 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/jobber"): "okonomi:read",
+    ("POST", "/v1/jobber"): "bestilling:opprett",
+    ("POST", "/v1/jobber/{jobb_id:uuid}/milepaeler"): "bestilling:opprett",
+    ("POST", "/v1/jobber/{jobb_id:uuid}/milepael"): "bestilling:opprett",
+    ("POST", "/v1/jobber/{jobb_id:uuid}/arbeid"): "bestilling:opprett",
+    ("POST", "/v1/jobber/{jobb_id:uuid}/ferdig"): "bestilling:opprett",
     ("GET",  "/v1/beredskap"): "decisions:read",
     ("POST", "/v1/beredskap"): "bestilling:opprett",
     ("POST", "/v1/beredskap/gjennomgang"): "bestilling:opprett",

@@ -40,6 +40,7 @@ import { visKundetilbud } from "./flater/kundetilbud.js";
 import { visUtestaende } from "./flater/utestaende.js";
 import { visGdpr } from "./flater/gdpr.js";
 import { visBeredskap } from "./flater/beredskap.js";
+import { visJobber } from "./flater/jobber.js";
 import { visAvtaler } from "./flater/avtaler.js";
 import { visAvvik } from "./flater/avvik.js";
 import { visRisiko } from "./flater/risiko.js";
@@ -148,6 +149,7 @@ const FLATER = {
   utestaende: visUtestaende,
   gdpr: visGdpr,
   beredskap: visBeredskap,
+  jobber: visJobber,
   avtaler: visAvtaler,
   avvik: visAvvik,
   risiko: visRisiko,

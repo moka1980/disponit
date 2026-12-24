@@ -293,7 +293,13 @@ def test_en_naadd_milepael_er_frosset(migrator):
 @pg
 def test_en_omskrevet_plan_rorer_ikke_de_naadde(migrator):
     """Betalingsplanen skrives i én omgang — men en omskriving skal ikke
-    kunne slette grunnlaget for et krav som alt er stilt."""
+    kunne slette grunnlaget for et krav som alt er stilt.
+
+    281: omskrivingen GÅR, og de nye milepælene nummereres etter de
+    nådde. 107 begynte alltid på 1 og kolliderte da med den frosne raden,
+    så planen kunne aldri endres etter første milepæl — og denne porten
+    hadde skrevet kollisjonen inn som en regel. Det den skal verne, er at
+    den NÅDDE raden står urørt."""
     tenant = _tenantnavn("omskriv")
     c = _rt()
     try:
@@ -304,25 +310,26 @@ def test_en_omskrevet_plan_rorer_ikke_de_naadde(migrator):
         c.execute("SELECT m25_naa_milepael(%s,%s,1,'rapport 7','u')",
                   (tenant, pid))
         c.commit()
-        # En ny plan med ETT trinn: den nådde milepæl 1 består.
+        # En ny plan med ETT trinn: den nådde milepæl 1 består, og den
+        # nye får nummeret etter den.
         _sett_kontekst(c, tenant)
-        with pytest.raises(psycopg.Error):
-            # Nummer 1 finnes fortsatt (nådd), så den nye plan-raden med
-            # samme nummer kolliderer på primærnøkkelen. Registeret sier
-            # heller nei enn å skrive over et krav.
-            c.execute("SELECT m25_sett_betalingsplan(%s,%s,%s::jsonb,'u')",
-                      (tenant, pid, json.dumps(
-                          [{"navn": "Ny", "planlagt_dato": "2027-01-01",
-                            "belop_ore": 1}])))
-        c.rollback()
+        c.execute("SELECT m25_sett_betalingsplan(%s,%s,%s::jsonb,'u')",
+                  (tenant, pid, json.dumps(
+                      [{"navn": "Ny", "planlagt_dato": "2027-01-01",
+                        "belop_ore": 1}])))
+        c.commit()
     finally:
         c.close()
     _sett_kontekst(migrator, tenant)
     rader = migrator.execute(
-        "SELECT milepael_nr, dokumentasjon_ref FROM milepael"
-        " WHERE tenant=%s ORDER BY 1", (tenant,)).fetchall()
+        "SELECT milepael_nr, navn, dokumentasjon_ref, naadd_ts IS NOT NULL"
+        " FROM milepael WHERE tenant=%s ORDER BY 1", (tenant,)).fetchall()
     migrator.rollback()
-    assert rader == [(1, "rapport 7"), (2, None)], rader
+    # Den nådde er urørt (navn, dokumentasjon, tidspunkt); de unådde er
+    # byttet ut med den ene nye.
+    assert len(rader) == 2 and rader[0][0] == 1 and rader[0][2:] == (
+        "rapport 7", True), rader
+    assert rader[1] == (2, "Ny", None, False), rader
 
 
 @pg

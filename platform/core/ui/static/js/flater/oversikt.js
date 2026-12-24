@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "utestaende", "avtaler", "avvik", "risiko", "gdpr", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "utestaende", "jobber", "avtaler", "avvik", "risiko", "gdpr", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -615,6 +615,20 @@ function kortstatus(n, ctx) {
       const forfalte = Number((d.sammendrag || {}).forfalte) || 0;
       return { antall: forfalte,
         tekst: forfalte ? "ui.start.forfalte" : "ui.start.ingen_forfalte" };
+    });
+  }
+  if (n === "jobber") {
+    // 281: aktive jobber som er over fristen. Bare den som ser økonomien.
+    if (!(ctx.scopes || []).includes("okonomi:read")) return null;
+    return hentJson("/v1/jobber").then((d) => {
+      const s = d.sammendrag || {};
+      if (!(d.jobber || []).length) return { oppsett: true };
+      if (s.over_fristen) {
+        return { antall: s.over_fristen, tekst: "ui.start.over_fristen" };
+      }
+      return { antall: s.aktive || 0,
+        tekst: s.aktive ? "ui.start.aktive_jobber"
+          : "ui.start.ingen_aktive_jobber" };
     });
   }
   if (n === "beredskap") {
