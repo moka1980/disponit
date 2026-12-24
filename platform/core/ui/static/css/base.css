@@ -149,13 +149,15 @@ a { color: var(--info); text-underline-offset: .15em; }
 
 /* Navigasjonen tar alltid hele bredden under merket: fanerad, ikke piller.
    `flex: 0 0 100%` er selve regelen som holder den på egen rad. */
+/* MENYEN BRYTER OVER TO LINJER når den ikke får plass (25/12). Den rullet
+   sidelengs med skjult rullefelt: med fjorten tjenester på 1366 piksler
+   lå «Firma» og «Varsler» utenfor skjermen uten et tegn på at de fantes.
+   En meny hun må gjette seg til, er ingen meny. */
 .skall-nav {
-  display: flex; gap: var(--sp-1);
+  display: flex; flex-wrap: wrap; gap: 0 var(--sp-1);
   flex: 0 0 100%; min-width: 0; order: 3;
-  overflow-x: auto; scrollbar-width: none;
   margin-bottom: -1px;
 }
-.skall-nav::-webkit-scrollbar { display: none; }
 .skall-nav a {
   display: inline-flex; align-items: center;
   padding: var(--sp-2) var(--sp-3);
