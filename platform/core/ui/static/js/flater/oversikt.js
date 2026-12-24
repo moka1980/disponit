@@ -671,6 +671,10 @@ function kortstatus(n, ctx) {
     if (!(ctx.scopes || []).includes("security:read")) return null;
     return hentJson("/v1/gdpr").then((d) => {
       const s = d.sammendrag || {};
+      // 285: et brudd som ikke er avgjort, haster mest (72 timer).
+      if (s.brudd_apne) {
+        return { antall: s.brudd_apne, tekst: "ui.start.brudd_venter" };
+      }
       if (s.over_fristen) {
         return { antall: s.over_fristen, tekst: "ui.start.over_fristen" };
       }

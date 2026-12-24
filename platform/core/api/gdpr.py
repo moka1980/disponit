@@ -83,9 +83,28 @@ def svar_for(conn, tenant: str) -> dict:
             "svar": s["svar_ref"] or s["avvist_begrunnelse"],
             "lukket": s["svar_ts"][:10] if s["svar_ts"] else None})
     apne = [s for s in saker if s["status"] == "apen"]
-    return {"saker": saker, "sammendrag": {
+    brudd = brudd_for(conn, tenant)
+    aapne_brudd = [b for b in brudd if b["status"] == "apen"]
+    return {"saker": saker, "brudd": brudd, "sammendrag": {
         "apne": len(apne),
-        "over_fristen": sum(1 for s in apne if s["dogn_til_frist"] < 0)}}
+        "over_fristen": sum(1 for s in apne if s["dogn_til_frist"] < 0),
+        # 285: brudd som ikke er avgjort — og de der 72 timer er gått.
+        "brudd_apne": len(aapne_brudd),
+        "brudd_over_fristen": sum(1 for b in aapne_brudd
+                                  if b["timer_til_frist"] < 0)}}
+
+
+def brudd_for(conn, tenant: str) -> list[dict]:
+    """Personvernbruddene (285), åpne først. Tidspunktene går ut som
+    norsk klokkeslett: det er det hun skrev inn, og det hun leser."""
+    def lokal(ts):
+        return ts.astimezone(OSLO).strftime("%Y-%m-%dT%H:%M") if ts else None
+    return [{"brudd_id": str(r[0]), "oppdaget": lokal(r[1]),
+             "frist": lokal(r[2]), "hva": r[3], "berorte": r[4],
+             "status": r[5], "begrunnelse": r[6], "avgjort": lokal(r[7]),
+             "timer_til_frist": r[8]}
+            for r in conn.execute("SELECT * FROM personvernbrudd_liste(%s)",
+                                  (tenant,)).fetchall()]
 
 
 def les_endepunkt(tjeneste, request):
@@ -244,3 +263,113 @@ def forleng_endepunkt(tjeneste, request):
         return {"sak_id": str(sid), "frist": til.isoformat(),
                 "paaminnelse": paaminnelse}
     return _skriv(tjeneste, request, fn)
+
+
+# ---------------------------------------------------------------------
+# 285: PERSONVERNBRUDD — 72 timer til Datatilsynet
+# ---------------------------------------------------------------------
+#
+# Har firmaet mistet eller sendt personopplysninger feil, skal det meldes
+# til Datatilsynet uten ugrunnet opphold og senest 72 timer etter at
+# firmaet fikk vite det (personvernforordningen art. 33) — med mindre
+# bruddet neppe medfører risiko for de det gjelder. Alle brudd skal
+# dokumenteres, også de som ikke meldes (art. 33 nr. 5).
+#
+# SIDEN MELDER INGENTING. Meldingen sendes av firmaet selv, i
+# Datatilsynets skjema. Her føres at bruddet er oppdaget, fristen holdes,
+# og det noteres hva firmaet kom fram til.
+
+BRUDDUTFALL = ("meldt", "ikke_meldepliktig")
+BRUDDTITTEL = "Personvernbrudd: meld til Datatilsynet eller begrunn"
+BRUDDKILDE = "Personvernforordningen art. 33"
+
+
+def _pid_brudd(tenant: str, brudd_id) -> uuidlib.UUID:
+    return uuidlib.uuid5(_NS, f"{tenant}\x1fbrudd\x1f{brudd_id}")
+
+
+def _skriv_brudd(tjeneste, request, fn):
+    """Som `_skriv`, men med bruddets egne dommer: tidspunktet er galt
+    (400), eller bruddet er alt avgjort (409)."""
+    from .app import _rid
+    from .policyadmin_http import (_Avbrudd, _browserkontekst, _feil,
+                                   _krev_idem, _kropp, _med_conn, _ok_lagret)
+    rid = _rid(request)
+
+    def kjor(conn):
+        tenant, bid = _browserkontekst(tjeneste, request, conn, rid,
+                                       SKRIVESCOPE)
+        nokkel = _krev_idem(request, rid)
+        kropp = _kropp(request)
+        try:
+            ut = fn(conn, tenant, bid, kropp, rid, nokkel)
+        except (psycopg.errors.CheckViolation,
+                psycopg.errors.InvalidDatetimeFormat,
+                psycopg.errors.DatetimeFieldOverflow,
+                psycopg.errors.InvalidParameterValue) as e:
+            raise _Avbrudd(_feil("request_feilformet", rid)) from e
+        except psycopg.errors.ObjectNotInPrerequisiteState as e:
+            raise _Avbrudd(_feil("personvernbrudd_avgjort", rid, 409)) from e
+        return _ok_lagret(conn, {**svar_for(conn, tenant), **ut}, rid)
+    return _med_conn(tjeneste, rid, kjor)
+
+
+def brudd_endepunkt(tjeneste, request):
+    """POST /v1/gdpr/brudd {oppdaget, hva, berorte?}. `oppdaget` er norsk
+    klokkeslett (ÅÅÅÅ-MM-DDTtt:mm) — når firmaet FIKK VITE det."""
+    from .policyadmin_http import _Avbrudd, _feil
+
+    def fn(conn, tenant, bid, k, rid, nokkel):
+        hva = _tekst(k, "hva", rid, 2000).strip()
+        berorte = (_tekst(k, "berorte", rid, 500).strip()
+                   if k.get("berorte") else "")
+        raa = k.get("oppdaget")
+        try:
+            oppdaget = datetime.datetime.fromisoformat(str(raa))
+        except ValueError as e:
+            raise _Avbrudd(_feil("request_feilformet", rid,
+                                 detalj="oppdaget")) from e
+        if oppdaget.tzinfo is None:
+            oppdaget = oppdaget.replace(tzinfo=OSLO)
+        bid_ = uuidlib.uuid5(_NS, f"{tenant}\x1fbrudd\x1f{nokkel}")
+        ny = conn.execute(
+            "SELECT personvernbrudd_ny(%s,%s,%s,%s,%s,%s)",
+            (tenant, bid_, oppdaget, hva, berorte, bid)).fetchone()[0]
+        paaminnelse = True
+        if ny:
+            paaminnelse = _i_frister(
+                conn,
+                "SELECT m21_registrer_plikt(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+                (tenant, _pid_brudd(tenant, bid_), BRUDDTITTEL, bid,
+                 BRUDDKILDE, oppdaget + datetime.timedelta(hours=72),
+                 "engang", None, bid))
+        return {"brudd_id": str(bid_), "ny": bool(ny),
+                "paaminnelse": paaminnelse}
+    return _skriv_brudd(tjeneste, request, fn)
+
+
+def brudd_avgjor_endepunkt(tjeneste, request):
+    """POST /v1/gdpr/brudd/{id}/avgjor {utfall, begrunnelse} — meldt til
+    Datatilsynet, eller vurdert som ikke meldepliktig. Begge krever at det
+    står hva firmaet kom fram til."""
+    from .policyadmin_http import _Avbrudd, _feil
+
+    def fn(conn, tenant, bid, k, rid, _nokkel):
+        try:
+            brudd_id = uuidlib.UUID(str(request.path_params.get("brudd_id")))
+        except (ValueError, TypeError) as e:
+            raise _Avbrudd(_feil("request_feilformet", rid)) from e
+        if k.get("utfall") not in BRUDDUTFALL:
+            raise _Avbrudd(_feil("request_feilformet", rid, detalj="utfall"))
+        begrunnelse = _tekst(k, "begrunnelse", rid, MAKS_BEGRUNNELSE).strip()
+        fant = conn.execute(
+            "SELECT personvernbrudd_avgjor(%s,%s,%s,%s,%s)",
+            (tenant, brudd_id, k["utfall"], begrunnelse, bid)).fetchone()[0]
+        if not fant:
+            raise _Avbrudd(_feil("ikke_funnet", rid, 404))
+        _i_frister(conn, "SELECT m21_lukk_plikt(%s,%s,%s,%s)",
+                   (tenant, _pid_brudd(tenant, brudd_id),
+                    "Meldt til Datatilsynet" if k["utfall"] == "meldt"
+                    else "Vurdert som ikke meldepliktig", bid))
+        return {"brudd_id": str(brudd_id)}
+    return _skriv_brudd(tjeneste, request, fn)

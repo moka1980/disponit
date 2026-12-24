@@ -3874,6 +3874,12 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def gdpr_forleng(request: Request) -> Response:
         return gdprmodul.forleng_endepunkt(tjeneste, request)
 
+    def gdpr_brudd(request: Request) -> Response:
+        return gdprmodul.brudd_endepunkt(tjeneste, request)
+
+    def gdpr_brudd_avgjor(request: Request) -> Response:
+        return gdprmodul.brudd_avgjor_endepunkt(tjeneste, request)
+
     # 278: utestående — ubetalte fakturaer med varsel og påminnelse.
     from . import utestaende as utestaendemodul
 
@@ -5223,6 +5229,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/beredskap/{punkt_id:uuid}/slett", beredskap_slett, methods=["POST"]),
         Route("/v1/gdpr", gdpr_les, methods=["GET"]),
         Route("/v1/gdpr", gdpr_registrer, methods=["POST"]),
+        # 285: den faste stien FØR `{sak_id}`-stiene.
+        Route("/v1/gdpr/brudd", gdpr_brudd, methods=["POST"]),
+        Route("/v1/gdpr/brudd/{brudd_id:uuid}/avgjor", gdpr_brudd_avgjor, methods=["POST"]),
         Route("/v1/gdpr/{sak_id:uuid}/svar", gdpr_svar, methods=["POST"]),
         Route("/v1/gdpr/{sak_id:uuid}/avslaa", gdpr_avslaa, methods=["POST"]),
         Route("/v1/gdpr/{sak_id:uuid}/forleng", gdpr_forleng, methods=["POST"]),
@@ -7021,6 +7030,8 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/beredskap/{punkt_id:uuid}/slett"): "bestilling:opprett",
     ("GET",  "/v1/gdpr"): "security:read",
     ("POST", "/v1/gdpr"): "bestilling:opprett",
+    ("POST", "/v1/gdpr/brudd"): "bestilling:opprett",
+    ("POST", "/v1/gdpr/brudd/{brudd_id:uuid}/avgjor"): "bestilling:opprett",
     ("POST", "/v1/gdpr/{sak_id:uuid}/svar"): "bestilling:opprett",
     ("POST", "/v1/gdpr/{sak_id:uuid}/avslaa"): "bestilling:opprett",
     ("POST", "/v1/gdpr/{sak_id:uuid}/forleng"): "bestilling:opprett",

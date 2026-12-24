@@ -6,7 +6,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NB, alvorligeBrudd, beskrivBrudd, nyttBrett } from "./hjelp.js";
 import { settI18nForTest, t } from "../static/js/i18n.js";
-import { visGdpr, fristtekst, TYPER } from "../static/js/flater/gdpr.js";
+import { visGdpr, fristtekst, timetekst, TYPER }
+  from "../static/js/flater/gdpr.js";
 
 settI18nForTest(NB, "nb");
 
@@ -195,3 +196,90 @@ test("en administrator uten skriverett ser lista, men kan ikke skrive",
     assert.ok([...h.querySelectorAll("form input, form button, form select")]
       .every((x) => x.disabled));
   });
+
+// ---- 285: personvernbrudd ------------------------------------------------
+
+const B = (o = {}) => ({ brudd_id: "b-1", oppdaget: "2027-01-10T08:30",
+  frist: "2027-01-13T08:30",
+  hva: "Sendte lønnsslipp til feil ansatt på e-post.", berorte: "én ansatt",
+  status: "apen", begrunnelse: null, avgjort: null, timer_til_frist: 41,
+  ...o });
+
+test("285: 72-timersfristen i ord", () => {
+  assert.equal(timetekst(41), "41 timer igjen");
+  assert.equal(timetekst(1), "1 time igjen");
+  assert.equal(timetekst(0), "Under 1 time igjen");
+  assert.equal(timetekst(-1), "1 time over fristen");
+  assert.equal(timetekst(-8), "8 timer over fristen");
+});
+
+test("285: bruddet viser fristen, og lukkes bare med en begrunnelse",
+  async () => {
+    SVAR = { sammendrag: { apne: 0, over_fristen: 0, brudd_apne: 1,
+      brudd_over_fristen: 0 }, saker: [], brudd: [B(),
+      B({ brudd_id: "b-2", hva: "Brev sendt til gammel adresse.",
+        berorte: "", status: "ikke_meldepliktig", timer_til_frist: null,
+        begrunnelse: "Brevet kom uåpnet i retur.",
+        avgjort: "2027-01-05T14:00" })] };
+    const h = nyHoved();
+    visGdpr(h, ctx());
+    assert.ok(await vent(() => !!kort(h, "Sendte lønnsslipp")));
+    assert.ok(h.textContent.includes(t("ui.gdpr.brudd.slik")));
+    const a = kort(h, "Sendte lønnsslipp");
+    assert.ok(a.textContent.includes("oppdaget 10.01.2027 kl. 08:30"));
+    assert.ok(a.textContent.includes("frist 13.01.2027 kl. 08:30"));
+    assert.ok(a.textContent.includes("gjelder én ansatt"));
+    assert.equal(a.querySelector(".merke").textContent, "41 timer igjen");
+    assert.deepEqual(knappetekster(a),
+      ["Vi har meldt det", "Ikke meldepliktig"]);
+    const lukket = kort(h, "Brev sendt til gammel adresse.");
+    assert.equal(lukket.querySelectorAll("button").length, 0);
+    assert.ok(lukket.textContent.includes(
+      "Vurdert som ikke meldepliktig 05.01.2027 kl. 14:00"));
+    assert.ok(lukket.textContent.includes(
+      "Dere skrev: Brevet kom uåpnet i retur."));
+
+    trykk(a, "Ikke meldepliktig");
+    const skjema = a.querySelector("form");
+    POSTER.length = 0;
+    sendInn(skjema);
+    assert.ok(a.textContent.includes(t("ui.gdpr.brudd.tom")));
+    assert.equal(POSTER.length, 0);
+    skjema.querySelector("textarea").value = " Ingen har sett det. ";
+    sendInn(skjema);
+    assert.ok(await vent(() => POSTER.length === 1));
+    assert.deepEqual(POSTER[0], { sti: "/v1/gdpr/brudd/b-1/avgjor",
+      kropp: { utfall: "ikke_meldepliktig",
+        begrunnelse: "Ingen har sett det." } });
+
+    const brudd = await alvorligeBrudd(h);
+    assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+  });
+
+test("285: nytt brudd — hva og når, aldri fram i tid", async () => {
+  SVAR = { sammendrag: { apne: 0, over_fristen: 0, brudd_apne: 0,
+    brudd_over_fristen: 0 }, saker: [], brudd: [] };
+  const h = nyHoved();
+  visGdpr(h, ctx());
+  assert.ok(await vent(() => !!h.querySelector("#gd-b-hva")));
+  assert.ok(h.textContent.includes(t("ui.gdpr.brudd.ingen")));
+  const skjema = h.querySelector("#gd-b-hva").closest("form");
+  assert.match(h.querySelector("#gd-b-naar").value,
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
+  POSTER.length = 0;
+  sendInn(skjema);
+  assert.ok(h.textContent.includes(t("ui.gdpr.brudd.feil.hva")));
+  h.querySelector("#gd-b-hva").value = "Mistet en perm med kundelister.";
+  h.querySelector("#gd-b-naar").value = "2999-01-01T10:00";
+  sendInn(skjema);
+  assert.ok(h.textContent.includes(t("ui.gdpr.brudd.feil.naar")));
+  assert.equal(POSTER.length, 0);
+  h.querySelector("#gd-b-naar").value = "2026-12-20T09:15";
+  sendInn(skjema);
+  assert.ok(await vent(() => POSTER.length === 1));
+  assert.deepEqual(POSTER[0], { sti: "/v1/gdpr/brudd", kropp: {
+    oppdaget: "2026-12-20T09:15",
+    hva: "Mistet en perm med kundelister." } });
+  assert.ok(await vent(() => h.textContent.includes(
+    t("ui.gdpr.brudd.ny.ok"))));
+});
