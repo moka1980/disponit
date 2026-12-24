@@ -537,6 +537,15 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 283: ny ansatt — sjekklista.
+export const hentAnsatte = () => hentJson("/v1/ansatte");
+export const nyAnsatt = (ansatt, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/ansatte", "POST", ansatt, idem);
+export const ansattSteg = (id, kode, ferdig, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/ansatte/${encodeURIComponent(id)}/steg`, "POST",
+         { kode, ferdig }, idem);
+export const arkiverAnsatt = (id, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/ansatte/${encodeURIComponent(id)}/arkiver`, "POST", {}, idem);
 // 282: kontosjekk — den enkle siden oppå kontoregisteret.
 export const hentKontosjekk = () => hentJson("/v1/kontosjekk");
 export const forKontosjekk = (konto, idem = nyIdempotensnokkel()) =>

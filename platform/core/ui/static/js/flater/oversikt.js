@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "utestaende", "jobber", "kontosjekk", "avtaler", "avvik", "risiko", "gdpr", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "utestaende", "jobber", "kontosjekk", "avtaler", "avvik", "risiko", "gdpr", "ansatte", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -640,6 +640,20 @@ function kortstatus(n, ctx) {
       return { antall: s.aktive || 0,
         tekst: s.aktive ? "ui.start.aktive_jobber"
           : "ui.start.ingen_aktive_jobber" };
+    });
+  }
+  if (n === "ansatte") {
+    // 283: steg på sjekklistene som gjenstår. Bare administratoren.
+    if (!(ctx.scopes || []).includes("security:read")) return null;
+    return hentJson("/v1/ansatte").then((d) => {
+      const s = d.sammendrag || {};
+      if (!s.aktive) return { oppsett: true };
+      if (s.over_fristen) {
+        return { antall: s.over_fristen, tekst: "ui.start.over_fristen" };
+      }
+      return { antall: s.gjenstaar || 0,
+        tekst: s.gjenstaar ? "ui.start.steg_gjenstaar"
+          : "ui.start.alt_gjort" };
     });
   }
   if (n === "beredskap") {

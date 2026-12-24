@@ -3793,6 +3793,21 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
     def kundetilbud_oppsett(request: Request) -> Response:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
+    # 283: ny ansatt — sjekklista når noen begynner.
+    from . import ansatte as ansattemodul
+
+    def ansatte_les(request: Request) -> Response:
+        return ansattemodul.les_endepunkt(tjeneste, request)
+
+    def ansatte_ny(request: Request) -> Response:
+        return ansattemodul.ny_endepunkt(tjeneste, request)
+
+    def ansatte_steg(request: Request) -> Response:
+        return ansattemodul.steg_endepunkt(tjeneste, request)
+
+    def ansatte_arkiver(request: Request) -> Response:
+        return ansattemodul.arkiver_endepunkt(tjeneste, request)
+
     # 282: kontosjekk — kundens enkle side oppå kontoregisteret (M-42).
     from . import kontosjekk as kontosjekkmodul
 
@@ -5188,6 +5203,10 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        Route("/v1/ansatte", ansatte_les, methods=["GET"]),
+        Route("/v1/ansatte", ansatte_ny, methods=["POST"]),
+        Route("/v1/ansatte/{ansatt_id:uuid}/steg", ansatte_steg, methods=["POST"]),
+        Route("/v1/ansatte/{ansatt_id:uuid}/arkiver", ansatte_arkiver, methods=["POST"]),
         Route("/v1/kontosjekk", kontosjekk_les, methods=["GET"]),
         Route("/v1/kontosjekk", kontosjekk_oppgi, methods=["POST"]),
         Route("/v1/kontosjekk/{oppgave_id:uuid}/kontrollert", kontosjekk_kontrollert, methods=["POST"]),
@@ -6983,6 +7002,10 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/ansatte"): "security:read",
+    ("POST", "/v1/ansatte"): "bestilling:opprett",
+    ("POST", "/v1/ansatte/{ansatt_id:uuid}/steg"): "bestilling:opprett",
+    ("POST", "/v1/ansatte/{ansatt_id:uuid}/arkiver"): "bestilling:opprett",
     ("GET",  "/v1/kontosjekk"): "okonomi:read",
     ("POST", "/v1/kontosjekk"): "bestilling:opprett",
     ("POST", "/v1/kontosjekk/{oppgave_id:uuid}/kontrollert"): "bestilling:opprett",

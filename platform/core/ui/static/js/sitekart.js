@@ -432,6 +432,10 @@ const BASISRUTER = [
   // ikke noe hver ansatt skal lese. (`personvern` lenger ned er M-30s
   // fagregister.)
   { nokkel: "gdpr", scope: "security:read" },
+  // 283: NY ANSATT — sjekklista når noen begynner. Bak `security:read`:
+  // hvem som er ansatt og når prøvetiden går ut, er personalopplysninger.
+  // (`medarbeider` lenger ned er M-40s fagregister.)
+  { nokkel: "ansatte", scope: "security:read" },
   // 280: BEREDSKAPSLISTA — hvem firmaet ringer når noe går galt. Alle
   // ansatte leser den. (`kontinuitet` lenger ned er M-35s register.)
   { nokkel: "beredskap", scope: "decisions:read" },

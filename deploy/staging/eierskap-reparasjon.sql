@@ -125,6 +125,10 @@ INSERT INTO _design VALUES
     -- 277: varselet når fristen for et tiltak er gått ut.
     ('FUNCTION', 'risiko_forfalt_for_tenant(text,date)', 'disponit_m37_claimer'),
     ('FUNCTION', 'risiko_koe_forfalt(integer,timestamp with time zone)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'ansatte_liste(text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'ansatte_ny(text,uuid,text,text,date,integer,jsonb,text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'ansatte_steg(text,uuid,text,boolean,text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'ansatte_arkiver(text,uuid)', 'disponit_m37_claimer'),
     ('FUNCTION', 'beredskap_punkter(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'beredskap_lagre(text,uuid,text,text,text,text,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'beredskap_slett(text,uuid)', 'disponit_m37_claimer'),
