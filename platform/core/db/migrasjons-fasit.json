@@ -276,5 +276,6 @@
   "275_risiko.sql": "156fa3bf094b8e24f8cf4c6918d0306f6216fa0aed95a8195b215e1a5503793e",
   "276_m21_ett_varsel_per_frist.sql": "5a9ac02b9411ec0a4827941997513513bbfecb0d9c6812a3c902d7539c59cee8",
   "277_risikotiltak_forfalt.sql": "14184b75b65d8242172eb26d7249d61a727daf7ff81c05c4a876b5fe7086810e",
-  "278_utestaende.sql": "e66503fefb27efaaa3a727c1fb0441e10f5e2ace84903d2e74b33dd802ed4ab8"
+  "278_utestaende.sql": "e66503fefb27efaaa3a727c1fb0441e10f5e2ace84903d2e74b33dd802ed4ab8",
+  "279_gdpr_enkel_side.sql": "77f6232b437fe846641dd9077b520a69566b04ee2e0d681896ab6e0eba4adedd"
 }

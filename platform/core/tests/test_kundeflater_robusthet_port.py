@@ -43,7 +43,9 @@ PREFIKSER = ("/v1/lovfrister", "/v1/plikt", "/v1/kundevakt", "/v1/epost",
              "/v1/firmavakt", "/v1/tilskuddsvakt", "/v1/anbudsvakt",
              "/v1/innsynsvakt", "/v1/firma", "/v1/varsel", "/v1/ki",
              # 278: utestående.
-             "/v1/utestaende")
+             "/v1/utestaende",
+             # 279: personvernforespørsler (den enkle siden).
+             "/v1/gdpr")
 
 #: OAuth-returen: nettleseren kommer hit fra leverandøren, uten vår økt i
 #: forespørselen. Den er bundet av tilstandsparameteren, ikke av 401.
