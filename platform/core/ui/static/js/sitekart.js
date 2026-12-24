@@ -436,6 +436,9 @@ const BASISRUTER = [
   // hvem som er ansatt og når prøvetiden går ut, er personalopplysninger.
   // (`medarbeider` lenger ned er M-40s fagregister.)
   { nokkel: "ansatte", scope: "security:read" },
+  // 286: MØTER OG REFERAT — hvem gjør hva innen når. Alle ansatte leser
+  // referatene. (`mote` lenger ned er M-7s register.)
+  { nokkel: "moter", scope: "decisions:read" },
   // 280: BEREDSKAPSLISTA — hvem firmaet ringer når noe går galt. Alle
   // ansatte leser den. (`kontinuitet` lenger ned er M-35s register.)
   { nokkel: "beredskap", scope: "decisions:read" },

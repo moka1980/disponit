@@ -537,6 +537,13 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 286: møter og referat.
+export const hentMoter = () => hentJson("/v1/moter");
+export const nyttMote = (mote, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/moter", "POST", mote, idem);
+export const moteoppgave = (id, nr, ferdig, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/moter/${encodeURIComponent(id)}/oppgave`, "POST",
+         { nr, ferdig }, idem);
 // 283: ny ansatt — sjekklista.
 export const hentAnsatte = () => hentJson("/v1/ansatte");
 export const nyAnsatt = (ansatt, idem = nyIdempotensnokkel()) =>

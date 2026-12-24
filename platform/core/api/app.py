@@ -3794,6 +3794,17 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         return kundetilbudmodul.oppsett_endepunkt(tjeneste, request)
 
     # 283: ny ansatt — sjekklista når noen begynner.
+    from . import moter as motermodul
+
+    def moter_les(request: Request) -> Response:
+        return motermodul.les_endepunkt(tjeneste, request)
+
+    def moter_ny(request: Request) -> Response:
+        return motermodul.ny_endepunkt(tjeneste, request)
+
+    def moter_oppgave(request: Request) -> Response:
+        return motermodul.oppgave_endepunkt(tjeneste, request)
+
     from . import ansatte as ansattemodul
 
     def ansatte_les(request: Request) -> Response:
@@ -5209,6 +5220,10 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/kundetilbud/{tilbud_id:uuid}/send", kundetilbud_send, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/status", kundetilbud_status, methods=["POST"]),
         Route("/v1/kundetilbud/{tilbud_id:uuid}/slett", kundetilbud_slett, methods=["POST"]),
+        # 286: møter og referat.
+        Route("/v1/moter", moter_les, methods=["GET"]),
+        Route("/v1/moter", moter_ny, methods=["POST"]),
+        Route("/v1/moter/{mote_id:uuid}/oppgave", moter_oppgave, methods=["POST"]),
         Route("/v1/ansatte", ansatte_les, methods=["GET"]),
         Route("/v1/ansatte", ansatte_ny, methods=["POST"]),
         Route("/v1/ansatte/{ansatt_id:uuid}/steg", ansatte_steg, methods=["POST"]),
@@ -7011,6 +7026,9 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/send"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/status"): "bestilling:opprett",
     ("POST", "/v1/kundetilbud/{tilbud_id:uuid}/slett"): "bestilling:opprett",
+    ("GET",  "/v1/moter"): "decisions:read",
+    ("POST", "/v1/moter"): "bestilling:opprett",
+    ("POST", "/v1/moter/{mote_id:uuid}/oppgave"): "bestilling:opprett",
     ("GET",  "/v1/ansatte"): "security:read",
     ("POST", "/v1/ansatte"): "bestilling:opprett",
     ("POST", "/v1/ansatte/{ansatt_id:uuid}/steg"): "bestilling:opprett",
