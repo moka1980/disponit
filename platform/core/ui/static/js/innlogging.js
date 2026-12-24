@@ -458,11 +458,14 @@ function hjemSide() {
         el("p", { class: "site-eyebrow", text: t("site.home.prinsipper.kicker") }),
         el("h2", { id: "prinsipper-tittel", text: t("site.home.prinsipper.tittel") }))),
       el("div", { class: "site-prinsipp-grid" },
-        ["presisjon", "plattform", "kostnad"].map((n, indeks) =>
+        // FORSIDEN SIER DET KUNDEN FÅR I DAG. De tre påstandene her handlet
+        // om fullmakter kunden selv forvalter — sider som er stengt for
+        // kunder. Sikkerhet-siden beholder `site.argument.*`.
+        ["kontroll", "sted", "start"].map((n, indeks) =>
           el("article", { class: "site-prinsipp" },
             el("span", { "aria-hidden": "true", text: String(indeks + 1).padStart(2, "0") }),
-            el("h3", { text: t(`site.argument.${n}_tittel`) }),
-            el("p", { text: t(`site.argument.${n}_tekst`) }))))),
+            el("h3", { text: t(`site.home.prinsipp.${n}_tittel`) }),
+            el("p", { text: t(`site.home.prinsipp.${n}_tekst`) }))))),
     tilbudseksjon(),
     el("section", { class: "site-bunn-cta" },
       el("div", {}, el("p", { class: "site-eyebrow", text: t("site.cta.kicker") }),

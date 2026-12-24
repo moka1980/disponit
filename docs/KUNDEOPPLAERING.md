@@ -1,5 +1,11 @@
 # Opplæring: slik bruker kunden disponit i dag
 
+> **Desember 2026:** kundene har nå en enklere meny med ferdige tjenester
+> (Frister, Kundevakt, Vakter, Tilbud, Avtaler, Avvik, Risiko, E-post,
+> Kundeservice, Firma). Den er beskrevet i [KOM-I-GANG.md](KOM-I-GANG.md).
+> Notatet under beskriver modulene og grensene bak, slik plattformeieren
+> ser dem.
+
 Skrevet 18.9.2026, oppdatert 20.11.2026. Dekker de **57 modulene som er sertifisert og i
 drift**. Gjelder det som faktisk virker nå, ikke det som er planlagt.
 
