@@ -6846,7 +6846,7 @@
   "ui.varsler.slettet_ingen": "No notifications were deleted.",
   "ui.varsler.tittel": "Notifications",
   "ui.varsler.tom": "Nothing is waiting for you",
-  "ui.varsler.tom_tekst": "You will be notified here when a policy round needs your attestation.",
+  "ui.varsler.tom_tekst": "Notifications appear here: deadlines coming up, incidents waiting, and news from the watches.",
   "ui.varsler.undertittel": "{n} unread",
   "ui.vis_mer": "Show more",
   "ui.wcag.fane.bestill": "Order",

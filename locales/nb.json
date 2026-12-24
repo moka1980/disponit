@@ -6846,7 +6846,7 @@
   "ui.varsler.slettet_ingen": "Ingen varsler ble slettet.",
   "ui.varsler.tittel": "Varsler",
   "ui.varsler.tom": "Ingenting venter på deg",
-  "ui.varsler.tom_tekst": "Du får varsel her når en policyrunde trenger din attestering.",
+  "ui.varsler.tom_tekst": "Her kommer varslene: frister som nærmer seg, avvik som venter, og nytt fra vaktene.",
   "ui.varsler.undertittel": "{n} uleste",
   "ui.vis_mer": "Vis mer",
   "ui.wcag.fane.bestill": "Bestill",
