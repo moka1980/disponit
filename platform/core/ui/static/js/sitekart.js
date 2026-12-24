@@ -412,6 +412,10 @@ const BASISRUTER = [
   // `okonomi:read` som registeret: hva en jobb koster, er firmaets
   // pengestrøm. (`prosjekt` lenger ned er M-25s fagregister.)
   { nokkel: "jobber", scope: "okonomi:read" },
+  // 282: KONTOSJEKK — den enkle siden oppå kontoregisteret (M-42): en
+  // leverandør oppgir nytt kontonummer, og noen kontrollerer det før
+  // firmaet betaler. (`kontovakt` lenger ned er M-42s fagregister.)
+  { nokkel: "kontosjekk", scope: "okonomi:read" },
   // 272: AVTALER — firmaets løpende avtaler med varsel før siste dag for
   // oppsigelse. Kundens enkle side oppå lisensregisteret (`lisens`
   // lenger opp er modulflaten for det samme registeret).
