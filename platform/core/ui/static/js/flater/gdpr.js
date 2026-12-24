@@ -4,11 +4,11 @@
 // opplysningene firmaet har om dem. Firmaet har én måned på å svare. Her
 // fører hun inn forespørselen, ser fristen, og skriver hva som ble svart.
 //
-// TO FANER (eier: «husk alltid bruke tabmeny i dashboard»):
+// TRE FANER (eier: «husk alltid bruke tabmeny i dashboard»):
 //
-// * «Forespørsler»    — de som venter først, med fristen i ord; så de
-//                       som er avsluttet.
+// * «Forespørsler»    — de som venter på svar, med fristen i ord.
 // * «Ny forespørsel»  — tre felt: hva de ber om, hvem, og når den kom.
+// * «Avsluttet»       — det som er besvart eller avslått, med svaret.
 //
 // FLATEN REGNER INGEN FRISTER. Fristen og dagene som er igjen kommer fra
 // registeret; varselet før fristen ligger i Frister.
@@ -234,13 +234,16 @@ export function visGdpr(hoved, ctx) {
         apne.length ? el("div", { class: "vakt-liste" },
           ...apne.map((s, i) => sakskort(s, i, ctx, handling)))
           : el("p", { text: t(alle.length ? "ui.gdpr.ingen_apne"
-            : "ui.gdpr.ingen") }),
-        lukket.length ? el("h3", { text: t("ui.gdpr.avsluttet") }) : null,
+            : "ui.gdpr.ingen") })),
+      seksjon("ny", t("ui.gdpr.fane.ny"), nyttskjema(ctx,
+        (ny, ok) => tegn(ny, ok, t("ui.gdpr.fane.liste")))),
+      // Egen fane: tre seksjoner er det som gir faner (seksjonsfaner.js),
+      // og det som er avsluttet, skal ikke stå i veien for det som venter.
+      seksjon("avsluttet", t("ui.gdpr.avsluttet"),
         lukket.length ? el("div", { class: "vakt-liste" },
           ...lukket.map((s, i) => sakskort(s, apne.length + i, ctx,
-            handling))) : null),
-      seksjon("ny", t("ui.gdpr.fane.ny"), nyttskjema(ctx,
-        (ny, ok) => tegn(ny, ok, t("ui.gdpr.fane.liste")))));
+            handling)))
+          : el("p", { text: t("ui.gdpr.ingen_avsluttet") })));
     sett(hoved,
       ...flateHode(t("ui.nav.gdpr"), t("ui.gdpr.undertittel")),
       kvittering, liste);

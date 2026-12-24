@@ -8617,5 +8617,6 @@
   "ui.gdpr.feil.mottatt": "Velg dagen forespørselen kom. Den kan ikke ligge fram i tid.",
   "ui.gdpr.feil.skjema": "Sjekk feltene og prøv igjen.",
   "ui.gdpr.feil.generell": "Noe gikk galt. Prøv igjen.",
-  "ui.gdpr.feil.tilstand": "Det gikk ikke: forespørselen er alt avsluttet, eller fristen er alt forlenget."
+  "ui.gdpr.feil.tilstand": "Det gikk ikke: forespørselen er alt avsluttet, eller fristen er alt forlenget.",
+  "ui.gdpr.ingen_avsluttet": "Ingen forespørsler er avsluttet ennå."
 }

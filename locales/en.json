@@ -8617,5 +8617,6 @@
   "ui.gdpr.feil.mottatt": "Choose the day the request arrived. It cannot be in the future.",
   "ui.gdpr.feil.skjema": "Check the fields and try again.",
   "ui.gdpr.feil.generell": "Something went wrong. Try again.",
-  "ui.gdpr.feil.tilstand": "That did not work: the request is already closed, or the deadline has already been extended."
+  "ui.gdpr.feil.tilstand": "That did not work: the request is already closed, or the deadline has already been extended.",
+  "ui.gdpr.ingen_avsluttet": "No requests have been closed yet."
 }
