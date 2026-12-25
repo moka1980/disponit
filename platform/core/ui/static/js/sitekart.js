@@ -408,6 +408,10 @@ const BASISRUTER = [
   // Tilbud: tilbudet går ut der, pengene kommer inn her. (`fordring`
   // lenger ned er M-23s register, bak policy og purreplan.)
   { nokkel: "utestaende", scope: "decisions:read" },
+  // 288: LIKVIDITET — inn og ut de neste ukene. Bak `security:read`: hva
+  // firmaet har på konto, er ikke for hver ansatt. (`likviditet` lenger
+  // ned er M-15s register.)
+  { nokkel: "pengeflyt", scope: "security:read" },
   // 281: JOBBER — den enkle siden oppå prosjektregisteret (M-25). Bak
   // `okonomi:read` som registeret: hva en jobb koster, er firmaets
   // pengestrøm. (`prosjekt` lenger ned er M-25s fagregister.)

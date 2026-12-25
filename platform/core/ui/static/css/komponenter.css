@@ -2234,6 +2234,12 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
    feltet sto tolv piksler lavere enn det venstre, også i Tilbud). */
 .kt-to > .felt + .felt { margin-top: 0; }
 /* UTESTÅENDE (278): brevet slik kunden får det — ren tekst som brytes. */
+.pf-tabell th, .pf-tabell td { vertical-align: top; }
+.pf-tabell .tall { text-align: right; white-space: nowrap; }
+.pf-tabell tbody th { font-weight: 400; }
+.pf-minus { color: var(--danger); }
+.pf-linjer summary { cursor: pointer; font-size: var(--fs-xs); }
+.pf-saldo { margin-top: var(--sp-3); }
 .bm-brev { max-height: 32rem; overflow: auto; margin: 1rem 0; }
 .bm-ark { white-space: pre-wrap; font: inherit; margin: 0; }
 .mo-referat { white-space: pre-wrap; }

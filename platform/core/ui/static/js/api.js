@@ -537,6 +537,14 @@ export const settPrislistevare = (vare, idem = nyIdempotensnokkel()) =>
 export const settKundetilbudOppsett = (oppsett,
                                        idem = nyIdempotensnokkel()) =>
   _muter("/v1/kundetilbud/oppsett", "POST", oppsett, idem);
+// 288: likviditet — inn og ut de neste ukene.
+export const hentPengeflyt = () => hentJson("/v1/pengeflyt");
+export const settPengesaldo = (saldoOre, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/pengeflyt/saldo", "POST", { saldo_ore: saldoOre }, idem);
+export const nyPengepost = (post, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/pengeflyt", "POST", post, idem);
+export const slettPengepost = (id, idem = nyIdempotensnokkel()) =>
+  _muter(`/v1/pengeflyt/${encodeURIComponent(id)}/slett`, "POST", {}, idem);
 // 287: maler — firmaets egne brev.
 export const hentBrevmaler = () => hentJson("/v1/brevmaler");
 export const lagreBrevmal = (mal, idem = nyIdempotensnokkel()) =>

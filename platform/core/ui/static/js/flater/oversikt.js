@@ -560,7 +560,7 @@ export function fristkort(hoved, ctx) {
 // trykk til hver. Beslutningstall, unntakskø og moduloppsett hører til
 // tjenester hun ikke har, og en forside full av nuller er ingen forside.
 const SNARVEIER = ["lovfrister", "kundevakt", "epost", "kundeservice",
-  "kundetilbud", "utestaende", "jobber", "kontosjekk", "avtaler", "avvik", "risiko", "gdpr", "ansatte", "moter", "brevmaler", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
+  "kundetilbud", "utestaende", "pengeflyt", "jobber", "kontosjekk", "avtaler", "avvik", "risiko", "gdpr", "ansatte", "moter", "brevmaler", "beredskap", "firmavakt", "tilskuddsvakt", "anbudsvakt", "innsynsvakt"];
 
 // HVA SOM VENTER, PÅ KORTET (eier 3/12: «brukervennlig dashboard»). Et
 // kort som bare sier hva tjenesten ER, må åpnes for å vite om det er noe
@@ -654,6 +654,17 @@ function kortstatus(n, ctx) {
       return { antall: s.gjenstaar || 0,
         tekst: s.gjenstaar ? "ui.start.steg_gjenstaar"
           : "ui.start.alt_gjort" };
+    });
+  }
+  if (n === "pengeflyt") {
+    // 288: rekker pengene de neste åtte ukene? Bare administratoren.
+    if (!(ctx.scopes || []).includes("security:read")) return null;
+    return hentJson("/v1/pengeflyt").then((d) => {
+      const s = d.sammendrag || {};
+      if (!s.har_saldo) return { oppsett: true };
+      return { antall: s.under_null ? 1 : 0,
+        tekst: s.under_null ? "ui.start.under_null"
+          : "ui.start.pengene_rekker" };
     });
   }
   if (n === "brevmaler") {

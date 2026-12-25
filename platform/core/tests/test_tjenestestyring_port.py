@@ -127,7 +127,8 @@ def test_katalogen_er_plattformeierens(klient):
     # 283: + ny ansatt.
     # 286: + møter og referat.
     # 287: + maler.
-    assert len(r.json()["tjenester"]) == 76
+    # 288: + likviditet.
+    assert len(r.json()["tjenester"]) == 77
 
 
 @pg
@@ -196,7 +197,7 @@ def test_plattformeieren_ser_alt(klient):
     ec, _eh = _eier()
     s = klient.get("/v1/sesjon", cookies=ec).json()
     assert s["plattformeier"] is True
-    assert len(s["tjenester"]) == 76
+    assert len(s["tjenester"]) == 77
     # Ikke klar for kunder — men eieren må kunne prøve den.
     assert klient.get("/v1/kunnskap", cookies=ec).status_code == 200
     _t, c, _h = _kunde()

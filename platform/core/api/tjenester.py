@@ -74,6 +74,9 @@ _EGNE = (
     # 287: maler — firmaets egne brev, med felt som fylles ut.
     # (`dokumentmal` er M-5s register.)
     "brevmaler",
+    # 288: likviditet — inn og ut de neste ukene.
+    # (`likviditet` er M-15s register.)
+    "pengeflyt",
 )
 for _n in _EGNE:
     PREFIKS[_n] = frozenset({_n})
