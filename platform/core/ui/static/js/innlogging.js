@@ -375,11 +375,19 @@ function fristvaktSeksjon() {
 }
 
 // MER ENN FRISTER (eier 5/12: «oppdater offentlig forside og andre
-// offentlige sider»). Seks ting som er bygget etter fristvakten, og som
-// hver kunde har i menyen i dag: Kundevakt, vaktene, Tilbud, Avtaler,
-// Avvik og Risiko. Samme regel som seksjonene over — hvert punkt er noe
-// produktet GJØR i dag, ikke et løfte.
-const MER = ["kundevakt", "vakter", "tilbud", "avtaler", "avvik", "risiko"];
+// offentlige sider»; eier 25/12: «oppdater forsiden med det vi nå har som
+// tilbyr kundene»). Femten tjenester som hver kunde har i menyen i dag,
+// under de SAMME fire overskriftene som menyen bruker (`MENYGRUPPER` i
+// `sitekart.js`): den som har lest forsiden, kjenner seg igjen etter
+// innlogging. E-post og kundeservice står ikke her — de er den felles
+// innboksen, som har sin egen seksjon. Samme regel som seksjonene over:
+// hvert punkt er noe produktet GJØR i dag, ikke et løfte.
+export const MER = [
+  { id: "kunder", tjenester: ["kundevakt", "vakter", "tilbud", "jobber"] },
+  { id: "penger", tjenester: ["utestaende", "pengeflyt", "kontosjekk", "avtaler"] },
+  { id: "hverdag", tjenester: ["ansatte", "moter", "maler"] },
+  { id: "trygghet", tjenester: ["avvik", "risiko", "personvern", "beredskap"] },
+];
 function merSeksjon() {
   return el("section", { class: "site-section site-prinsipper",
     "aria-labelledby": "mer-tittel" },
@@ -387,13 +395,15 @@ function merSeksjon() {
       el("p", { class: "site-eyebrow", text: t("site.mer.kicker") }),
       el("h2", { id: "mer-tittel", text: t("site.mer.tittel") }))),
     el("p", { class: "site-tilbud-ingress", text: t("site.mer.ingress") }),
-    el("div", { class: "site-prinsipp-grid" },
-      MER.map((n, indeks) =>
-        el("article", { class: "site-prinsipp" },
-          el("span", { "aria-hidden": "true",
-            text: String(indeks + 1).padStart(2, "0") }),
-          el("h3", { text: t(`site.mer.${n}_tittel`) }),
-          el("p", { text: t(`site.mer.${n}_tekst`) })))));
+    MER.map((gruppe) =>
+      el("div", { class: "site-mer-gruppe" },
+        el("h3", { class: "site-mer-gruppenavn",
+          text: t(`ui.nav.gruppe.${gruppe.id}`) }),
+        el("div", { class: "site-prinsipp-grid" },
+          gruppe.tjenester.map((n) =>
+            el("article", { class: "site-prinsipp" },
+              el("h4", { text: t(`site.mer.${n}_tittel`) }),
+              el("p", { text: t(`site.mer.${n}_tekst`) })))))));
 }
 
 function hjemSide() {

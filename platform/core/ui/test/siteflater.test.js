@@ -119,13 +119,22 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   assert.ok(app.textContent.includes(t("site.tilbud.status_note")));
   assert.ok(!app.textContent.includes("Tilgjengelig"),
     "forsiden kaller fortsatt noe «Tilgjengelig» som kunden ikke kan åpne");
-  // …og rett under står det som er bygget siden: seks tjenester kunden
-  // har i menyen i dag (eier 5/12).
-  assert.equal(app.querySelectorAll(
-    '[aria-labelledby="mer-tittel"] .site-prinsipp').length, 6);
-  for (const n of ["kundevakt", "vakter", "tilbud", "avtaler", "avvik",
-    "risiko"]) {
-    assert.ok(app.textContent.includes(t(`site.mer.${n}_tittel`)), n);
+  // …og rett under står det som er bygget siden: femten tjenester kunden
+  // har i menyen i dag, under menyens fire overskrifter (eier 5/12 og
+  // 25/12).
+  const mer = app.querySelector('[aria-labelledby="mer-tittel"]');
+  assert.equal(mer.querySelectorAll(".site-prinsipp").length, 15);
+  assert.deepEqual(
+    [...mer.querySelectorAll(".site-mer-gruppenavn")].map((h) => h.textContent),
+    ["kunder", "penger", "hverdag", "trygghet"]
+      .map((g) => t(`ui.nav.gruppe.${g}`)));
+  for (const n of ["kundevakt", "vakter", "tilbud", "jobber", "utestaende",
+    "pengeflyt", "kontosjekk", "avtaler", "ansatte", "moter", "maler",
+    "avvik", "risiko", "personvern", "beredskap"]) {
+    const tittel = t(`site.mer.${n}_tittel`);
+    assert.ok(!tittel.startsWith("site.mer."), `${n} mangler tekst`);
+    assert.ok(mer.textContent.includes(tittel), n);
+    assert.ok(mer.textContent.includes(t(`site.mer.${n}_tekst`)), n);
   }
   assert.ok(!app.textContent.includes(t("site.katalog.m42.navn")),
     "modulkatalogen ligger fortsatt som en lang liste på forsiden");
