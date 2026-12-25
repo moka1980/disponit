@@ -107,23 +107,17 @@ test("byggRuter: hver rute krever scopet API-et bak flaten krever", () => {
   // at LISTEN kan vises, ikke at hver celle kan åpnes, og flaten sier
   // det med rene ord til den som mangler innsynsscopet.
   assert.deepEqual(alle,
-    // 261: vaktene landet på samme lesescope, rett etter Kundevakt.
-    ["oversikt", "lovfrister", "kundevakt", "firmavakt", "tilskuddsvakt",
-      "anbudsvakt", "innsynsvakt",
+    // 25/12: MENYGRUPPENE samler rutene som deler overskrift der den
+    // første av dem står (Kunder, Styring, Penger, Trygghet, Hverdag).
+    // Ellers er rekkefølgen `BASISRUTER`-ens.
+    ["oversikt", "lovfrister", "kundevakt", "kundetilbud", "firmavakt",
+      "tilskuddsvakt", "anbudsvakt", "innsynsvakt",
       "nokkeltall", "policy", "beslutninger",
       "unntak", "kundeadmin", "wcagkontroll", "rekruttering", "dokumentmal",
-      // 270: Tilbud, rett etter Kundeservice — samme lesescope.
-      "kunnskap", "avtalefrist", "lisens", "kundeservice", "kundetilbud",
-      // 278: Utestående, rett etter Tilbud.
+      "kunnskap", "avtalefrist", "lisens", "kundeservice",
       "utestaende", "avtaler",
-      // 274: Avvik — hver ansatt kan melde.
-      "avvik", "risiko",
-      // 286: Møter — referatene leser alle ansatte.
-      "moter",
-      // 287: Maler — alle ansatte fyller ut brevene.
-      "brevmaler",
-      // 280: Beredskap — lista alle ansatte skal kunne lese.
-      "beredskap",
+      "avvik", "risiko", "beredskap",
+      "moter", "brevmaler",
       "onboarding"]);
   // …og en leseøkt skal FAKTISK nå flaten: uten rute slipper
   // `tillatteFlater` heller ikke en håndskrevet `#/rekruttering` gjennom,
@@ -504,4 +498,35 @@ test("Bli med: ruten følger API-ets scope, nås av lenken og står ikke i menye
   // Uten scopet finnes den ikke.
   assert.equal(byggRuter({ scopes: ["decisions:read"] })
     .some((r) => r.nokkel === "blimed"), false);
+});
+
+test("menygruppene: én overskrift per gruppe, og en ensom side står alene", () => {
+  const kunde = byggRuter({
+    scopes: ["decisions:read", "frist:read", "security:read", "okonomi:read",
+      "epost:read"],
+    tjenester: ["anbudsvakt", "ansatte", "avtaler", "avvik", "beredskap",
+      "brevmaler", "epost", "firmavakt", "gdpr", "innsynsvakt", "jobber",
+      "kontosjekk", "kundeservice", "kundetilbud", "kundevakt", "lovfrister",
+      "moter", "pengeflyt", "risiko", "tilskuddsvakt", "utestaende"] });
+  const linjer = [];
+  for (const r of kunde.filter((x) => !x.skjult)) {
+    const navn = r.gruppe || r.nokkel;
+    if (linjer[linjer.length - 1] !== navn) linjer.push(navn);
+  }
+  // 21 tjenester blir åtte punkter, og hver gruppe står samlet.
+  assert.deepEqual(linjer, ["oversikt", "lovfrister", "kunder", "firmavakt",
+    "penger", "trygghet", "hverdag", "kundeadmin"]);
+  assert.deepEqual(kunde.filter((r) => r.gruppe === "kunder")
+    .map((r) => r.nokkel),
+  ["kundevakt", "epost", "kundeservice", "kundetilbud", "jobber"]);
+  // En ansatt uten økonomi- og administratorscope: «Hverdag» har fortsatt
+  // to sider (møter, maler), «Penger» to (utestående, avtaler).
+  const ansatt = byggRuter({ scopes: ["decisions:read"],
+    tjenester: ["utestaende", "avtaler", "moter", "ansatte", "kontosjekk",
+      "avvik"] });
+  assert.deepEqual(ansatt.filter((r) => r.gruppe).map((r) => r.nokkel),
+    ["utestaende", "avtaler"]);
+  // Bare ÉN side i gruppen: ingen overskrift, vanlig lenke.
+  assert.equal(ansatt.find((r) => r.nokkel === "moter").gruppe, undefined);
+  assert.equal(ansatt.find((r) => r.nokkel === "avvik").gruppe, undefined);
 });
