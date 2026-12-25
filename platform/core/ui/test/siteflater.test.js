@@ -1120,6 +1120,10 @@ test("Landing: axe-porten dekker OGSÅ produkt, sikkerhet og innlogging (#238 P3
       window.history.replaceState({}, "", `/?side=${side}`);
       const app = nyttAppBrett();
       await visInnlogging();
+      // Produkt og sikkerhet beskriver kontrollaget. De sier selv at
+      // kunden ikke styrer det ennå (eier 25/12) — innlogging gjør ikke det.
+      assert.equal(app.textContent.includes(t("site.kontrollag.note")),
+        side !== "innlogging", side);
       const brudd = await alvorligeBrudd(app);
       assert.equal(brudd.length, 0,
         `axe på «${side}»: ${beskrivBrudd(brudd)}`);
