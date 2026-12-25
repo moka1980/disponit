@@ -20,7 +20,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentPengeflyt, settPengesaldo,
          nyPengepost, slettPengepost } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, toTrinn } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -275,13 +275,13 @@ export function visPengeflyt(hoved, ctx) {
         const b = el("button", { type: "button", class: "knapp liten",
           text: t("ui.pengeflyt.ta_bort"),
           "aria-label": `${t("ui.pengeflyt.ta_bort")}: ${p.tekst}` });
-        b.addEventListener("click", () => {
+        toTrinn(b, () => {
           b.disabled = true;
           slettPengepost(p.post_id)
             .then((ny) => tegn(ny, t("ui.pengeflyt.tatt_bort"),
               t("ui.pengeflyt.fane.poster")))
             .catch(feil);
-        });
+        }, "ui.felles.ja_ta_bort");
         li.append(el("div", { class: "knapperad" }, b));
       }
       return li;
