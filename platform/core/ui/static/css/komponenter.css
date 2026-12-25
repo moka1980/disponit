@@ -1765,6 +1765,10 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .site-prinsipp > span { color: var(--info); font-weight: 700; font-variant-numeric: tabular-nums; }
 .site-prinsipp h3 { margin: var(--sp-3) 0 var(--sp-2); font-size: var(--fs-lg); }
 .site-prinsipp p { color: var(--muted); margin: 0; }
+.site-prinsipp h4 { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); }
+.site-mer-gruppe { display: grid; gap: var(--sp-3); }
+.site-mer-gruppe .site-prinsipp-grid { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.site-mer-gruppenavn { margin: 0; font-size: var(--fs-lg); color: var(--info); }
 .site-cta { display: flex; flex-wrap: wrap; gap: var(--sp-3); margin-top: var(--sp-6); }
 .site-cta .knapp, .site-bunn-cta .knapp { min-height: var(--touch-min); text-decoration: none; }
 .site-tilbud { display: grid; gap: var(--sp-5); }
