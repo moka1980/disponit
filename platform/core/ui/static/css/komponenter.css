@@ -2237,7 +2237,7 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .pf-tabell th, .pf-tabell td { vertical-align: top; }
 .pf-tabell .tall { text-align: right; white-space: nowrap; }
 .pf-tabell tbody th { font-weight: 400; }
-.pf-minus { color: var(--stopp, #a32020); }
+.pf-minus { color: var(--danger); }
 .pf-linjer summary { cursor: pointer; font-size: var(--fs-xs); }
 .pf-saldo { margin-top: var(--sp-3); }
 .bm-brev { max-height: 32rem; overflow: auto; margin: 1rem 0; }
