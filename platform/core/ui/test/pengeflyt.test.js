@@ -170,7 +170,12 @@ test("ny post og ta bort", async () => {
   assert.ok(rader[3].textContent.includes(
     "hver uke fra 04.01.2027 · til og med 01.03.2027"));
   POSTER.length = 0;
-  rader[0].querySelector("button").click();
+  // Ett trykk tar ikke bort noe: knappen spør først.
+  const bort = rader[0].querySelector("button");
+  bort.click();
+  assert.equal(bort.textContent, "Ja, ta bort");
+  assert.equal(POSTER.length, 0);
+  bort.click();
   assert.ok(await vent(() => POSTER.length === 1));
   assert.equal(POSTER[0].sti, "/v1/pengeflyt/p-1/slett");
   assert.ok(await vent(() => h.textContent.includes(

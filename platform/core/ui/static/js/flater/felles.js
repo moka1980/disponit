@@ -129,3 +129,34 @@ export function kvRad(dl, navn, verdi) {
   dl.append(el("dt", { text: navn }),
     el("dd", {}, verdi == null ? "—" : (verdi.nodeType ? verdi : String(verdi))));
 }
+
+// TO TRINN FØR NOE SLETTES FOR GODT. Første trykk gjør ingenting annet
+// enn å bytte teksten til «Ja, slett» og si det til skjermleseren; andre
+// trykk utfører. Flytter brukeren seg bort fra knappen, er den tilbake
+// som før — et bomtrykk på mobilen skal ikke koste en post.
+export function toTrinn(knapp, fn, jaNokkel = "ui.felles.ja_slett") {
+  const for_ = knapp.textContent;
+  const navn = knapp.getAttribute("aria-label");
+  let spurt = false;
+  const tilbake = () => {
+    spurt = false;
+    knapp.textContent = for_;
+    if (navn) knapp.setAttribute("aria-label", navn);
+    knapp.classList.remove("venter-ja");
+  };
+  knapp.addEventListener("click", () => {
+    if (!spurt) {
+      spurt = true;
+      knapp.textContent = t(jaNokkel);
+      if (navn) {
+        knapp.setAttribute("aria-label", t(jaNokkel)
+          + (navn.includes(":") ? navn.slice(navn.indexOf(":")) : ""));
+      }
+      knapp.classList.add("venter-ja");
+      meldLive(t("ui.felles.trykk_igjen"));
+      return;
+    }
+    fn(knapp);
+  });
+  knapp.addEventListener("blur", () => { if (spurt) tilbake(); });
+}

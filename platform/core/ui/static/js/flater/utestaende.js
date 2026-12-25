@@ -21,7 +21,7 @@ import { ApiFeil, UautorisertFeil, hentUtestaende, lagreUtestaende,
          purrUtestaende, settUtestaendeStatus, slettUtestaende,
          settUtestaendeOppsett } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, toTrinn } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -95,7 +95,9 @@ function fakturakort(f, ctx, handling) {
     const b = el("button", { type: "button", class: klasse, text: t(nokkel),
       "aria-label": `${t(nokkel)}: ${t("ui.utestaende.kort_tittel")
         .replace("{nr}", f.fakturanr).replace("{kunde}", f.kunde_navn)}` });
-    b.addEventListener("click", () => { b.disabled = true; fn(b); });
+    const utfor = () => { b.disabled = true; fn(b); };
+    if (nokkel === "ui.utestaende.slett") toTrinn(b, utfor);
+    else b.addEventListener("click", utfor);
     rad.append(b);
   };
   if (f.status === "apen") {

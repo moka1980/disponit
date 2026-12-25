@@ -19,7 +19,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentBeredskap, lagreBeredskap,
          slettBeredskap, beredskapSettOver } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, toTrinn } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -68,7 +68,8 @@ function punktkort(p, ctx, handling) {
   const knapp = (nokkel, fn, klasse = "knapp liten") => {
     const b = el("button", { type: "button", class: klasse, text: t(nokkel),
       "aria-label": `${t(nokkel)}: ${p.hendelse}` });
-    b.addEventListener("click", () => fn(b));
+    if (klasse.includes("fare")) toTrinn(b, fn);
+    else b.addEventListener("click", () => fn(b));
     rad.append(b);
   };
   knapp("ui.beredskap.endre", () => handling.endre(p));

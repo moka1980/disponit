@@ -176,8 +176,13 @@ test("«Endre» fyller skjemaet og sender id-en; «Slett» sletter", async () =>
   assert.ok(await vent(() => h.textContent.includes(
     t("ui.beredskap.endret"))));
   POSTER.length = 0;
-  [...kort(h, "Strømmen går").querySelectorAll("button")]
-    .find((x) => x.textContent === "Slett").click();
+  // Ett trykk sletter ingenting: knappen spør først.
+  const slett = [...kort(h, "Strømmen går").querySelectorAll("button")]
+    .find((x) => x.textContent === "Slett");
+  slett.click();
+  assert.equal(slett.textContent, "Ja, slett");
+  assert.equal(POSTER.length, 0);
+  slett.click();
   assert.ok(await vent(() => POSTER.length === 1));
   assert.deepEqual(POSTER[0], { sti: "/v1/beredskap/p-1/slett", kropp: {} });
 });
