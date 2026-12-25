@@ -995,7 +995,11 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   const merliste = el("div", { class: "skall-bunn-mer-liste", hidden: true,
     id: "skall-bunn-mer" });
   let sisteGruppe = null;
-  for (const r of ruter) {
+  // Sidene uten gruppe står ØVERST: sto de etter en gruppe, så de ut som
+  // en del av den («Vakter» under «Kunder»).
+  const iMer = [...ruter.filter((r) => !r.gruppe),
+    ...ruter.filter((r) => r.gruppe)];
+  for (const r of iMer) {
     // MODULFLATENE HØRER TIL «MODULER», IKKE «MER» (eiers skjermbilde
     // 4/9). Uten filteret listet «Mer» hele modulkatalogen om igjen —
     // samme rute i to menyer på samme skjerm, og den ene av dem uten
