@@ -627,3 +627,49 @@ test("oppstartsvakt: den gir seg når flaten er oppe", () => {
   assert.match(kilde, /PAUSER\s*=\s*\[/);
   assert.match(kilde, /forsok\s*<\s*PAUSER\.length/);
 });
+
+// MENYGRUPPENE (25/12). MUTASJONER SOM DREPER DENNE: tegn hver side som
+// egen lenke i toppen, la to grupper stå åpne samtidig, la gruppen stå
+// åpen etter et valg, glem å vise hvilken gruppe hun står i, list «Mer»
+// uten overskriftene.
+test("toppmeny: gruppene er én overskrift hver, og viser hvor hun er", () => {
+  nyttBrett();
+  const ruter = [{ nokkel: "oversikt" }, { nokkel: "lovfrister" },
+    { nokkel: "kundevakt", gruppe: "kunder" },
+    { nokkel: "kundetilbud", gruppe: "kunder" },
+    { nokkel: "utestaende", gruppe: "penger" },
+    { nokkel: "avtaler", gruppe: "penger" },
+    { nokkel: "kundeadmin" }];
+  const s = AppShell({ tenant: "Bjørkli", sprak: "nb", aktiv: "avtaler",
+    ruter, renMeny: true });
+  document.body.append(s.rot);
+  const nav = s.rot.querySelector(".skall-nav");
+  assert.deepEqual([...nav.children].map((b) => (b.tagName === "DETAILS"
+    ? b.querySelector("summary").textContent : b.textContent)),
+  ["Oversikt", "Frister", "Kunder", "Penger",
+    nav.children[4].textContent]);
+  assert.equal(nav.children.length, 5);
+  const [kunder, penger] = nav.querySelectorAll("details.skall-gruppe");
+  assert.deepEqual([...penger.querySelectorAll("a")].map((a) =>
+    a.getAttribute("href")), ["#/utestaende", "#/avtaler"]);
+  // Hun står på Avtaler: gruppen er merket, lenken er «her er du».
+  assert.equal(penger.dataset.aktiv, "ja");
+  assert.equal(kunder.dataset.aktiv, undefined);
+  assert.equal(penger.querySelector('a[aria-current="page"]')
+    .getAttribute("href"), "#/avtaler");
+  s.settAktiv("kundevakt");
+  assert.equal(kunder.dataset.aktiv, "ja");
+  assert.equal(penger.dataset.aktiv, undefined);
+  // Bare én står åpen, og den lukker seg når hun har valgt.
+  kunder.setAttribute("open", "");
+  kunder.dispatchEvent(new Event("toggle"));
+  penger.setAttribute("open", "");
+  penger.dispatchEvent(new Event("toggle"));
+  assert.ok(!kunder.hasAttribute("open"));
+  penger.querySelector("a").click();
+  assert.ok(!penger.hasAttribute("open"));
+  // «Mer» nederst har de samme overskriftene.
+  assert.deepEqual([...s.rot.querySelectorAll(".skall-bunn-mer-gruppe")]
+    .map((p) => p.textContent), ["Kunder", "Penger"]);
+  s.rot.remove();
+});

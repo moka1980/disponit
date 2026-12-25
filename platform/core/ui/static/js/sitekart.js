@@ -783,6 +783,43 @@ export function harRenMeny(sesjon) {
 export const VAKTGRUPPE = ["firmavakt", "tilskuddsvakt", "anbudsvakt",
   "innsynsvakt"];
 
+// MENYEN I GRUPPER (eier 25/12: «grupper menyen under færre overskrifter
+// både for kunden og admin»). Med 21 tjenester sto det tjue punkter over
+// to linjer. Hver gruppe er ÉN overskrift i toppmenyen som åpner sidene
+// under seg; en gruppe med bare én side økten har, står som vanlig lenke.
+// Rutene er de samme som før — dyplenker, varsler og kortene på forsiden
+// virker uendret. Vaktene har sin egen linje fra før (VAKTGRUPPE).
+export const MENYGRUPPER = [
+  { id: "kunder", ruter: ["kundevakt", "epost", "kundeservice",
+    "kundetilbud", "jobber"] },
+  { id: "penger", ruter: ["utestaende", "pengeflyt", "kontosjekk",
+    "avtaler"] },
+  { id: "hverdag", ruter: ["ansatte", "moter", "brevmaler"] },
+  { id: "trygghet", ruter: ["avvik", "risiko", "gdpr", "beredskap"] },
+  { id: "styring", ruter: ["policy", "beslutninger", "unntak",
+    "adjudikator", "parter", "policyadmin"] },
+];
+
+// Setter `gruppe` på rutene som deler overskrift, og samler dem der den
+// første av dem står — i gruppens egen rekkefølge.
+function grupper(ruter) {
+  const ut = ruter.slice();
+  for (const g of MENYGRUPPER) {
+    const synlig = (r) => g.ruter.includes(r.nokkel) && !r.modulflate
+      && !r.skjult;
+    const med = ut.filter(synlig)
+      .sort((a, b) => g.ruter.indexOf(a.nokkel) - g.ruter.indexOf(b.nokkel));
+    if (med.length < 2) continue;
+    const plass = ut.findIndex(synlig);
+    const rest = ut.filter((r) => !synlig(r));
+    const foran = ut.slice(0, plass).filter((r) => !synlig(r)).length;
+    rest.splice(foran, 0, ...med.map((r) => ({ ...r, gruppe: g.id })));
+    ut.length = 0;
+    ut.push(...rest);
+  }
+  return ut;
+}
+
 export function byggRuter(sesjon) {
   const ren = harRenMeny(sesjon);
   const ruter = BASISRUTER
@@ -841,7 +878,7 @@ export function byggRuter(sesjon) {
       && (harScope(sesjon, "security:read") || erPlattformdrift(sesjon))) {
     ruter.push({ nokkel: "admin" });
   }
-  return ruter;
+  return grupper(ruter);
 }
 
 // Ruterens flatekart bygges fra de rutene økten FAKTISK har, ikke fra hele

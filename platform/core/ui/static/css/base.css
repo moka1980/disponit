@@ -173,6 +173,44 @@ a { color: var(--info); text-underline-offset: .15em; }
   border-bottom-color: var(--info);
 }
 
+/* GRUPPENE I MENYEN: én overskrift som åpner sidene under seg. Overskriften
+   ser ut som de andre punktene, med en liten pil; lista ligger oppå siden. */
+.skall-gruppe { position: relative; }
+.skall-gruppe > summary {
+  display: inline-flex; align-items: center; gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-3);
+  min-height: var(--touch-min);
+  color: var(--muted); font-weight: 500; white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  cursor: pointer; list-style: none;
+  transition: color var(--fart) ease, border-color var(--fart) ease;
+}
+.skall-gruppe > summary::-webkit-details-marker { display: none; }
+.skall-gruppe > summary::after {
+  content: ""; width: .4em; height: .4em;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: translateY(-.15em) rotate(45deg);
+}
+.skall-gruppe[open] > summary::after { transform: translateY(.1em) rotate(225deg); }
+.skall-gruppe > summary:hover,
+.skall-gruppe[open] > summary { color: var(--ink); border-bottom-color: var(--line-sterk); }
+.skall-gruppe[data-aktiv="ja"] > summary {
+  color: var(--ink); font-weight: 600; border-bottom-color: var(--info);
+}
+.skall-gruppe-liste {
+  position: absolute; top: 100%; left: 0; z-index: 30;
+  display: grid; min-width: 13rem;
+  padding: var(--sp-1) 0;
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius); box-shadow: var(--skygge);
+}
+.skall-nav .skall-gruppe-liste a {
+  border-bottom: 0; border-left: 3px solid transparent;
+  padding: var(--sp-2) var(--sp-4);
+}
+.skall-nav .skall-gruppe-liste a:hover { background: var(--info-bg); }
+.skall-nav .skall-gruppe-liste a[aria-current="page"] { border-left-color: var(--info); }
+
 .skall-hoved {
   display: block;
   max-width: var(--innhold-maks);

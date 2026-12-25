@@ -353,15 +353,70 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // Toppnavigasjonen er PLATTFORMFLATENE: modulflater (r.modulflate)
   // bor i venstremenyen som selve inngangen (eiers vedtak 24/8). Ruten
   // finnes fortsatt — dyplenker og bokmerker virker som før.
+  // GRUPPENE (sitekart.MENYGRUPPER): ruter med samme `gruppe` står under
+  // én overskrift. `<details>` gir tastatur og skjermleser det de trenger
+  // uten egen kode; det vi legger til, er at bare én står åpen, at den
+  // lukker seg når hun har valgt, trykker utenfor eller på Escape, og at
+  // overskriften viser hvor hun er.
+  const gruppebokser = new Map();
+  const navlenke = (r) => {
+    const attrs = { href: `#/${r.nokkel}`,
+      text: t(r.navn || `ui.nav.${r.nokkel}`) };
+    if (r.nokkel === menylinje(aktiv)) attrs["aria-current"] = "page";
+    const a = el("a", attrs);
+    lenker.set(r.nokkel, a);
+    return a;
+  };
+  const navbarn = [];
+  for (const r of ruter.filter((x) => !x.modulflate && !x.skjult)) {
+    if (!r.gruppe) { navbarn.push(navlenke(r)); continue; }
+    let boks = gruppebokser.get(r.gruppe);
+    if (!boks) {
+      const liste = el("div", { class: "skall-gruppe-liste" });
+      boks = el("details", { class: "skall-gruppe" },
+        el("summary", { text: t(`ui.nav.gruppe.${r.gruppe}`) }), liste);
+      boks.liste = liste;
+      gruppebokser.set(r.gruppe, boks);
+      navbarn.push(boks);
+    }
+    boks.liste.append(navlenke(r));
+  }
+  const merkGrupper = () => {
+    for (const boks of gruppebokser.values()) {
+      if (boks.querySelector('a[aria-current="page"]')) {
+        boks.dataset.aktiv = "ja";
+      } else delete boks.dataset.aktiv;
+    }
+  };
+  merkGrupper();
+  const lukkGrupper = (unntatt) => {
+    for (const boks of gruppebokser.values()) {
+      if (boks !== unntatt) boks.removeAttribute("open");
+    }
+  };
+  for (const boks of gruppebokser.values()) {
+    boks.addEventListener("toggle", () => {
+      if (boks.hasAttribute("open")) lukkGrupper(boks);
+    });
+    boks.liste.addEventListener("click", (ev) => {
+      if (ev.target.closest?.("a")) lukkGrupper(null);
+    });
+    boks.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape" || !boks.hasAttribute("open")) return;
+      boks.removeAttribute("open");
+      boks.querySelector("summary").focus();
+    });
+  }
+  if (gruppebokser.size) {
+    document.addEventListener("click", (ev) => {
+      for (const boks of gruppebokser.values()) {
+        if (boks.isConnected && boks.hasAttribute("open")
+            && !boks.contains(ev.target)) boks.removeAttribute("open");
+      }
+    });
+  }
   const nav = el("nav", { class: "skall-nav", "aria-label": t("app.navn") },
-    ruter.filter((r) => !r.modulflate && !r.skjult).map((r) => {
-      const attrs = { href: `#/${r.nokkel}`,
-        text: t(r.navn || `ui.nav.${r.nokkel}`) };
-      if (r.nokkel === menylinje(aktiv)) attrs["aria-current"] = "page";
-      const a = el("a", attrs);
-      lenker.set(r.nokkel, a);
-      return a;
-    }));
+    navbarn);
 
   // Navigasjonen bor INNE i toppfeltet nå, ikke i en stripe under det.
   // `<nav>` beholder sin egen `aria-label`, så landemerket er uendret for
@@ -397,6 +452,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       if (k === menylinje(nokkel)) a.setAttribute("aria-current", "page");
       else a.removeAttribute("aria-current");
     }
+    merkGrupper();
     aktivFlate = nokkel;
     // HVOR ER JEG — OGSÅ NEDERST. En bunnmeny uten «her er du» er fire
     // like knapper: du vet hvor du kan gå, ikke hvor du står.
@@ -938,6 +994,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // tommelbredde hver, altså en meny bygget for å bomme på.
   const merliste = el("div", { class: "skall-bunn-mer-liste", hidden: true,
     id: "skall-bunn-mer" });
+  let sisteGruppe = null;
   for (const r of ruter) {
     // MODULFLATENE HØRER TIL «MODULER», IKKE «MER» (eiers skjermbilde
     // 4/9). Uten filteret listet «Mer» hele modulkatalogen om igjen —
@@ -945,6 +1002,14 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     // området sitt. Samme skille som toppnavigasjonen har hatt siden
     // eiervedtaket 24/8: `!r.modulflate`.
     if (r.modulflate || r.skjult || bunnknapper.has(r.nokkel)) continue;
+    // Samme grupper som i toppmenyen, som små overskrifter i lista.
+    if ((r.gruppe || null) !== sisteGruppe) {
+      sisteGruppe = r.gruppe || null;
+      if (sisteGruppe) {
+        merliste.append(el("p", { class: "skall-bunn-mer-gruppe",
+          text: t(`ui.nav.gruppe.${sisteGruppe}`) }));
+      }
+    }
     merliste.append(el("a", { class: "skall-bunn-mer-valg",
       href: `#/${r.nokkel}`, text: t(r.navn || `ui.nav.${r.nokkel}`) }));
   }
