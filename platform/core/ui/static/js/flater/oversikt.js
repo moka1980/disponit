@@ -672,7 +672,8 @@ function kortstatus(n, ctx) {
     return hentJson("/v1/brevmaler").then((d) => {
       const s = d.sammendrag || {};
       if (!s.maler) return { oppsett: true };
-      return { antall: s.maler, tekst: "ui.start.maler_klare" };
+      // Et antall maler er ikke noe som venter: rolig tekst, ikke merke.
+      return { antall: 0, n: s.maler, tekst: "ui.start.maler_klare" };
     });
   }
   if (n === "moter") {
@@ -755,7 +756,7 @@ function tjenestekort(hoved, ctx) {
           `${t("ui.start.sett_opp")}: ${t(`ui.nav.${n}`)}`);
         return;
       }
-      const tekst = t(x.tekst).replace("{n}", String(x.antall));
+      const tekst = t(x.tekst).replace("{n}", String(x.n ?? x.antall));
       sett(status, x.antall
         ? el("span", { class: "merke unntak", text: tekst })
         : el("span", { class: "muted", text: tekst }));
