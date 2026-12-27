@@ -3352,6 +3352,7 @@
   "ui.kundeservice.knapp.lukk_besvart": "Close as answered",
   "ui.kundeservice.knapp.lukk_ikke_aktuell": "Close as not applicable",
   "ui.kundeservice.knapp.unntakskoe": "Cannot be decided",
+  "ui.kundeservice.knapp.skriv_svar": "Write a reply",
   "ui.kundeservice.knapp.utkast": "Save draft",
   "ui.kundeservice.koe.caption": "Open enquiries, oldest first",
   "ui.kundeservice.koe.ingen": "No open enquiries.",

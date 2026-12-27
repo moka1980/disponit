@@ -276,7 +276,7 @@ test("Landing: en NY bedrift finner veien inn fra den offentlige siden",
   assert.ok(!app.textContent.includes(t("site.login.ny_knapp")));
   assert.ok(!app.textContent.includes(t("site.login.alt_kunde")));
   const skjemaer = [...app.querySelectorAll('form[action="/v1/oidc/start"]')];
-  assert.equal(skjemaer.length, 2, "kundenes to innloggingskort skal stå");
+  assert.equal(skjemaer.length, 1, "kundens innloggingskort skal stå — og bare det");
   for (const f of skjemaer) {
     assert.doesNotMatch(
       f.querySelector('input[name="retursti"]').getAttribute("value"),
@@ -316,8 +316,10 @@ test("Landing: innlogging er en egen side med riktig retursti", async () => {
   // TO KORT I TESTPERIODEN (eiers vedtak 17/9): registreringskortet står
   // ikke i flaten før REGISTRERING_AAPEN flippes — da kommer det FØRST
   // igjen (eiers funn: «hvor kan man registrere ny kunde?»).
-  assert.deepEqual(retur,
-    ["/?visning=kundeadmin&sprak=nb", "/?visning=admin&sprak=nb"]);
+  // TO INNLOGGINGSSIDER (eier 27/12): kundens side viser bare kundens
+  // innlogging; eierens står for seg på `?side=eier`.
+  assert.deepEqual(retur, ["/?visning=kundeadmin&sprak=nb"]);
+  assert.ok(!app.textContent.includes(NB["site.login.admin_tittel"]));
   // … OG PÅ ENGELSK (#238 P2): produksjonskoden leser `sprak()`
   // dynamisk, så en regresjon til hardkodet nb var usynlig for en test
   // som bare målte norsk. Det er nettopp språket som skal overleve
@@ -328,12 +330,12 @@ test("Landing: innlogging er en egen side med riktig retursti", async () => {
     .dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
   await vent(() => {
     const r = [...app.querySelectorAll('input[name="retursti"]')];
-    return r.length === 2 && r[0].getAttribute("value").includes("sprak=en");
+    return r.length === 1 && r[0].getAttribute("value").includes("sprak=en");
   });
   const returEn = [...app.querySelectorAll('input[name="retursti"]')]
     .map((n) => n.getAttribute("value"));
   assert.deepEqual(returEn,
-    ["/?visning=kundeadmin&sprak=en", "/?visning=admin&sprak=en"],
+    ["/?visning=kundeadmin&sprak=en"],
     "engelsk overlever ikke OIDC-runden — returstien mistet språket");
   // Tilbake til norsk så resten av suiten arver riktig språk.
   [...app.querySelectorAll(".site-sprak-knapp")]
@@ -381,6 +383,24 @@ test("Landing: tilgjengelighetsbrikkene har CSS som faktisk skiller dem", async 
   assert.notEqual(siteTilbudMerke(true).className,
     siteTilbudMerke(false).className,
     "tilgjengelig og kommer deler klasse — da skiller ingenting dem visuelt");
+});
+
+test("Landing: eierens innlogging står på sin egen side, og `kunde` er kundens", async () => {
+  window.history.replaceState({}, "", "/?side=eier");
+  let app = nyttAppBrett();
+  await visInnlogging();
+  assert.deepEqual([...app.querySelectorAll('input[name="retursti"]')]
+    .map((n) => n.getAttribute("value")), ["/?visning=admin&sprak=nb"]);
+  assert.ok(app.textContent.includes(NB["site.login.admin_tittel"]));
+  assert.ok(!app.textContent.includes(NB["site.login.kunde_tittel"]));
+  // «Sikkerhet» står sist i menyen, men er ikke knappen: bare «Logg inn» er det.
+  assert.equal(app.querySelector(".site-hovednav a[data-cta]"), null);
+  window.history.replaceState({}, "", "/?side=kunde");
+  app = nyttAppBrett();
+  await visInnlogging();
+  assert.deepEqual([...app.querySelectorAll('input[name="retursti"]')]
+    .map((n) => n.getAttribute("value")), ["/?visning=kundeadmin&sprak=nb"]);
+  window.history.replaceState({}, "", "/");
 });
 
 test("Landing: oppsett.json miljo=produksjon styrer brikker og statuslinje", async () => {
@@ -740,14 +760,14 @@ test("Landing: et forbigått språkbytte tegner ikke over flaten som står", asy
     // byttet eier flaten fra nå, og det er det som kommer i mål først.
     engelsk.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
     await vent(() => app.textContent.includes(EN["site.login.tittel"]));
-    assert.equal(app.querySelectorAll('form[action="/v1/oidc/start"]').length, 2,
-      "det gjeldende byttet rendret ikke innloggingsveiene");
+    assert.equal(app.querySelectorAll('form[action="/v1/oidc/start"]').length, 1,
+      "det gjeldende byttet rendret ikke innloggingsveien");
 
     // …og så kommer det forlatte byttet i mål, med sitt provider-løse svar.
     slippOppsett();
     await vent(() => false, 20);         // la det forlatte kallet få kjøre ut
 
-    assert.equal(app.querySelectorAll('form[action="/v1/oidc/start"]').length, 2,
+    assert.equal(app.querySelectorAll('form[action="/v1/oidc/start"]').length, 1,
       "et forbigått språkbytte skrev over flaten med sitt eget oppsett-svar");
     assert.ok(!app.textContent.includes(NB["ui.logg_inn_utilgjengelig"]),
       "forsiden endte i feiltilstand fra et kall brukeren hadde forlatt");
@@ -1499,3 +1519,4 @@ test("Landing: registreringen følger eierens bryter, og er stengt ellers",
       await visInnlogging();
     }
   });
+

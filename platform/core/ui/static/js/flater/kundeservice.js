@@ -1339,7 +1339,15 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
         ? el("div", { class: "knapperad hv-tilbud" }, tilTilbud) : null));
   }
   mer.append(ref);
-  innhold.append(el("div", { class: "hv-topp" }, tilbake), hode, rutenett,
+  // SVARET ER ETT TRYKK UNNA (eier 27/12): en lang melding skjøv
+  // svarfeltet langt ned. Knappen øverst hopper rett til det.
+  const skrivSvar = el("button", { type: "button", class: "knapp primar liten hv-skriv-svar",
+    text: t("ui.kundeservice.knapp.skriv_svar") });
+  skrivSvar.addEventListener("click", () => {
+    utkasttekst.scrollIntoView?.({ block: "center" });
+    utkasttekst.focus();
+  });
+  innhold.append(el("div", { class: "hv-topp" }, tilbake, skrivSvar), hode, rutenett,
     mer);
   boks.append(innhold, utfall);
   innhold.hidden = true;

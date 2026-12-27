@@ -31,7 +31,12 @@ function lesSide() {
   // «Tjenester» er slått inn i «Produktet» (eier 27/12: de to sidene sa det
   // samme). Gamle lenker og bokmerker lander på produktsiden.
   if (side === "tjenester") return "produkt";
-  return ["hjem", "produkt", "sikkerhet", "innlogging"].includes(side)
+  // TO INNLOGGINGSSIDER (eier 27/12): kundene har ikke behov for å se
+  // eierens innlogging. `?side=innlogging` og `?side=kunde` er kundens
+  // side; `?side=eier` er eierens og driftens. `/kunde` og `/eier` sendes
+  // hit av serveren.
+  if (side === "kunde") return "innlogging";
+  return ["hjem", "produkt", "sikkerhet", "innlogging", "eier"].includes(side)
     ? side : "hjem";
 }
 
@@ -76,6 +81,9 @@ function offentligTopp(side) {
         text: t(`site.nav.${nokkel}`),
       };
       if (nokkel === side) attrs["aria-current"] = "page";
+      // Bare «Logg inn» er knapp i menyen — ikke den lenken som tilfeldigvis
+      // står sist når innloggingen er skjult.
+      if (nokkel === "innlogging") attrs["data-cta"] = "ja";
       return el("li", {}, el("a", attrs));
     })));
   const topp = el("header", { class: "site-topp" },
@@ -617,7 +625,15 @@ function invitasjonsSide(provider, inv) {
   ];
 }
 
-function innloggingSide(provider) {
+function innloggingSide(provider, hvem = "kunde") {
+  if (hvem === "eier") {
+    return [
+      sideIntroduksjon("site.login.kicker", "site.login.tittel", "site.login.tekst"),
+      el("section", { class: "site-grid site-login-en" },
+        loginKort(provider, "admin", t("site.login.admin_tittel"),
+          t("site.login.admin_tekst"), t("site.login.admin_knapp"))),
+    ];
+  }
   return [
     sideIntroduksjon("site.login.kicker", "site.login.tittel", "site.login.tekst"),
     // NY BEDRIFT FØRST, og alene på sin egen rad.
@@ -644,11 +660,9 @@ function innloggingSide(provider) {
     REGISTRERING_AAPEN
       ? el("h2", { class: "site-login-skille", text: t("site.login.alt_kunde") })
       : null,
-    el("section", { class: "site-grid site-grid-2" },
+    el("section", { class: "site-grid site-login-en" },
       loginKort(provider, "kundeadmin", t("site.login.kunde_tittel"),
-        t("site.login.kunde_tekst"), t("site.login.kunde_knapp")),
-      loginKort(provider, "admin", t("site.login.admin_tittel"),
-        t("site.login.admin_tekst"), t("site.login.admin_knapp"))),
+        t("site.login.kunde_tekst"), t("site.login.kunde_knapp"))),
   ];
 }
 
@@ -744,11 +758,12 @@ export async function visInnlogging(opsjoner = {}) {
   const invitasjon = lesInvitasjonslenke(window.location.search);
   const side = invitasjon ? "innlogging" : lesSide();
   document.documentElement.setAttribute("data-offentlig-side", side);
-  settDokumenttittel(side);
+  settDokumenttittel(side === "eier" ? "innlogging" : side);
   const sideinnhold = invitasjon ? invitasjonsSide(provider, invitasjon)
     : side === "produkt" ? produktSide()
       : side === "sikkerhet" ? sikkerhetSide()
-        : side === "innlogging" ? innloggingSide(provider) : hjemSide();
+        : side === "eier" ? innloggingSide(provider, "eier")
+          : side === "innlogging" ? innloggingSide(provider) : hjemSide();
   const hoved = el("main", { id: "hovedinnhold", class: "skall-hoved site-shell",
     tabindex: "-1" }, ...sideinnhold);
 

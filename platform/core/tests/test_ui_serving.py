@@ -22,6 +22,8 @@ from ui import server as uiserver
 def _klient() -> TestClient:
     app = Starlette(routes=[
         Route("/", uiserver.ui_index, methods=["GET"]),
+        Route("/kunde", uiserver.ui_innlogging_kunde, methods=["GET"]),
+        Route("/eier", uiserver.ui_innlogging_eier, methods=["GET"]),
         Route("/ui/locale/{sprak}", uiserver.ui_locale, methods=["GET"]),
         Route("/ui/oppsett.json", uiserver.ui_oppsett, methods=["GET"]),
         Route("/ui/{sti:path}", uiserver.ui_asset, methods=["GET"]),
@@ -488,3 +490,15 @@ def test_hemmeligheter_strippes_fortsatt(tmp_path, monkeypatch):
     assert last_credentials() == 1
     assert os.environ["DISPONIT_KEK"] == "nokkel"
     assert "DISPONIT_KEK" not in EKSAKTE
+
+
+def test_kunde_og_eier_er_korte_veier_til_hver_sin_innlogging():
+    """Eier 27/12: kunden skal ikke se eierens innlogging. `/kunde` og
+    `/eier` sender til hver sin side i samme skall — lokalt, aldri ut av
+    vertsnavnet."""
+    k = _klient()
+    for sti, maal in (("/kunde", "/?side=kunde"), ("/eier", "/?side=eier")):
+        r = k.get(sti, follow_redirects=False)
+        assert r.status_code == 302
+        assert r.headers["location"] == maal
+        assert r.headers["x-content-type-options"] == "nosniff"

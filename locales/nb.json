@@ -3352,6 +3352,7 @@
   "ui.kundeservice.knapp.lukk_besvart": "Lukk som besvart",
   "ui.kundeservice.knapp.lukk_ikke_aktuell": "Lukk som ikke aktuell",
   "ui.kundeservice.knapp.unntakskoe": "Kan ikke avgjøres",
+  "ui.kundeservice.knapp.skriv_svar": "Skriv svar",
   "ui.kundeservice.knapp.utkast": "Lagre utkast",
   "ui.kundeservice.koe.caption": "Åpne henvendelser, eldst først",
   "ui.kundeservice.koe.ingen": "Ingen åpne henvendelser.",
