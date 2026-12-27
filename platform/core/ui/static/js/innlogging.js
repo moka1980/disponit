@@ -132,9 +132,9 @@ import { siteTilbudMerke } from "./sitekomponenter.js";
 // Spørsmålene en kjøper stiller i et møte, i den rekkefølgen de kommer.
 // SVARENE ER PÅSTANDER OM SYSTEMET, IKKE SALGSTEKST: hvert av dem har en
 // kilde i repoet, og avviker svaret fra kilden, er det svaret som er feil.
-// `data_sv` måles mot `docs/DEPLOY.md` (produksjon er en egen maskin som
-// settes opp når fase 1 nærmer seg pilot — dagens Cloud Server er staging
-// og deles med et annet produkt), og `kontroll_sv` mot
+// `data_sv` måles mot `docs/DEPLOY.md` og ADR-009 (20.11.2026:
+// `disponit-srv` er produksjon, en egen maskin; testene kjører mot en egen
+// base med syntetiske data), og `kontroll_sv` mot
 // `policy_validator/engine.py` + `flater/unntak.js` (en policy-autorisert
 // godkjenning KAN løfte nøyaktig den bundne grensen). Begge lovet mer enn
 // koden bar (Codex P2) — endres et svar her, sjekk kilden først.
@@ -488,6 +488,9 @@ function hjemSide() {
 function produktSide() {
   return [
     sideIntroduksjon("site.problem", "site.problem_tittel", "site.problem_tekst"),
+    // SANT OM HVOR LANGT DET ER KOMMET (eier 25/12): siden beskriver
+    // kontrollaget, og sidene der kunden styrer det er ikke åpnet.
+    el("p", { class: "muted site-kontrollag-note", text: t("site.kontrollag.note") }),
     el("section", { class: "site-grid site-grid-3" },
       ["manuelt", "spredt", "etterpa"].map((n) => el("article", { class: "site-feature" },
         el("h2", { text: t(`site.problem.${n}_tittel`) }),
@@ -527,6 +530,9 @@ function svarseksjon() {
 function sikkerhetSide() {
   return [
     sideIntroduksjon("site.security.kicker", "site.security.tittel", "site.security.tekst"),
+    // SANT OM HVOR LANGT DET ER KOMMET (eier 25/12): siden beskriver
+    // kontrollaget, og sidene der kunden styrer det er ikke åpnet.
+    el("p", { class: "muted site-kontrollag-note", text: t("site.kontrollag.note") }),
     el("section", { class: "site-grid site-grid-3" },
       ["presisjon", "plattform", "kostnad"].map((n) =>
         el("article", { class: "site-feature" },
