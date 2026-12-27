@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 from miljo import gjeldende_miljo
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import RedirectResponse, Response
 
 # --- Stier (lukket) --------------------------------------------------------
 _UI = Path(__file__).resolve().parent
@@ -236,6 +236,23 @@ def juridisk_side(request: Request) -> Response:
         return Response("Not Found", status_code=404)
     return Response(content=data, media_type=_CT[".html"],
                     headers=dict(_TIDSVALG_SIKKERHET))
+
+
+# ---------------------------------------------------------------------------
+# GET /kunde og /eier — to innloggingssider (eier 27/12). Kunden skal ikke
+# se eierens innlogging, så hver har sin adresse. De er korte veier inn til
+# samme skall: en 302 til `/?side=…`, så svaret går gjennom den ene
+# skall-ruta som nginx allerede gir riktig CSP.
+# ---------------------------------------------------------------------------
+
+def ui_innlogging_kunde(request: Request) -> Response:
+    return RedirectResponse("/?side=kunde", status_code=302,
+                            headers=dict(_SIKKERHET))
+
+
+def ui_innlogging_eier(request: Request) -> Response:
+    return RedirectResponse("/?side=eier", status_code=302,
+                            headers=dict(_SIKKERHET))
 
 
 # ---------------------------------------------------------------------------

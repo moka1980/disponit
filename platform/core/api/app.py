@@ -5372,6 +5372,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         # Locale-ruten registreres FØR den generelle asset-ruten, ellers
         # ville {sti:path} slukt "locale/nb".
         Route("/", uiserver.ui_index, methods=["GET"]),
+        # To innloggingssider (eier 27/12): korte adresser inn til skallet.
+        Route("/kunde", uiserver.ui_innlogging_kunde, methods=["GET"]),
+        Route("/eier", uiserver.ui_innlogging_eier, methods=["GET"]),
         Route("/ui/locale/{sprak}", uiserver.ui_locale, methods=["GET"]),
         # /ui/oppsett.json er DYNAMISK (deploy-satt provider), registreres FØR
         # den generelle asset-ruten som ellers ville slukt den.

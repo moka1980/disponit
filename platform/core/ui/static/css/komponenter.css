@@ -1527,12 +1527,14 @@ html[data-visning="landing"] .skall-hoved {
   font-weight: 600;
 }
 /* «Logg inn» er den ene primære handlingen i toppen. */
-.site-hovednav li:last-child a {
+.site-hovednav a[data-cta] {
   background: var(--info); color: var(--card); font-weight: 600;
   margin-left: var(--sp-2);
 }
-.site-hovednav li:last-child a:hover { background: var(--info-hover); }
-.site-hovednav li:last-child a[aria-current="page"] { background: var(--info-hover); }
+.site-hovednav a[data-cta]:hover { background: var(--info-hover); }
+.site-hovednav a[data-cta][aria-current="page"] { background: var(--info-hover); }
+/* Én innlogging per side: kortet står alene og smalt. */
+.site-login-en { max-width: 34rem; }
 .site-topp .site-sprak { margin: 0; }
 .site-sok-rad { min-height: var(--site-sok-rad-h); padding-bottom: var(--sp-3); }
 
@@ -1939,17 +1941,17 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   }
   .site-hovednav ul { gap: 0; }
   .site-hovednav li { flex: 1 1 0; min-width: 0; }
-  .site-hovednav a, .site-hovednav li:last-child a {
+  .site-hovednav a, .site-hovednav a[data-cta] {
     width: 100%; justify-content: center; text-align: center;
     min-height: 44px; height: var(--bunnmeny-h);
     padding: var(--sp-1); margin: 0;
     border-radius: 0; background: none; color: var(--muted);
     font-size: var(--fs-xs); font-weight: 600; line-height: 1.15;
   }
-  .site-hovednav a[aria-current="page"], .site-hovednav li:last-child a[aria-current="page"] {
+  .site-hovednav a[aria-current="page"], .site-hovednav a[data-cta][aria-current="page"] {
     background: none; color: var(--info); box-shadow: inset 0 3px 0 0 var(--info);
   }
-  .site-hovednav li:last-child a { color: var(--info); }
+  .site-hovednav a[data-cta] { color: var(--info); }
   html[data-visning="landing"] body {
     padding-bottom: calc(var(--bunnmeny-h) + env(safe-area-inset-bottom, 0px));
   }
@@ -2586,7 +2588,18 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
     background: var(--card); box-shadow: var(--skygge-skuff);
   }
   .skall[data-form="side"] .hv-detalj-innhold .hv-rutenett { grid-template-columns: minmax(0, 1fr); }
-  .skall[data-form="side"] .hv-detalj-innhold .hv-tekst { max-width: none; }
+  .skall[data-form="side"] .hv-detalj-innhold .hv-tekst {
+    max-width: none; max-height: 38vh; overflow-y: auto;
+  }
+  .skall[data-form="side"] .hv-detalj-innhold .hv-topp { justify-content: space-between; }
+  /* Tabellen skal få plass uten sideveis rulling: cellene brytes, og
+     knappen i siste kolonne står alltid hel. */
+  .skall[data-form="side"] #hovedinnhold .tablewrap > .kpi-tabell { width: 100%; min-width: 0; }
+  .skall[data-form="side"] #hovedinnhold .kpi-tabell :is(th, td) {
+    white-space: normal; overflow-wrap: anywhere;
+  }
+  .skall[data-form="side"] #hovedinnhold .kpi-tabell thead th { overflow-wrap: normal; }
+  .skall[data-form="side"] #hovedinnhold .kpi-tabell :is(th, td):last-child { white-space: nowrap; }
   /* Nøkkeltallene i Frister har samme form som på de andre sidene. */
   .skall[data-form="side"] .lf-kpi {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));

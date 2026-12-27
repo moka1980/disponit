@@ -1760,6 +1760,9 @@ test("kundeservice: Escape lukker henvendelsen, og «Lagre utkast» er en ordent
   await apneForste(h);
   const innhold = h.querySelector(".hv-detalj-innhold");
   assert.equal(innhold.hidden, false);
+  // «Skriv svar» øverst hopper rett til svarfeltet.
+  innhold.querySelector(".hv-skriv-svar").click();
+  assert.equal(h.ownerDocument.activeElement, innhold.querySelector("#ks-utkast"));
   const lagre = [...innhold.querySelectorAll("button")]
     .find((b) => b.textContent === t("ui.kundeservice.knapp.utkast"));
   assert.ok(lagre.classList.contains("knapp"));
