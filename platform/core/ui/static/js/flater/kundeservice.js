@@ -861,6 +861,10 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
   const tilbake = el("button", { type: "button",
     class: "knapp liten hv-tilbake", text: t("ui.kundeservice.koe.tilbake") });
   tilbake.addEventListener("click", lukk);
+  // Escape lukker, som i skuffen på E-post.
+  innhold.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !e.defaultPrevented) { e.preventDefault(); lukk(); }
+  });
 
   // --- klassifisering ---
   const kSkjema = el("form", { class: "kv-skjema kv-skjema-linje" });
@@ -926,7 +930,7 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
   // ved siden av for det man vil skrive ferdig senere.
   const uKnapp = el("button", { type: "submit", class: "knapp primar",
     text: t("ui.kundeservice.knapp.godkjenn_svar") });
-  const uLagre = el("button", { type: "button",
+  const uLagre = el("button", { type: "button", class: "knapp",
     text: t("ui.kundeservice.knapp.utkast") });
   // 230: START FRA EN MAL. Firmaets egne formuleringer, valgt av den som
   // har saken — malen fylles inn i tekstfeltet og er derfra et helt vanlig
@@ -1810,7 +1814,18 @@ export function visKundeservice(hoved, ctx) {
       // rad, står henvendelsen der køen sto, med veien tilbake øverst.
       // Før lå panelet utenfor fanene og hang under hver eneste fane.
       let koblokk = null;
-      const visKoe = (synlig) => { if (koblokk) koblokk.hidden = !synlig; };
+      // PÅ BRED SKJERM ER HENVENDELSEN EN SKUFF TIL HØYRE (eier 27/12:
+      // samme form som E-post). Køen står da synlig bak, men er `inert`
+      // — den kan ikke trykkes eller nås med tastatur før skuffen lukkes.
+      // På smal flate fyller henvendelsen skjermen, og køen skjules som før.
+      const bred = () => typeof window.matchMedia === "function"
+        && window.matchMedia("(min-width: 60.0625rem)").matches;
+      const visKoe = (synlig) => {
+        if (!koblokk) return;
+        const skuff = bred();
+        koblokk.hidden = skuff ? false : !synlig;
+        koblokk.toggleAttribute("inert", skuff && !synlig);
+      };
       const detalj = detaljpanel(ctx, last, kvitter, settApen, visKoe, s);
 
       const oversikt = el("section", { class: "kpi-kort" },

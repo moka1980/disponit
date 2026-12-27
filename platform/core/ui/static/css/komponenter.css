@@ -2573,6 +2573,20 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   .skall[data-form="side"] #hovedinnhold .kpi-tabell td .knapp {
     min-height: 2rem; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-sm);
   }
+  /* KUNDESERVICE: henvendelsen åpnes i en skuff til høyre, som en melding
+     i E-post (eier 27/12). Køen står synlig bak, under samme teppe. */
+  .skall[data-form="side"] .hv-detalj:has(> .hv-detalj-innhold:not([hidden]))::before {
+    content: ""; position: fixed; inset: 0; z-index: var(--z-overlegg);
+    background: var(--teppe);
+  }
+  .skall[data-form="side"] .hv-detalj-innhold:not([hidden]) {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--z-overlegg);
+    width: min(44rem, 100%); overflow-y: auto; align-content: start;
+    padding: var(--sp-5) var(--sp-6);
+    background: var(--card); box-shadow: var(--skygge-skuff);
+  }
+  .skall[data-form="side"] .hv-detalj-innhold .hv-rutenett { grid-template-columns: minmax(0, 1fr); }
+  .skall[data-form="side"] .hv-detalj-innhold .hv-tekst { max-width: none; }
   /* Nøkkeltallene i Frister har samme form som på de andre sidene. */
   .skall[data-form="side"] .lf-kpi {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
