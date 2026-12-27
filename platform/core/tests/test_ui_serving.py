@@ -97,8 +97,6 @@ def test_produktbildene_serveres_som_webp():
     k = _klient()
     filer = [f"produkt-{n}" for n in ("frister", "kunder", "penger",
                                       "hverdag", "trygghet")]
-    filer += [f"tjenester-{n}" for n in ("kunder", "penger", "hverdag",
-                                         "trygghet")]
     filer += [f"sikkerhet-{n}" for n in ("roller", "innlogging", "spor")]
     for navn in filer:
         for sprak in ("nb", "en"):

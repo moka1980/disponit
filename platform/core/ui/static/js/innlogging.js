@@ -28,7 +28,10 @@ import { OMRADER, KATALOG_ANTALL } from "./katalog.js";
 // `MODULSTATUS`, den manifestforankrede aksen, ikke av en akse her.
 function lesSide() {
   const side = new URLSearchParams(window.location.search).get("side") || "hjem";
-  return ["hjem", "tjenester", "produkt", "sikkerhet", "innlogging"].includes(side)
+  // «Tjenester» er slått inn i «Produktet» (eier 27/12: de to sidene sa det
+  // samme). Gamle lenker og bokmerker lander på produktsiden.
+  if (side === "tjenester") return "produkt";
+  return ["hjem", "produkt", "sikkerhet", "innlogging"].includes(side)
     ? side : "hjem";
 }
 
@@ -61,7 +64,7 @@ function offentligUrl(side, ekstra = {}) {
 // ikke serveren, eller sier den noe annet enn nøyaktig `true`, er
 // registreringen skjult — testperioden er standarden.
 export let REGISTRERING_AAPEN = false;
-const OFFENTLIGE_LENKER = ["hjem", "tjenester", "produkt", "sikkerhet"];
+const OFFENTLIGE_LENKER = ["hjem", "produkt", "sikkerhet"];
 
 function offentligTopp(side) {
   const lenker = REGISTRERING_AAPEN
@@ -75,18 +78,7 @@ function offentligTopp(side) {
       if (nokkel === side) attrs["aria-current"] = "page";
       return el("li", {}, el("a", attrs));
     })));
-  // Søket er en GET-form: den bygger sin egen URL av feltene sine, så språket
-  // må stå som et felt her — ellers mister nettopp søket valget (Codex P2).
-  const sok = el("form", { class: "site-sok", method: "get", action: "/" },
-    el("input", { type: "hidden", name: "side", value: "tjenester" }),
-    el("input", { type: "hidden", name: "sprak", value: sprak() }),
-    el("label", { class: "sr-only", for: "site-sokefelt", text: t("site.sok.label") }),
-    el("input", { id: "site-sokefelt", name: "q", type: "search",
-      placeholder: t("site.sok.placeholder").replace("{antall}", KATALOG_ANTALL),
-      value: side === "tjenester"
-        ? new URLSearchParams(window.location.search).get("q") || "" : "" }),
-    el("button", { type: "submit", text: t("site.sok.knapp") }));
-  const topp = el("header", { class: side === "tjenester" ? "site-topp har-sok" : "site-topp" },
+  const topp = el("header", { class: "site-topp" },
     el("div", { class: "site-topp-rad" },
       el("a", { class: "site-logo", href: offentligUrl("hjem"),
         "aria-label": t("site.nav.logo") },
@@ -94,10 +86,6 @@ function offentligTopp(side) {
         el("strong", { text: t("app.navn", "Disponit") })),
       nav,
       sprakvelger()));
-  // Søket hører til katalogen, ikke til merkevarens første møte med brukeren.
-  // På forsiden skapte en egen søkerad en konkurrerende handling før produktet
-  // var forklart. Funksjonen er bevart der den faktisk har et resultatrom.
-  if (side === "tjenester") topp.append(el("div", { class: "site-sok-rad" }, sok));
   return topp;
 }
 
@@ -110,7 +98,18 @@ function katalogseksjon() {
       !sok || t(`site.katalog.m${n}.navn`).toLocaleLowerCase(sprak()).includes(sok)),
   })).filter((omrade) => omrade.moduler.length);
   const antall = omrader.reduce((sum, omrade) => sum + omrade.moduler.length, 0);
-  return el("section", { class: "kort site-section" },
+  // Søket hører til planen og står i den, ikke i toppen av siden. Det er en
+  // GET-form: den bygger sin egen URL av feltene sine, så språket må stå
+  // som et felt her — ellers mister nettopp søket valget (Codex P2).
+  const sokeskjema = el("form", { class: "site-sok", method: "get", action: "/" },
+    el("input", { type: "hidden", name: "side", value: "produkt" }),
+    el("input", { type: "hidden", name: "sprak", value: sprak() }),
+    el("label", { class: "sr-only", for: "site-sokefelt", text: t("site.sok.label") }),
+    el("input", { id: "site-sokefelt", name: "q", type: "search",
+      placeholder: t("site.sok.placeholder").replace("{antall}", KATALOG_ANTALL),
+      value: new URLSearchParams(window.location.search).get("q") || "" }),
+    el("button", { type: "submit", text: t("site.sok.knapp") }));
+  return el("section", { class: "kort site-section", id: "plan" },
     el("div", { class: "site-section-head" },
       el("div", {},
         el("p", { class: "site-eyebrow", text: t("site.katalog") }),
@@ -118,6 +117,7 @@ function katalogseksjon() {
       el("span", { class: "site-inline-note", text: sok
         ? t("site.sok.resultat").replace("{antall}", antall)
         : t("site.katalog_note").replace("{antall}", KATALOG_ANTALL) })),
+    sokeskjema,
     antall === 0 ? el("p", { class: "site-tom", text: t("site.sok.tom") }) :
     el("div", { class: "site-grid site-grid-3" },
       omrader.map((omrade) =>
@@ -426,14 +426,12 @@ function hjemSide() {
             ? medProvedogn(el("a", { class: "knapp primar",
                 href: offentligUrl("innlogging"),
                 text: t("site.home.cta_prov_kort") }), "site.home.cta_prov")
-            : el("a", { class: "knapp primar", href: offentligUrl("tjenester"),
+            : el("a", { class: "knapp primar", href: offentligUrl("produkt"),
                 text: t("site.home.cta") }),
           REGISTRERING_AAPEN
-            ? el("a", { class: "site-tekstlenke", href: offentligUrl("tjenester"),
+            ? el("a", { class: "site-tekstlenke", href: offentligUrl("produkt"),
                 text: t("site.home.cta") })
-            : null,
-          el("a", { class: "site-tekstlenke", href: offentligUrl("produkt"),
-            text: t("site.cta.produkt") }))),
+            : null)),
       // HELE PAKKEN ØVERST (eier 27/12): alle tjenestene er åpne for
       // kundene, så toppen sier det de får under hver av overskriftene i
       // menyen. Fristvakten er den første gruppen, ikke hele budskapet;
@@ -480,7 +478,7 @@ function hjemSide() {
     el("section", { class: "site-bunn-cta" },
       el("div", {}, el("p", { class: "site-eyebrow", text: t("site.cta.kicker") }),
         el("h2", { text: t("site.cta.tittel") })),
-      el("a", { class: "knapp primar", href: offentligUrl("tjenester"),
+      el("a", { class: "knapp primar", href: offentligUrl("produkt"),
         text: t("site.home.cta") })),
   ];
 }
@@ -490,7 +488,6 @@ function hjemSide() {
 // ligger ett kort per tjeneste. Bildene er tatt av de ekte flatene med
 // oppdiktede data (`site.vis.note` sier det), ett sett per språk. Gruppene
 // er menyens egne — `PRODUKTKORT` følger `MENYGRUPPER` i `sitekart.js`.
-const PRODUKTBILDER = ["frister", "kunder", "penger", "hverdag", "trygghet"];
 const PRODUKTKORT = [
   ["frister", ["lovfrister"]],
   ["kunder", ["innboks", "kundevakt", "kundetilbud", "jobber", "vakter"]],
@@ -523,23 +520,22 @@ const punktkort = (kicker, prefiks) =>
 function produktSide() {
   return [
     sideIntroduksjon("site.problem", "site.problem_tittel", "site.problem_tekst"),
+    // ÉN BOLK PER OVERSKRIFT I MENYEN: påstand og skjermbilde, så kortene
+    // for tjenestene under den overskriften.
     el("section", { class: "site-vis-liste" },
-      PRODUKTBILDER.map((n) => visBlokk({ kicker: gruppenavn(n),
-        tittel: t(`site.vis.${n}.tittel`), tekst: t(`site.vis.${n}.tekst`),
-        alt: t(`site.vis.${n}.alt`), bilde: `produkt-${n}`,
-        hoyde: n === "trygghet" ? 780 : n === "penger" ? 930 : 960 })),
+      PRODUKTKORT.map(([n, ider]) => el("div", { class: "site-tj-bolk" },
+        visBlokk({ kicker: gruppenavn(n), tittel: t(`site.vis.${n}.tittel`),
+          tekst: t(`site.vis.${n}.tekst`), alt: t(`site.vis.${n}.alt`),
+          bilde: `produkt-${n}`, tittelId: `pk-${n}`,
+          hoyde: n === "trygghet" ? 780 : n === "penger" ? 930 : 960 }),
+        el("div", { class: "site-grid site-grid-3" },
+          ider.map((id) => punktkort(null, `site.pk.${id}`))))),
       el("p", { class: "muted site-vis-note", text: t("site.vis.note") })),
-    el("section", { class: "site-section", "aria-labelledby": "pk-tittel" },
-      el("div", { class: "site-section-head" },
-        el("div", {},
-          el("p", { class: "site-eyebrow", text: t("site.pk.kicker") }),
-          el("h2", { id: "pk-tittel", text: t("site.pk.tittel") })),
-        el("span", { class: "site-inline-note", text: t("site.pk.note") })),
-      el("div", { class: "site-grid site-grid-3" },
-        PRODUKTKORT.flatMap(([gruppe, ider]) => ider.map((id) =>
-          punktkort(gruppenavn(gruppe), `site.pk.${id}`)))),
-      el("a", { class: "site-tekstlenke", href: offentligUrl("tjenester"),
-        text: t("site.cta.tjenester") })),
+    fellesinnboksSeksjon(),
+    // KATALOGEN ER PLANEN, IKKE TILBUDET (eier 5/12: «Under utvikling,
+    // målet er å bygge alt etter hvert … ett og ett, og vi tester»). Den
+    // står etter alt som kan brukes i dag.
+    katalogseksjon(),
     svarseksjon(),
   ];
 }
@@ -588,52 +584,6 @@ function sikkerhetSide() {
       el("div", { class: "site-grid site-grid-3" },
         SIKKERHETSKORT.map((id) => punktkort(null, `site.sk.${id}`)))),
     svarseksjon(),
-  ];
-}
-
-// TJENESTER: én bolk per overskrift i menyen — skjermbilde og tekst først,
-// så kortene for tjenestene under den overskriften (eier 27/12). Fristene
-// bruker de seks kortene fra fristvakten, resten kortene i `MER`.
-const TJENESTEBILDER = { kunder: 960, penger: 840, hverdag: 510, trygghet: 960 };
-const prinsippkort = (tittel, tekst) => el("article", { class: "site-prinsipp" },
-  el("h3", { text: tittel }), el("p", { text: tekst }));
-
-function tjenestebolker() {
-  return el("section", { class: "site-vis-liste site-tj" },
-    el("div", { class: "site-tj-bolk" },
-      visBlokk({ kicker: t("site.frist.kicker"), tittel: t("site.frist.tittel"),
-        tekst: t("site.frist.ingress"), alt: t("site.vis.frister.alt"),
-        bilde: "produkt-frister", hoyde: 960, tittelId: "fristvakt-tittel" }),
-      el("div", { class: "site-prinsipp-grid" },
-        ["bransje", "slik", "ansvar", "ukesbrev", "kalender", "rapport"]
-          .map((n) => prinsippkort(t(`site.frist.${n}_tittel`),
-            t(`site.frist.${n}_tekst`))))),
-    MER.map((gruppe) => el("div", { class: "site-tj-bolk" },
-      visBlokk({ kicker: t(`ui.nav.gruppe.${gruppe.id}`),
-        tittel: t(`site.tj.${gruppe.id}.tittel`),
-        tekst: t(`site.tj.${gruppe.id}.tekst`),
-        alt: t(`site.tj.${gruppe.id}.alt`),
-        bilde: `tjenester-${gruppe.id}`,
-        hoyde: TJENESTEBILDER[gruppe.id], tittelId: `tj-${gruppe.id}` }),
-      el("div", { class: "site-prinsipp-grid" },
-        gruppe.tjenester.map((n) => prinsippkort(t(`site.mer.${n}_tittel`),
-          t(`site.mer.${n}_tekst`)))))),
-    el("p", { class: "muted site-vis-note", text: t("site.vis.note") }));
-}
-
-function tjenesterSide() {
-  return [
-    sideIntroduksjon("site.tjenester.kicker", "site.tjenester.tittel",
-      "site.tjenester.tekst"),
-    // DET KUNDEN KAN BRUKE I DAG står først: fristvakten, tjenestene
-    // under menyens fire overskrifter, og den felles innboksen.
-    tjenestebolker(),
-    fellesinnboksSeksjon(),
-    // KATALOGEN ER PLANEN, IKKE TILBUDET (eier 5/12: «Under utvikling,
-    // målet er å bygge alt etter hvert … ett og ett, og vi tester»).
-    // Overskriften sa «57 tjenester», og 48 av dem er ikke åpnet for
-    // kunder. Den sier nå det som er sant: dette bygger vi videre.
-    katalogseksjon(),
   ];
 }
 
@@ -796,7 +746,6 @@ export async function visInnlogging(opsjoner = {}) {
   document.documentElement.setAttribute("data-offentlig-side", side);
   settDokumenttittel(side);
   const sideinnhold = invitasjon ? invitasjonsSide(provider, invitasjon)
-    : side === "tjenester" ? tjenesterSide()
     : side === "produkt" ? produktSide()
       : side === "sikkerhet" ? sikkerhetSide()
         : side === "innlogging" ? innloggingSide(provider) : hjemSide();
