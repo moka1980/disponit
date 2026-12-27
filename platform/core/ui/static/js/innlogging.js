@@ -433,27 +433,26 @@ function hjemSide() {
             : null,
           el("a", { class: "site-tekstlenke", href: offentligUrl("produkt"),
             text: t("site.cta.produkt") }))),
-      // FRISTVAKTEN ER PRODUKTET (eier 27/11: «Frist- og pliktvakt» er
-      // kjernen kunden betaler for). Høyre side av heroen viser de fire
-      // stegene fra «jeg vet ikke hva jeg må levere» til «levert, med
-      // kvittering» — ikke plattformens indre kontrollflyt, som en
-      // besøkende ikke har noe forhold til.
+      // HELE PAKKEN ØVERST (eier 27/12): alle tjenestene er åpne for
+      // kundene, så toppen sier det de får under hver av overskriftene i
+      // menyen. Fristvakten er den første gruppen, ikke hele budskapet;
+      // `fristvaktSeksjon` rett under forklarer den for seg.
       el("aside", { class: "site-kontrollbevis",
-        "aria-label": t("site.home.frist.tittel") },
-        el("p", { class: "site-kontrollbevis-label", text: t("site.home.frist.label") }),
-        el("h2", { text: t("site.home.frist.tittel") }),
+        "aria-label": t("site.home.pakke.tittel") },
+        el("p", { class: "site-kontrollbevis-label", text: t("site.home.pakke.label") }),
+        el("h2", { text: t("site.home.pakke.tittel") }),
         el("ol", { class: "site-kontrollflyt" },
           /* Nummer, tittel og tekst er tre SØSKEN, ikke to: raden er et grid
              med tre kolonner, og bare direkte barn blir grid-elementer
              (Codex P2). Mobilregelen `.site-kontrollflyt li p
              { grid-column: 2 }` regner også med at avsnittet er et
              grid-element. */
-          ["inn", "frister", "varsel", "levert"].map((steg, indeks) =>
+          ["frister", "kunder", "penger", "hverdag", "trygghet"].map((gruppe, indeks) =>
             el("li", {},
               el("span", { class: "site-kontrollflyt-nr", "aria-hidden": "true",
                 text: String(indeks + 1).padStart(2, "0") }),
-              el("strong", { text: t(`site.home.frist.${steg}.tittel`) }),
-              el("p", { text: t(`site.home.frist.${steg}.tekst`) })))))),
+              el("strong", { text: t(`site.home.pakke.${gruppe}.tittel`) }),
+              el("p", { text: t(`site.home.pakke.${gruppe}.tekst`) })))))),
     fristvaktSeksjon(),
     merSeksjon(),
     el("section", { class: "site-driftstatus", "aria-labelledby": "driftstatus-tittel" },
