@@ -134,10 +134,11 @@ import { siteTilbudMerke } from "./sitekomponenter.js";
 // kilde i repoet, og avviker svaret fra kilden, er det svaret som er feil.
 // `data_sv` måles mot `docs/DEPLOY.md` og ADR-009 (20.11.2026:
 // `disponit-srv` er produksjon, en egen maskin; testene kjører mot en egen
-// base med syntetiske data), og `kontroll_sv` mot
-// `policy_validator/engine.py` + `flater/unntak.js` (en policy-autorisert
-// godkjenning KAN løfte nøyaktig den bundne grensen). Begge lovet mer enn
-// koden bar (Codex P2) — endres et svar her, sjekk kilden først.
+// base med syntetiske data), `kontroll_sv` mot utsendingsveiene (varsler går
+// til firmaets egne brukere; tilbud, purring og svar sendes fra firmaets
+// postboks av en bruker, og tilbudspåminnelsen er firmaets eget valg), og
+// `feil_sv` mot 249 (`frist_forfalt` til administrator og ansvarlig) og
+// ukesbrevet (243). Endres et svar her, sjekk kilden først.
 // Språkvalget må finnes FØR innlogging: en besøkende som ikke leser norsk
 // skal kunne lese tilbudet, ikke bare finne bryteren etterpå — den lå bare i
 // `AppShell`, altså bak en økt. En knapp per språk, ikke en `select`, fordi
@@ -487,9 +488,8 @@ function hjemSide() {
 function produktSide() {
   return [
     sideIntroduksjon("site.problem", "site.problem_tittel", "site.problem_tekst"),
-    // SANT OM HVOR LANGT DET ER KOMMET (eier 25/12): siden beskriver
-    // kontrollaget, og sidene der kunden styrer det er ikke åpnet.
-    el("p", { class: "muted site-kontrollag-note", text: t("site.kontrollag.note") }),
+    // SIDEN SIER DET KUNDEN HAR I DAG (eier 27/12). Den beskrev kontrollaget
+    // — agent, policy og fullmakter — som ingen kunde styrer ennå.
     el("section", { class: "site-grid site-grid-3" },
       ["manuelt", "spredt", "etterpa"].map((n) => el("article", { class: "site-feature" },
         el("h2", { text: t(`site.problem.${n}_tittel`) }),
@@ -529,9 +529,8 @@ function svarseksjon() {
 function sikkerhetSide() {
   return [
     sideIntroduksjon("site.security.kicker", "site.security.tittel", "site.security.tekst"),
-    // SANT OM HVOR LANGT DET ER KOMMET (eier 25/12): siden beskriver
-    // kontrollaget, og sidene der kunden styrer det er ikke åpnet.
-    el("p", { class: "muted site-kontrollag-note", text: t("site.kontrollag.note") }),
+    // SIDEN SIER DET KUNDEN HAR I DAG (eier 27/12). Den beskrev kontrollaget
+    // — agent, policy og fullmakter — som ingen kunde styrer ennå.
     el("section", { class: "site-grid site-grid-3" },
       ["presisjon", "plattform", "kostnad"].map((n) =>
         el("article", { class: "site-feature" },
@@ -546,8 +545,8 @@ function tjenesterSide() {
   return [
     sideIntroduksjon("site.tjenester.kicker", "site.tjenester.tittel",
       "site.tjenester.tekst"),
-    // DET KUNDEN KAN BRUKE I DAG står først: fristvakten, de seks
-    // tjenestene bygget etter den, og den felles innboksen.
+    // DET KUNDEN KAN BRUKE I DAG står først: fristvakten, tjenestene
+    // under menyens fire overskrifter, og den felles innboksen.
     fristvaktSeksjon(),
     merSeksjon(),
     fellesinnboksSeksjon(),
