@@ -107,9 +107,10 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
     "katalogsøket konkurrerer fortsatt med forsidens primærhandling");
   assert.equal(app.querySelectorAll(".site-home-handlinger .primar").length, 1,
     "forsiden har ikke nøyaktig én visuelt primær handling i heroen");
-  assert.equal(app.querySelectorAll(".site-kontrollflyt li").length, 4,
-    "heroen viser ikke hele veien fra «hvem er dere» til «levert»");
-  // FRISTVAKTEN ER DET FORSIDEN HANDLER OM (eier 27/11 og 29/11).
+  assert.equal(app.querySelectorAll(".site-kontrollflyt li").length, 5,
+    "heroen viser ikke fristene og de fire overskriftene fra menyen");
+  // HELE PAKKEN ER DET TOPPEN HANDLER OM (eier 27/12); fristvakten har
+  // sin egen seksjon rett under.
   assert.equal(app.querySelector("h1").textContent, t("site.home.tittel"));
   assert.equal(app.querySelectorAll(
     '[aria-labelledby="fristvakt-tittel"] .site-prinsipp').length, 6);
@@ -1120,10 +1121,15 @@ test("Landing: axe-porten dekker OGSÅ produkt, sikkerhet og innlogging (#238 P3
       window.history.replaceState({}, "", `/?side=${side}`);
       const app = nyttAppBrett();
       await visInnlogging();
-      // Produkt og sikkerhet beskriver kontrollaget. De sier selv at
-      // kunden ikke styrer det ennå (eier 25/12) — innlogging gjør ikke det.
-      assert.equal(app.textContent.includes(t("site.kontrollag.note")),
-        side !== "innlogging", side);
+      // Produkt og sikkerhet sier det kunden har i dag (eier 27/12), ikke
+      // kontrollaget: hver side har sin egen overskrift, og ingen av dem
+      // snakker om en agent.
+      if (side !== "innlogging") {
+        assert.equal(app.querySelector("h1").textContent, t(side === "produkt"
+          ? "site.problem_tittel" : "site.security.tittel"), side);
+        assert.ok(!/agent/i.test(app.querySelector("main, #app")?.textContent
+          .split(t("site.katalog"))[0] || ""), `«${side}» snakker om en agent`);
+      }
       const brudd = await alvorligeBrudd(app);
       assert.equal(brudd.length, 0,
         `axe på «${side}»: ${beskrivBrudd(brudd)}`);

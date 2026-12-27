@@ -134,10 +134,11 @@ import { siteTilbudMerke } from "./sitekomponenter.js";
 // kilde i repoet, og avviker svaret fra kilden, er det svaret som er feil.
 // `data_sv` måles mot `docs/DEPLOY.md` og ADR-009 (20.11.2026:
 // `disponit-srv` er produksjon, en egen maskin; testene kjører mot en egen
-// base med syntetiske data), og `kontroll_sv` mot
-// `policy_validator/engine.py` + `flater/unntak.js` (en policy-autorisert
-// godkjenning KAN løfte nøyaktig den bundne grensen). Begge lovet mer enn
-// koden bar (Codex P2) — endres et svar her, sjekk kilden først.
+// base med syntetiske data), `kontroll_sv` mot utsendingsveiene (varsler går
+// til firmaets egne brukere; tilbud, purring og svar sendes fra firmaets
+// postboks av en bruker, og tilbudspåminnelsen er firmaets eget valg), og
+// `feil_sv` mot 249 (`frist_forfalt` til administrator og ansvarlig) og
+// ukesbrevet (243). Endres et svar her, sjekk kilden først.
 // Språkvalget må finnes FØR innlogging: en besøkende som ikke leser norsk
 // skal kunne lese tilbudet, ikke bare finne bryteren etterpå — den lå bare i
 // `AppShell`, altså bak en økt. En knapp per språk, ikke en `select`, fordi
@@ -433,27 +434,26 @@ function hjemSide() {
             : null,
           el("a", { class: "site-tekstlenke", href: offentligUrl("produkt"),
             text: t("site.cta.produkt") }))),
-      // FRISTVAKTEN ER PRODUKTET (eier 27/11: «Frist- og pliktvakt» er
-      // kjernen kunden betaler for). Høyre side av heroen viser de fire
-      // stegene fra «jeg vet ikke hva jeg må levere» til «levert, med
-      // kvittering» — ikke plattformens indre kontrollflyt, som en
-      // besøkende ikke har noe forhold til.
+      // HELE PAKKEN ØVERST (eier 27/12): alle tjenestene er åpne for
+      // kundene, så toppen sier det de får under hver av overskriftene i
+      // menyen. Fristvakten er den første gruppen, ikke hele budskapet;
+      // `fristvaktSeksjon` rett under forklarer den for seg.
       el("aside", { class: "site-kontrollbevis",
-        "aria-label": t("site.home.frist.tittel") },
-        el("p", { class: "site-kontrollbevis-label", text: t("site.home.frist.label") }),
-        el("h2", { text: t("site.home.frist.tittel") }),
+        "aria-label": t("site.home.pakke.tittel") },
+        el("p", { class: "site-kontrollbevis-label", text: t("site.home.pakke.label") }),
+        el("h2", { text: t("site.home.pakke.tittel") }),
         el("ol", { class: "site-kontrollflyt" },
           /* Nummer, tittel og tekst er tre SØSKEN, ikke to: raden er et grid
              med tre kolonner, og bare direkte barn blir grid-elementer
              (Codex P2). Mobilregelen `.site-kontrollflyt li p
              { grid-column: 2 }` regner også med at avsnittet er et
              grid-element. */
-          ["inn", "frister", "varsel", "levert"].map((steg, indeks) =>
+          ["frister", "kunder", "penger", "hverdag", "trygghet"].map((gruppe, indeks) =>
             el("li", {},
               el("span", { class: "site-kontrollflyt-nr", "aria-hidden": "true",
                 text: String(indeks + 1).padStart(2, "0") }),
-              el("strong", { text: t(`site.home.frist.${steg}.tittel`) }),
-              el("p", { text: t(`site.home.frist.${steg}.tekst`) })))))),
+              el("strong", { text: t(`site.home.pakke.${gruppe}.tittel`) }),
+              el("p", { text: t(`site.home.pakke.${gruppe}.tekst`) })))))),
     fristvaktSeksjon(),
     merSeksjon(),
     el("section", { class: "site-driftstatus", "aria-labelledby": "driftstatus-tittel" },
@@ -488,9 +488,8 @@ function hjemSide() {
 function produktSide() {
   return [
     sideIntroduksjon("site.problem", "site.problem_tittel", "site.problem_tekst"),
-    // SANT OM HVOR LANGT DET ER KOMMET (eier 25/12): siden beskriver
-    // kontrollaget, og sidene der kunden styrer det er ikke åpnet.
-    el("p", { class: "muted site-kontrollag-note", text: t("site.kontrollag.note") }),
+    // SIDEN SIER DET KUNDEN HAR I DAG (eier 27/12). Den beskrev kontrollaget
+    // — agent, policy og fullmakter — som ingen kunde styrer ennå.
     el("section", { class: "site-grid site-grid-3" },
       ["manuelt", "spredt", "etterpa"].map((n) => el("article", { class: "site-feature" },
         el("h2", { text: t(`site.problem.${n}_tittel`) }),
@@ -530,9 +529,8 @@ function svarseksjon() {
 function sikkerhetSide() {
   return [
     sideIntroduksjon("site.security.kicker", "site.security.tittel", "site.security.tekst"),
-    // SANT OM HVOR LANGT DET ER KOMMET (eier 25/12): siden beskriver
-    // kontrollaget, og sidene der kunden styrer det er ikke åpnet.
-    el("p", { class: "muted site-kontrollag-note", text: t("site.kontrollag.note") }),
+    // SIDEN SIER DET KUNDEN HAR I DAG (eier 27/12). Den beskrev kontrollaget
+    // — agent, policy og fullmakter — som ingen kunde styrer ennå.
     el("section", { class: "site-grid site-grid-3" },
       ["presisjon", "plattform", "kostnad"].map((n) =>
         el("article", { class: "site-feature" },
@@ -547,8 +545,8 @@ function tjenesterSide() {
   return [
     sideIntroduksjon("site.tjenester.kicker", "site.tjenester.tittel",
       "site.tjenester.tekst"),
-    // DET KUNDEN KAN BRUKE I DAG står først: fristvakten, de seks
-    // tjenestene bygget etter den, og den felles innboksen.
+    // DET KUNDEN KAN BRUKE I DAG står først: fristvakten, tjenestene
+    // under menyens fire overskrifter, og den felles innboksen.
     fristvaktSeksjon(),
     merSeksjon(),
     fellesinnboksSeksjon(),
