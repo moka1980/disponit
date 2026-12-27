@@ -2384,15 +2384,20 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   }
   .skall[data-form="side"] .skall-nav a[aria-current="page"] .ikon { color: var(--info); }
   .skall[data-form="side"] .skall-gruppe > summary {
-    display: block; min-height: 0; cursor: default;
+    display: flex; justify-content: space-between; align-items: center;
+    min-height: 0; cursor: pointer; border-radius: var(--radius-sm);
     padding: var(--sp-4) var(--sp-3) var(--sp-1);
     border: 0; color: var(--muted);
     font-size: var(--fs-xs); font-weight: 600;
     letter-spacing: .06em; text-transform: uppercase;
   }
-  .skall[data-form="side"] .skall-gruppe > summary::after { content: none; }
+  .skall[data-form="side"] .skall-gruppe > summary::after {
+    width: .35em; height: .35em; margin-right: var(--sp-1); opacity: .7;
+  }
+  .skall[data-form="side"] .skall-gruppe:not([open]) > summary { padding-bottom: var(--sp-2); }
   .skall[data-form="side"] .skall-gruppe[data-aktiv="ja"] > summary,
-  .skall[data-form="side"] .skall-gruppe > summary:hover { color: var(--muted); border: 0; }
+  .skall[data-form="side"] .skall-gruppe > summary:hover { color: var(--ink); border: 0; }
+  .skall[data-form="side"] .skall-gruppe[data-aktiv="ja"] > summary { color: var(--muted); }
   .skall[data-form="side"] .skall-gruppe-liste {
     position: static; display: grid; gap: 2px; min-width: 0;
     padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
@@ -2458,4 +2463,51 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .skall[data-form="side"] .start-kort .lenkeknapp { align-self: end; margin-top: var(--sp-2); }
 .skall[data-form="side"] .start-kort:has(.merke.unntak) {
   order: -1; border-left: 3px solid var(--info);
+}
+
+/* --- KUNDENS SIDER: LIK TOPP OG ROLIGERE FLATER (eier 27/12) ------------
+   Hver side har tittelen til venstre og én hovedknapp til høyre; under
+   fanene står nøkkeltallene på én linje. Fanepanelet er ikke lenger et
+   kort rundt kortene — listene ligger rett på siden. */
+.side-handling { display: none; }
+.side-kpi {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--sp-3); margin: 0 0 var(--sp-5);
+}
+.side-kpi-boks {
+  display: grid; gap: 2px; padding: var(--sp-3) var(--sp-4);
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.side-kpi-boks strong {
+  font-size: 1.5rem; line-height: 1.2; font-variant-numeric: tabular-nums;
+}
+.side-kpi-boks span { color: var(--muted); font-size: var(--fs-sm); }
+.side-kpi-boks small {
+  color: var(--ink); font-size: var(--fs-sm); font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.side-kpi-boks.stopp { border-color: var(--danger); background: var(--danger-bg); }
+.side-kpi-boks.stopp strong { color: var(--danger); }
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] .side-handling {
+    display: block; float: right; margin: var(--sp-1) 0 0 var(--sp-4);
+  }
+  .skall[data-form="side"] .seksjonsfane[data-handling="ja"] { display: none; }
+  .skall[data-form="side"] .side-kpi { max-width: 44rem; }
+  /* Fanene: litt mindre og tettere, med tydelig linje under den valgte. */
+  .skall[data-form="side"] .seksjonsfaner { margin: var(--sp-5) 0 var(--sp-5); }
+  .skall[data-form="side"] .seksjonsfane { font-size: var(--fs-sm); padding: var(--sp-2) var(--sp-4); }
+  /* Panelet er siden selv, ikke et kort: overskriften sier det samme som
+     fanen og vises bare for skjermleseren. Skjemaer beholder kortet sitt. */
+  .skall[data-form="side"] .kpi-kort-liste[data-faner="ja"] > section.kort:not(:has(> form)) {
+    background: none; border: 0; padding: 0; box-shadow: none;
+  }
+  .skall[data-form="side"] .kpi-kort-liste[data-faner="ja"] > section.kort > h2:first-child {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .skall[data-form="side"] .kpi-kort-liste[data-faner="ja"] > section.kort:has(> form) {
+    max-width: 44rem; padding: var(--sp-6);
+  }
 }

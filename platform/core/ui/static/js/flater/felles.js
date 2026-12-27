@@ -124,6 +124,20 @@ export function flateHode(tittel, undertittel) {
   return barn;
 }
 
+// NØKKELTALLENE ØVERST PÅ EN SIDE (eier 27/12): samme form på hver side —
+// et stort tall, hva det teller, og eventuelt en sum under. De er en
+// TEGNING av setningen som står rett etter dem (sammendraget), så raden
+// er skjult for skjermleseren og setningen er skjult for øyet: tallene
+// sies én gang. `tone: "stopp"` farger et tall som krever noe.
+export function nokkeltall(rader) {
+  return el("div", { class: "side-kpi", "aria-hidden": "true" },
+    ...rader.filter(Boolean).map((r) =>
+      el("div", { class: r.tone ? `side-kpi-boks ${r.tone}` : "side-kpi-boks" },
+        el("strong", { text: String(r.tall) }),
+        el("span", { text: r.tekst }),
+        r.under ? el("small", { text: r.under }) : null)));
+}
+
 // dt/dd-rad i en .kv-liste.
 export function kvRad(dl, navn, verdi) {
   dl.append(el("dt", { text: navn }),

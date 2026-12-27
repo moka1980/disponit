@@ -127,12 +127,19 @@ export function seksjonsfaner(hoved) {
       });
       kn.addEventListener("keydown", (e) => {
         let ny = null;
+        let steg = 1;
         if (e.key === "ArrowRight") ny = (i + 1) % titler.length;
-        else if (e.key === "ArrowLeft") ny = (i - 1 + titler.length) % titler.length;
-        else if (e.key === "Home") ny = 0;
-        else if (e.key === "End") ny = titler.length - 1;
+        else if (e.key === "ArrowLeft") {
+          ny = (i - 1 + titler.length) % titler.length; steg = -1;
+        } else if (e.key === "Home") ny = 0;
+        else if (e.key === "End") { ny = titler.length - 1; steg = -1; }
         if (ny === null) return;
         e.preventDefault();
+        // En fane som er flyttet til hovedknappen i sidetoppen, er skjult på
+        // bred skjerm: piltastene hopper over den.
+        for (let n = 0; n < titler.length && erSkjult(knapper[ny]); n++) {
+          ny = (ny + steg + titler.length) % titler.length;
+        }
         vis(titler[ny], true);
       });
       knapper.push(kn);
@@ -150,6 +157,7 @@ export function seksjonsfaner(hoved) {
     else liste.before(rad);
     liste.dataset.faner = "ja";
     vis(aktiv, false);
+    hovedknapp(liste, seksjoner, perSeksjon, titler, knapper, vis);
     if (fokusTittel !== null) {
       // Samme fane som før om den finnes, ellers den valgte.
       const i = titler.indexOf(fokusTittel);
@@ -157,6 +165,33 @@ export function seksjonsfaner(hoved) {
     }
   }
 
+  // ÉN HOVEDKNAPP ØVERST TIL HØYRE (eier 27/12): «Nytt tilbud», «Ny
+  // faktura», «Meld avvik». Det er fanen som lager noe nytt, løftet opp i
+  // sidetoppen så den står på samme sted på hver side. Seksjonen kjennes
+  // på overskriftens id (`…-ny-t`, `…-nytt-t`, `…-meld-t`); fanen står
+  // fortsatt i raden for den smale flaten og for skjermleseren.
+  function hovedknapp(liste, seksjoner, perSeksjon, titler, knapper, vis) {
+    if (hoved.querySelector(".kpi-kort-liste") !== liste) return;
+    const tittel1 = hoved.querySelector(":scope > h1");
+    const gammel = hoved.querySelector(":scope > .side-handling");
+    const nr = seksjoner.findIndex((sek) =>
+      /-(ny|nytt|meld)-t$/.test(overskrift(sek).id || ""));
+    if (!tittel1 || nr < 0) { gammel?.remove(); return; }
+    const tittel = perSeksjon[nr];
+    knapper[titler.indexOf(tittel)].dataset.handling = "ja";
+    const knapp = el("button", { type: "button", class: "knapp primar",
+      text: tittel });
+    knapp.addEventListener("click", () => {
+      vis(tittel, false);
+      seksjoner[nr].querySelector("input, select, textarea")?.focus();
+    });
+    const boks = el("div", { class: "side-handling" }, knapp);
+    if (gammel) gammel.replaceWith(boks); else tittel1.before(boks);
+  }
+  function erSkjult(knapp) {
+    if (knapp.dataset.handling !== "ja" || !vindu?.getComputedStyle) return false;
+    return vindu.getComputedStyle(knapp).display === "none";
+  }
   function tegn() {
     if (!hoved.isConnected) return;
     travelt = true;

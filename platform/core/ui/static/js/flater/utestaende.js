@@ -21,7 +21,7 @@ import { ApiFeil, UautorisertFeil, hentUtestaende, lagreUtestaende,
          purrUtestaende, settUtestaendeStatus, slettUtestaende,
          settUtestaendeOppsett } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus, toTrinn } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, toTrinn } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -307,7 +307,13 @@ export function visUtestaende(hoved, ctx) {
         el("h2", { id: `ut-${navn}-t`, text: tittel }), ...barn);
     sett(liste,
       seksjon("liste", t("ui.utestaende.fane.liste"),
-        alle.length ? el("p", { class: "muted",
+        alle.length ? nokkeltall([
+          { tall: s.apne || 0, tekst: t("ui.kpi.ubetalt"),
+            under: kr(s.sum_apne_ore || 0) },
+          { tall: s.forfalte || 0, tekst: t("ui.kpi.forfalt"),
+            under: kr(s.sum_forfalt_ore || 0),
+            tone: s.forfalte ? "stopp" : null }]) : null,
+        alle.length ? el("p", { class: "muted sr-only",
           text: t("ui.utestaende.sammendrag")
             .replace("{apne}", String(s.apne || 0))
             .replace("{sum_apne}", kr(s.sum_apne_ore || 0))

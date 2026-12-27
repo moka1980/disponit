@@ -660,15 +660,22 @@ test("toppmeny: gruppene er én overskrift hver, og viser hvor hun er", () => {
   s.settAktiv("kundevakt");
   assert.equal(kunder.dataset.aktiv, "ja");
   assert.equal(penger.dataset.aktiv, undefined);
-  // I KUNDENS PANEL STÅR MENYEN TIL VENSTRE (eier 27/12): gruppene er
-  // merkelapper over sidene sine og står åpne hele tiden — også etter at
-  // hun har valgt en side. Overskriften er ikke et tabulatorstopp.
+  // I KUNDENS PANEL STÅR MENYEN TIL VENSTRE (eier 27/12): gruppene står
+  // åpne, og å velge en side lukker dem ikke.
   assert.equal(s.rot.dataset.form, "side");
   assert.ok(kunder.hasAttribute("open") && penger.hasAttribute("open"));
-  kunder.dispatchEvent(new Event("toggle"));
   penger.querySelector("a").click();
   assert.ok(kunder.hasAttribute("open") && penger.hasAttribute("open"));
-  assert.equal(penger.querySelector("summary").getAttribute("tabindex"), "-1");
+  // Hun kan brette sammen en gruppe hun ikke bruker, og valget huskes.
+  penger.removeAttribute("open");
+  penger.dispatchEvent(new Event("toggle"));
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(
+    "disponit.meny.lukket")), ["penger"]);
+  assert.ok(kunder.hasAttribute("open"), "å lukke én lukket en annen");
+  // …men gruppen hun går INN i, åpnes: menyen viser alltid hvor hun er.
+  s.settAktiv("avtaler");
+  assert.ok(penger.hasAttribute("open"));
+  window.localStorage.removeItem("disponit.meny.lukket");
   // Hver side har et ikon foran navnet, og navnet er fortsatt lenkens tekst.
   const avtaler = penger.querySelector('a[href="#/avtaler"]');
   assert.ok(avtaler.querySelector("svg.ikon[aria-hidden]"));

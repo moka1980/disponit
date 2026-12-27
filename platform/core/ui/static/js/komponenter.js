@@ -404,12 +404,36 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       if (boks !== unntatt) boks.removeAttribute("open");
     }
   };
-  if (renMeny) {
+  // HUN KAN BRETTE SAMMEN EN GRUPPE HUN IKKE BRUKER (eier 27/12: «hvis det
+  // blir mange moduler … blir mange knapper å skrolle nedover»). Valget
+  // huskes i nettleseren. Gruppen hun STÅR i, åpnes alltid — ellers sto
+  // hun på en side menyen ikke viste.
+  const FOLDNOKKEL = "disponit.meny.lukket";
+  const lesLukket = () => {
+    try {
+      const v = JSON.parse(window.localStorage.getItem(FOLDNOKKEL) || "[]");
+      return new Set(Array.isArray(v) ? v : []);
+    } catch { return new Set(); }
+  };
+  const aapneGruppenHunStaarI = () => {
+    if (!renMeny) return;
     for (const boks of gruppebokser.values()) {
-      boks.setAttribute("open", "");
-      const overskrift = boks.querySelector("summary");
-      overskrift.setAttribute("tabindex", "-1");
-      overskrift.addEventListener("click", (ev) => ev.preventDefault());
+      if (boks.dataset.aktiv === "ja") boks.setAttribute("open", "");
+    }
+  };
+  if (renMeny) {
+    const lukket = lesLukket();
+    for (const [id, boks] of gruppebokser) {
+      if (!lukket.has(id) || boks.dataset.aktiv === "ja") {
+        boks.setAttribute("open", "");
+      }
+      boks.addEventListener("toggle", () => {
+        const naa = lesLukket();
+        if (boks.hasAttribute("open")) naa.delete(id); else naa.add(id);
+        try {
+          window.localStorage.setItem(FOLDNOKKEL, JSON.stringify([...naa]));
+        } catch { /* nektet lager: valget lever til siden lastes på nytt */ }
+      });
     }
   }
   for (const boks of renMeny ? [] : gruppebokser.values()) {
@@ -471,6 +495,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       else a.removeAttribute("aria-current");
     }
     merkGrupper();
+    aapneGruppenHunStaarI();
     aktivFlate = nokkel;
     // HVOR ER JEG — OGSÅ NEDERST. En bunnmeny uten «her er du» er fire
     // like knapper: du vet hvor du kan gå, ikke hvor du står.
