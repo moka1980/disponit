@@ -22,7 +22,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentJson, sendAvvik, settOppAvvik,
          registrerTiltak, settHmskrav } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, nokkeltall } from "./felles.js";
 import { leggIgjenRisikoforslag } from "./risiko.js";
 import { harTjeneste } from "../sitekart.js";
 
@@ -458,7 +458,11 @@ export function visAvvik(hoved, ctx) {
       };
       sett(liste,
         seksjon("apne", t("ui.avvik.fane.apne"),
-          apne.length ? el("p", { class: "muted", text: [
+          apne.length ? nokkeltall([
+            { tall: apne.length, tekst: t("ui.kpi.venter") },
+            { tall: over, tekst: t("ui.kpi.over_fristen"),
+              tone: over ? "stopp" : "" }]) : null,
+          apne.length ? el("p", { class: "muted sr-only", text: [
             t(apne.length === 1 ? "ui.avvik.antall_en" : "ui.avvik.antall")
               .replace("{n}", String(apne.length)),
             over ? t("ui.avvik.antall_over").replace("{n}", String(over))

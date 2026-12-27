@@ -2562,6 +2562,18 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   .skall[data-form="side"] #hovedinnhold .kpi-tabell td .knapp {
     min-height: 2rem; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-sm);
   }
+  /* Nøkkeltallene i Frister har samme form som på de andre sidene. */
+  .skall[data-form="side"] .lf-kpi {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: var(--sp-3); max-width: 44rem; margin: 0 0 var(--sp-5);
+  }
+  .skall[data-form="side"] .lf-kpi .site-kpi {
+    display: grid; gap: 2px; padding: var(--sp-3) var(--sp-4);
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius);
+  }
+  .skall[data-form="side"] .lf-kpi .site-kpi strong { font-size: 1.5rem; line-height: 1.2; }
+  .skall[data-form="side"] .lf-kpi .site-kpi span { font-size: var(--fs-sm); }
   /* Overskriftene inne på en side har én størrelse. */
   .skall[data-form="side"] #hovedinnhold > :is(h2, h3),
   .skall[data-form="side"] #hovedinnhold > :not(.kpi-kort-liste):not(.idag) :is(h2, h3) {

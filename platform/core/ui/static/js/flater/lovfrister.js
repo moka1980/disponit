@@ -945,7 +945,9 @@ export function regelkort(d, ctx, melding) {
     deler.push(el("div", { class: "knapperad" }, ...knapper));
     return el("li", { class: "rv-kort" }, ...deler);
   };
-  return el("section", { class: "kort", "aria-labelledby": "lf-nytt-t" },
+  return el("section", { class: "kort", "aria-labelledby": "lf-nytt-t",
+    // «Nytt for dere» er nyheter, ikke «lag noe nytt»: ingen hovedknapp.
+    "data-hovedknapp": "nei" },
     el("h2", { id: "lf-nytt-t",
       text: t("ui.regelvakt.tittel").replace("{n}", String(endringer.length)) }),
     el("p", { class: "muted", text: t(endringer.length
