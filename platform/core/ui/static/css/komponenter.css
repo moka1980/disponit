@@ -2338,3 +2338,124 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   .site-vis:nth-child(even) .site-vis-tekst { order: 0; }
   .site-vis-liste { gap: var(--sp-10); }
 }
+
+/* --- KUNDENS PANEL: MENYEN TIL VENSTRE (eier 27/12) ---------------------
+   Toppfeltet blir en fast kolonne: merke og firma øverst, sidene under
+   hver sin overskrift, og bruker, språk og «Logg ut» nederst. Innholdet
+   får resten av bredden og luft rundt seg. Under 60rem gjelder
+   bunnmenyen som før. */
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] {
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+    column-gap: 0; padding: 0;
+  }
+  .skall[data-form="side"] > * { grid-column: 2; }
+  .skall[data-form="side"] > .skall-topp {
+    grid-column: 1; grid-row: 1 / span 12;
+    position: sticky; top: 0; align-self: start;
+    height: 100vh; overflow-y: auto;
+    display: flex; flex-direction: column; flex-wrap: nowrap;
+    align-items: stretch; gap: 0;
+    margin: 0; padding: var(--sp-5) var(--sp-3) var(--sp-4);
+    background: var(--card);
+    border-bottom: 0; border-right: 1px solid var(--line);
+  }
+  .skall[data-form="side"] .skall-merke { padding: 0 var(--sp-3); }
+  .skall[data-form="side"] .skall-tenant,
+  .skall[data-form="side"] .skall-topp .firmavelger {
+    margin: var(--sp-2) var(--sp-3) 0; padding: 0; border: 0;
+    color: var(--muted); font-size: var(--fs-sm);
+    overflow-wrap: anywhere; max-width: none;
+  }
+  .skall[data-form="side"] .skall-nav {
+    order: 0; flex: 0 0 auto; flex-direction: column; flex-wrap: nowrap;
+    gap: 2px; margin: var(--sp-5) 0 var(--sp-4);
+  }
+  .skall[data-form="side"] .skall-nav a {
+    display: flex; gap: var(--sp-3); align-items: center;
+    min-height: 2.25rem; padding: 0 var(--sp-3);
+    border: 0; border-radius: var(--radius-sm);
+    color: var(--ink); font-weight: 500; white-space: normal;
+  }
+  .skall[data-form="side"] .skall-nav a .ikon { flex: 0 0 auto; color: var(--muted); }
+  .skall[data-form="side"] .skall-nav a:hover { background: var(--flate); }
+  .skall[data-form="side"] .skall-nav a[aria-current="page"] {
+    background: var(--info-bg); color: var(--info); font-weight: 600;
+  }
+  .skall[data-form="side"] .skall-nav a[aria-current="page"] .ikon { color: var(--info); }
+  .skall[data-form="side"] .skall-gruppe > summary {
+    display: block; min-height: 0; cursor: default;
+    padding: var(--sp-4) var(--sp-3) var(--sp-1);
+    border: 0; color: var(--muted);
+    font-size: var(--fs-xs); font-weight: 600;
+    letter-spacing: .06em; text-transform: uppercase;
+  }
+  .skall[data-form="side"] .skall-gruppe > summary::after { content: none; }
+  .skall[data-form="side"] .skall-gruppe[data-aktiv="ja"] > summary,
+  .skall[data-form="side"] .skall-gruppe > summary:hover { color: var(--muted); border: 0; }
+  .skall[data-form="side"] .skall-gruppe-liste {
+    position: static; display: grid; gap: 2px; min-width: 0;
+    padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  }
+  .skall[data-form="side"] .skall-nav .skall-gruppe-liste a {
+    border: 0; padding: 0 var(--sp-3);
+  }
+  .skall[data-form="side"] .skall-nav .skall-gruppe-liste a:hover { background: var(--flate); }
+  .skall[data-form="side"] .skall-nav .skall-gruppe-liste a[aria-current="page"] { background: var(--info-bg); }
+  .skall[data-form="side"] .skall-hoyre {
+    margin: auto 0 0; padding: var(--sp-4) var(--sp-3) 0;
+    border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-2);
+    justify-items: stretch; align-items: center;
+  }
+  .skall[data-form="side"] .skall-hoyre > .skall-bruker { grid-column: 1 / -1; }
+  .skall[data-form="side"] .skall-hoyre .sprakvelger,
+  .skall[data-form="side"] .skall-hoyre .knapp {
+    width: 100%; max-width: none; min-height: 2.25rem;
+    padding-top: 0; padding-bottom: 0; font-size: var(--fs-sm);
+  }
+  .skall[data-form="side"] > .skall-topp > * { flex-shrink: 0; }
+  /* Bruker, språk og «Logg ut» står alltid nederst, også når menyen er
+     lengre enn skjermen og ruller. */
+  .skall[data-form="side"] .skall-hoyre {
+    position: sticky; bottom: calc(-1 * var(--sp-4));
+    background: var(--card); padding-bottom: var(--sp-4);
+  }
+  .skall[data-form="side"] .skall-bruker { justify-items: start; text-align: left; }
+  .skall[data-form="side"] > .skall-kropp { margin: 0; padding: 0 var(--sp-10); }
+  .skall[data-form="side"] .skall-hoved {
+    max-width: 70rem; margin: 0 auto; padding: var(--sp-10) 0 var(--sp-12);
+  }
+  /* Sidetittelen bærer siden: større, tettere, med luft ned til innholdet. */
+  .skall[data-form="side"] .skall-hoved > h1 {
+    font-size: 1.75rem; line-height: 1.2; letter-spacing: -.015em;
+    margin: 0 0 var(--sp-2);
+  }
+  .skall[data-form="side"] .skall-hoved > h1 + p { margin-top: 0; max-width: 44rem; }
+  .skall[data-form="side"] > .skall-status { padding-left: var(--sp-8); padding-right: var(--sp-8); }
+}
+
+/* --- KUNDENS OVERSIKT: små fliser, det som venter først (eier 27/12) ---
+   Menyen til venstre sier hva som finnes. Oversikten sier hva som venter:
+   flisene med et tall står først og har en blå kant; forklaringen er
+   liten og tar aldri mer enn to linjer. */
+.skall[data-form="side"] .start-kortliste {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--sp-4); margin-top: var(--sp-6);
+}
+.skall[data-form="side"] .start-kort {
+  grid-template-rows: auto auto 1fr auto; gap: var(--sp-1);
+  padding: var(--sp-4) var(--sp-5); border-radius: var(--radius);
+}
+.skall[data-form="side"] .start-kort h2 { font-size: var(--fs-base); }
+.skall[data-form="side"] .start-kort > p:not(.start-status) {
+  color: var(--muted); font-size: var(--fs-sm); line-height: 1.4;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.skall[data-form="side"] .start-status { min-height: 0; margin-top: var(--sp-2); }
+.skall[data-form="side"] .start-status:empty { display: none; }
+.skall[data-form="side"] .start-kort .lenkeknapp { align-self: end; margin-top: var(--sp-2); }
+.skall[data-form="side"] .start-kort:has(.merke.unntak) {
+  order: -1; border-left: 3px solid var(--info);
+}

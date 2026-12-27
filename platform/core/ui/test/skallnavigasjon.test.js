@@ -660,7 +660,37 @@ test("toppmeny: gruppene er én overskrift hver, og viser hvor hun er", () => {
   s.settAktiv("kundevakt");
   assert.equal(kunder.dataset.aktiv, "ja");
   assert.equal(penger.dataset.aktiv, undefined);
-  // Bare én står åpen, og den lukker seg når hun har valgt.
+  // I KUNDENS PANEL STÅR MENYEN TIL VENSTRE (eier 27/12): gruppene er
+  // merkelapper over sidene sine og står åpne hele tiden — også etter at
+  // hun har valgt en side. Overskriften er ikke et tabulatorstopp.
+  assert.equal(s.rot.dataset.form, "side");
+  assert.ok(kunder.hasAttribute("open") && penger.hasAttribute("open"));
+  kunder.dispatchEvent(new Event("toggle"));
+  penger.querySelector("a").click();
+  assert.ok(kunder.hasAttribute("open") && penger.hasAttribute("open"));
+  assert.equal(penger.querySelector("summary").getAttribute("tabindex"), "-1");
+  // Hver side har et ikon foran navnet, og navnet er fortsatt lenkens tekst.
+  const avtaler = penger.querySelector('a[href="#/avtaler"]');
+  assert.ok(avtaler.querySelector("svg.ikon[aria-hidden]"));
+  assert.equal(avtaler.textContent, "Avtaler");
+  // «Mer» nederst har de samme overskriftene.
+  assert.deepEqual([...s.rot.querySelectorAll(".skall-bunn-mer-gruppe")]
+    .map((p) => p.textContent), ["Kunder", "Penger"]);
+  s.rot.remove();
+});
+
+test("toppmeny uten kundens rene meny: bare én gruppe står åpen", () => {
+  nyttBrett();
+  const ruter = [{ nokkel: "oversikt" },
+    { nokkel: "kundevakt", gruppe: "kunder" },
+    { nokkel: "kundetilbud", gruppe: "kunder" },
+    { nokkel: "utestaende", gruppe: "penger" },
+    { nokkel: "avtaler", gruppe: "penger" }];
+  const s = AppShell({ tenant: "Bjørkli", sprak: "nb", aktiv: "avtaler",
+    ruter });
+  document.body.append(s.rot);
+  assert.equal(s.rot.dataset.form, undefined);
+  const [kunder, penger] = s.rot.querySelectorAll("details.skall-gruppe");
   kunder.setAttribute("open", "");
   kunder.dispatchEvent(new Event("toggle"));
   penger.setAttribute("open", "");
@@ -668,8 +698,5 @@ test("toppmeny: gruppene er én overskrift hver, og viser hvor hun er", () => {
   assert.ok(!kunder.hasAttribute("open"));
   penger.querySelector("a").click();
   assert.ok(!penger.hasAttribute("open"));
-  // «Mer» nederst har de samme overskriftene.
-  assert.deepEqual([...s.rot.querySelectorAll(".skall-bunn-mer-gruppe")]
-    .map((p) => p.textContent), ["Kunder", "Penger"]);
   s.rot.remove();
 });

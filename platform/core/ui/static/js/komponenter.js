@@ -2,7 +2,7 @@
 // Alle bygger DOM via el()/sett() — API- og locale-tekst går inn som
 // tekstnode, aldri innerHTML (V6). Farge er ALDRI eneste signal: badge og
 // tidslinje bærer også glyf + tekst.
-import { el, ikon, sett } from "./dom.js";
+import { el, ikon, sett, MENYIKON } from "./dom.js";
 import { t, sprak } from "./i18n.js";
 import { OMRADER } from "./katalog.js";
 import { omradeFor, faseFor } from "./katalogoppslag.js";
@@ -360,10 +360,15 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // overskriften viser hvor hun er.
   const gruppebokser = new Map();
   const navlenke = (r) => {
-    const attrs = { href: `#/${r.nokkel}`,
-      text: t(r.navn || `ui.nav.${r.nokkel}`) };
+    const navn = t(r.navn || `ui.nav.${r.nokkel}`);
+    const attrs = { href: `#/${r.nokkel}` };
     if (r.nokkel === menylinje(aktiv)) attrs["aria-current"] = "page";
-    const a = el("a", attrs);
+    // KUNDENS PANEL HAR MENYEN TIL VENSTRE (eier 27/12): hver side får et
+    // ikon foran navnet. Teksten er fortsatt lenkens navn; ikonet er pynt.
+    const a = (renMeny && MENYIKON[r.nokkel])
+      ? el("a", attrs, ikon(MENYIKON[r.nokkel], { storrelse: 18 }),
+          el("span", { text: navn }))
+      : el("a", { ...attrs, text: navn });
     lenker.set(r.nokkel, a);
     return a;
   };
@@ -389,12 +394,25 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     }
   };
   merkGrupper();
+  // I VENSTREMENYEN STÅR GRUPPENE ÅPNE HELE TIDEN: overskriften er en
+  // merkelapp over sidene sine, ikke en knapp som gjemmer dem. Under
+  // bruddpunktet er menyen skjult (bunnmenyen tar over), så dette gjelder
+  // bare den brede flaten.
   const lukkGrupper = (unntatt) => {
+    if (renMeny) return;
     for (const boks of gruppebokser.values()) {
       if (boks !== unntatt) boks.removeAttribute("open");
     }
   };
-  for (const boks of gruppebokser.values()) {
+  if (renMeny) {
+    for (const boks of gruppebokser.values()) {
+      boks.setAttribute("open", "");
+      const overskrift = boks.querySelector("summary");
+      overskrift.setAttribute("tabindex", "-1");
+      overskrift.addEventListener("click", (ev) => ev.preventDefault());
+    }
+  }
+  for (const boks of renMeny ? [] : gruppebokser.values()) {
     boks.addEventListener("toggle", () => {
       if (boks.hasAttribute("open")) lukkGrupper(boks);
     });
@@ -407,7 +425,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       boks.querySelector("summary").focus();
     });
   }
-  if (gruppebokser.size) {
+  if (gruppebokser.size && !renMeny) {
     document.addEventListener("click", (ev) => {
       for (const boks of gruppebokser.values()) {
         if (boks.isConnected && boks.hasAttribute("open")
@@ -1093,8 +1111,8 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       bunnvalg.map((v) => el("li", {}, v))));
 
   // `nav` står ikke her lenger — den er et barn av `topp` (én rad).
-  const rot = el("div", { class: "skall" }, topp, sok, skjul, kropp,
-    statuslinje, bunn);
+  const rot = el("div", renMeny ? { class: "skall", "data-form": "side" }
+    : { class: "skall" }, topp, sok, skjul, kropp, statuslinje, bunn);
   // `velger` gis ut fordi den som bygger skallet på nytt må kunne legge fokus
   // tilbake på kontrollen brukeren nettopp brukte (Codex P2) — uten å lete
   // etter den på klassenavn i et tre den selv nettopp har satt inn.
