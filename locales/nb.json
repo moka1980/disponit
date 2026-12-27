@@ -7928,6 +7928,7 @@
   "ui.firmatjeneste.eget_valg": "Eget valg",
   "ui.firmatjeneste.til_standard": "Tilbake til standard",
   "ui.start.undertittel": "Det firmaet har hos Disponit, og hva som venter.",
+  "ui.start.ikke_i_bruk": "Ikke tatt i bruk ennå",
   "ui.start.idag": "I dag",
   "ui.start.idag_tom": "Ingenting venter på dere i dag.",
   "ui.start.aapne": "Åpne",

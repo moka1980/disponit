@@ -1751,3 +1751,24 @@ test("Kundeservice: ett trykk gjør avsenderen stille, og de gamle reglene står
     assert.equal([...les.querySelectorAll("button")].find(
       (b) => b.textContent === t("ui.kundeservice.stille.gjor")), undefined);
   });
+
+
+test("kundeservice: Escape lukker henvendelsen, og «Lagre utkast» er en ordentlig knapp", async () => {
+  SVAR = fullSvar();
+  const h = nyHoved();
+  visKundeservice(h, ctx());
+  await apneForste(h);
+  const innhold = h.querySelector(".hv-detalj-innhold");
+  assert.equal(innhold.hidden, false);
+  const lagre = [...innhold.querySelectorAll("button")]
+    .find((b) => b.textContent === t("ui.kundeservice.knapp.utkast"));
+  assert.ok(lagre.classList.contains("knapp"));
+  innhold.dispatchEvent(new window.KeyboardEvent("keydown",
+    { key: "Escape", bubbles: true, cancelable: true }));
+  assert.equal(innhold.hidden, true);
+  // Uten bred skjerm (ingen matchMedia her) skjules køen mens saken er
+  // åpen, og kommer tilbake — aldri `inert` igjen etter lukking.
+  const tabell = h.querySelector("table");
+  assert.ok(tabell && !tabell.closest("[hidden]"));
+  assert.equal(h.querySelector("[inert]"), null);
+});

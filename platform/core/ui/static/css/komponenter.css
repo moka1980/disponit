@@ -2462,6 +2462,17 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .skall[data-form="side"] .start-status:empty { display: none; }
 .skall[data-form="side"] .start-kort .lenkeknapp { align-self: end; margin-top: var(--sp-2); }
 
+/* Tjenestene firmaet ikke har tatt i bruk: egen bolk nederst, kompakt. */
+.start-ikke { margin-top: var(--sp-6); }
+.start-ikke > h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-lg); }
+.skall[data-form="side"] .start-ikke-liste { margin-top: 0; gap: var(--sp-3); }
+.skall[data-form="side"] .start-ikke-liste .start-kort {
+  grid-template-rows: none; grid-template-columns: 1fr auto; align-items: center;
+  padding: var(--sp-3) var(--sp-4); background: none;
+}
+.skall[data-form="side"] .start-ikke-liste .start-kort > p { display: none; }
+.skall[data-form="side"] .start-ikke-liste .start-kort .lenkeknapp { margin: 0; align-self: center; }
+
 /* --- «I DAG»: bare det som venter, ett tall per kort (eier 27/12) ------ */
 .idag { margin-top: var(--sp-5); }
 .idag > h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-lg); }
@@ -2512,7 +2523,7 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   .skall[data-form="side"] .side-handling {
     display: block; float: right; margin: var(--sp-1) 0 0 var(--sp-4);
   }
-  .skall[data-form="side"] .seksjonsfane[data-handling="ja"] { display: none; }
+  .skall[data-form="side"] .seksjonsfane[data-handling="ja"]:not([aria-selected="true"]) { display: none; }
   .skall[data-form="side"] .side-kpi { max-width: 44rem; }
   /* Fanene: litt mindre og tettere, med tydelig linje under den valgte. */
   .skall[data-form="side"] .seksjonsfaner { margin: var(--sp-5) 0 var(--sp-5); }
@@ -2562,6 +2573,20 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   .skall[data-form="side"] #hovedinnhold .kpi-tabell td .knapp {
     min-height: 2rem; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-sm);
   }
+  /* KUNDESERVICE: henvendelsen åpnes i en skuff til høyre, som en melding
+     i E-post (eier 27/12). Køen står synlig bak, under samme teppe. */
+  .skall[data-form="side"] .hv-detalj:has(> .hv-detalj-innhold:not([hidden]))::before {
+    content: ""; position: fixed; inset: 0; z-index: var(--z-overlegg);
+    background: var(--teppe);
+  }
+  .skall[data-form="side"] .hv-detalj-innhold:not([hidden]) {
+    position: fixed; top: 0; right: 0; bottom: 0; z-index: var(--z-overlegg);
+    width: min(44rem, 100%); overflow-y: auto; align-content: start;
+    padding: var(--sp-5) var(--sp-6);
+    background: var(--card); box-shadow: var(--skygge-skuff);
+  }
+  .skall[data-form="side"] .hv-detalj-innhold .hv-rutenett { grid-template-columns: minmax(0, 1fr); }
+  .skall[data-form="side"] .hv-detalj-innhold .hv-tekst { max-width: none; }
   /* Nøkkeltallene i Frister har samme form som på de andre sidene. */
   .skall[data-form="side"] .lf-kpi {
     display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
@@ -2576,7 +2601,7 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   .skall[data-form="side"] .lf-kpi .site-kpi span { font-size: var(--fs-sm); }
   /* Overskriftene inne på en side har én størrelse. */
   .skall[data-form="side"] #hovedinnhold > :is(h2, h3),
-  .skall[data-form="side"] #hovedinnhold > :not(.kpi-kort-liste):not(.idag) :is(h2, h3) {
+  .skall[data-form="side"] #hovedinnhold > :is(section, div):not(.kpi-kort-liste):not(.start-ramme) > :is(h2, h3) {
     font-size: var(--fs-lg);
   }
   /* Statuslinja under innholdet er for skjermleseren: varseltallet står

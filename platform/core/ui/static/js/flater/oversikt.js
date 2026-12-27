@@ -769,7 +769,12 @@ function tjenestekort(hoved, ctx) {
     idagTom.hidden = true;
   };
   const lop = [];
+  const ikkeListe = el("div", { class: "start-kortliste start-ikke-liste" });
+  const ikke = el("section", { class: "start-ikke", hidden: "",
+    "aria-labelledby": "start-ikke-t" },
+    el("h2", { id: "start-ikke-t", text: t("ui.start.ikke_i_bruk") }), ikkeListe);
   const kort = sider.map((n) => {
+    let artikkel = null;
     const venter = kortstatus(n, ctx);
     // Bare kortene som HAR et tall, holder av plass til det.
     const status = venter ? el("p", { class: "start-status" }) : null;
@@ -779,6 +784,11 @@ function tjenestekort(hoved, ctx) {
     const lop_ = venter?.then((x) => {
       if (!erGjeldendeVisning(hoved, minRute)) return;
       if (x.oppsett) {
+        // IKKE TATT I BRUK står for seg, nederst og kompakt (eier 27/12:
+        // «profesjonelt og konsistent»): flisene over er det firmaet
+        // bruker, ikke en vegg av «Ikke satt opp».
+        ikkeListe.append(artikkel);
+        ikke.hidden = false;
         sett(status, el("span", { class: "merke ukjent",
           text: t("ui.start.ikke_satt_opp") }));
         lenke.textContent = t("ui.start.sett_opp");
@@ -795,9 +805,10 @@ function tjenestekort(hoved, ctx) {
       if (e instanceof UautorisertFeil) ctx.paaUautorisert();
     });
     if (lop_) lop.push(lop_);
-    return el("article", { class: "kort start-kort" },
+    artikkel = el("article", { class: "kort start-kort" },
       el("h2", { text: t(`ui.nav.${n}`) }),
       el("p", { text: t(`ui.start.${n}`) }), status, lenke);
+    return artikkel;
   });
   // Først når ALLE kortene har svart, vet vi at ingenting venter.
   Promise.all(lop).then(() => {
@@ -807,7 +818,7 @@ function tjenestekort(hoved, ctx) {
     }
   });
   const ramme = el("div", { class: "start-ramme" }, idag,
-    el("div", { class: "start-kortliste" }, ...kort));
+    el("div", { class: "start-kortliste" }, ...kort), ikke);
   return ramme;
 }
 
