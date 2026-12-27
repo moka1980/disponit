@@ -707,3 +707,60 @@ test("toppmeny uten kundens rene meny: bare én gruppe står åpen", () => {
   assert.ok(!penger.hasAttribute("open"));
   s.rot.remove();
 });
+
+// SØK (eier 27/12). Portene: Ctrl+K åpner, navnet finner siden, Enter går
+// dit, og uten kundens meny finnes verken knappen eller snarveien.
+test("søk: Ctrl+K finner en side på navn eller forklaring, og Enter går dit", () => {
+  nyttBrett();
+  const ruter = [{ nokkel: "oversikt" }, { nokkel: "lovfrister" },
+    { nokkel: "kundetilbud", gruppe: "kunder" },
+    { nokkel: "utestaende", gruppe: "penger" },
+    { nokkel: "skjult1", skjult: true }];
+  const s = AppShell({ tenant: "Bjørkli", sprak: "nb", aktiv: "oversikt",
+    ruter, renMeny: true });
+  document.body.append(s.rot);
+  const knapp = s.rot.querySelector(".skall-finn");
+  assert.ok(knapp, "ingen søkeknapp i kundens meny");
+  document.dispatchEvent(new window.KeyboardEvent("keydown",
+    { key: "k", ctrlKey: true, bubbles: true, cancelable: true }));
+  const felt = document.getElementById("sok-felt");
+  assert.ok(felt, "Ctrl+K åpnet ikke søket");
+  assert.equal(document.activeElement, felt);
+  const rader = () => [...document.querySelectorAll("#sok-treff [role=option]")]
+    .map((li) => li.querySelector(".sok-navn").textContent);
+  // Tomt felt: alle sidene, ikke de skjulte.
+  assert.deepEqual(rader(), ["Oversikt", "Frister", t("ui.nav.kundetilbud"),
+    t("ui.nav.utestaende")]);
+  // Et ord fra FORKLARINGEN finner siden også.
+  felt.value = "faktura";
+  felt.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.deepEqual(rader(), [t("ui.nav.utestaende")]);
+  assert.equal(felt.getAttribute("aria-activedescendant"), "sok-t-0");
+  felt.value = "zzz";
+  felt.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.deepEqual(rader(), []);
+  assert.equal(document.querySelector(".sok-tomt").textContent, t("ui.sok.ingen"));
+  // Navnet står foran forklaringen, pil ned velger neste, Enter går dit.
+  felt.value = "";
+  felt.dispatchEvent(new window.Event("input", { bubbles: true }));
+  felt.dispatchEvent(new window.KeyboardEvent("keydown",
+    { key: "ArrowDown", bubbles: true, cancelable: true }));
+  felt.dispatchEvent(new window.KeyboardEvent("keydown",
+    { key: "Enter", bubbles: true, cancelable: true }));
+  assert.equal(window.location.hash, "#/lovfrister");
+  assert.equal(document.getElementById("sok-felt"), null, "søket ble stående åpent");
+  window.location.hash = "";
+  s.rot.remove();
+});
+
+test("søk: uten kundens meny finnes verken knapp eller snarvei", () => {
+  nyttBrett();
+  const s = AppShell({ tenant: "Bjørkli", sprak: "nb", aktiv: "oversikt",
+    ruter: [{ nokkel: "oversikt" }] });
+  document.body.append(s.rot);
+  assert.equal(s.rot.querySelector(".skall-finn"), null);
+  document.dispatchEvent(new window.KeyboardEvent("keydown",
+    { key: "k", ctrlKey: true, bubbles: true, cancelable: true }));
+  assert.equal(document.getElementById("sok-felt"), null);
+  s.rot.remove();
+});

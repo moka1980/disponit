@@ -3,6 +3,7 @@
 // tekstnode, aldri innerHTML (V6). Farge er ALDRI eneste signal: badge og
 // tidslinje bærer også glyf + tekst.
 import { el, ikon, sett, MENYIKON } from "./dom.js";
+import { aapneDialog } from "./dialog.js";
 import { t, sprak } from "./i18n.js";
 import { OMRADER } from "./katalog.js";
 import { omradeFor, faseFor } from "./katalogoppslag.js";
@@ -460,6 +461,102 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   const nav = el("nav", { class: "skall-nav", "aria-label": t("app.navn") },
     navbarn);
 
+  // SØK (eier 27/12: «profesjonelt kundepanel»). Med mange sider i menyen
+  // er det raskere å skrive enn å lete: Ctrl+K (⌘K) eller knappen øverst
+  // åpner et felt som finner siden på navn eller på det den gjør. Enter går
+  // til det første treffet, pilene velger et annet.
+  const sokbare = () => ruter
+    .filter((r) => !r.modulflate && (!r.skjult || r.under))
+    .map((r) => ({ nokkel: r.nokkel, navn: t(r.navn || `ui.nav.${r.nokkel}`),
+      hva: t(`ui.start.${r.nokkel}`, "") }));
+  let sokAapen = null;
+  const aapneSok = () => {
+    if (sokAapen) return;
+    const felt = el("input", { type: "search", class: "sok-felt",
+      id: "sok-felt", role: "combobox", autocomplete: "off",
+      "aria-expanded": "true", "aria-controls": "sok-treff",
+      "aria-label": t("ui.sok.felt"), placeholder: t("ui.sok.felt") });
+    const liste = el("ul", { class: "sok-treff", id: "sok-treff",
+      role: "listbox", "aria-label": t("ui.sok.treff") });
+    const tomt = el("p", { class: "muted sok-tomt", role: "status" });
+    let treff = [];
+    let valgt = 0;
+    const gaa = (n) => {
+      sokAapen?.lukk();
+      window.location.hash = `#/${n}`;
+    };
+    const merk = () => {
+      [...liste.children].forEach((li, i) => {
+        li.setAttribute("aria-selected", i === valgt ? "true" : "false");
+      });
+      if (treff.length) felt.setAttribute("aria-activedescendant", `sok-t-${valgt}`);
+      else felt.removeAttribute("aria-activedescendant");
+    };
+    const tegn = () => {
+      const q = felt.value.trim().toLocaleLowerCase(sprak());
+      const alle = sokbare();
+      // Treff i navnet står foran treff i forklaringen.
+      treff = !q ? alle : [
+        ...alle.filter((s) => s.navn.toLocaleLowerCase(sprak()).includes(q)),
+        ...alle.filter((s) => !s.navn.toLocaleLowerCase(sprak()).includes(q)
+          && s.hva.toLocaleLowerCase(sprak()).includes(q))];
+      valgt = 0;
+      sett(liste, ...treff.map((s, i) => {
+        const li = el("li", { id: `sok-t-${i}`, role: "option", class: "sok-rad" },
+          MENYIKON[s.nokkel] ? ikon(MENYIKON[s.nokkel], { storrelse: 18 }) : null,
+          el("span", { class: "sok-navn", text: s.navn }),
+          s.hva ? el("span", { class: "sok-hva muted", text: s.hva }) : null);
+        li.addEventListener("click", () => gaa(s.nokkel));
+        li.addEventListener("mousemove", () => { valgt = i; merk(); });
+        return li;
+      }));
+      tomt.textContent = treff.length ? "" : t("ui.sok.ingen");
+      merk();
+    };
+    felt.addEventListener("input", tegn);
+    felt.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!treff.length) return;
+        valgt = (valgt + (e.key === "ArrowDown" ? 1 : -1) + treff.length) % treff.length;
+        merk();
+        liste.children[valgt].scrollIntoView?.({ block: "nearest" });
+      } else if (e.key === "Enter" && treff[valgt]) {
+        e.preventDefault();
+        gaa(treff[valgt].nokkel);
+      }
+    });
+    tegn();
+    sokAapen = aapneDialog({ tittel: t("ui.sok.tittel"), klasse: "bekreft sok",
+      innhold: el("div", { class: "sok" }, felt, liste, tomt),
+      paaLukk: () => { sokAapen = null; } });
+    felt.focus();
+  };
+  let sokKnapp = null;
+  if (renMeny) {
+    const mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "");
+    sokKnapp = el("button", { type: "button", class: "skall-finn",
+      "aria-keyshortcuts": "Control+K Meta+K" },
+      el("span", { text: t("ui.sok.knapp") }),
+      el("kbd", { "aria-hidden": "true", text: mac ? "⌘K" : "Ctrl K" }));
+    sokKnapp.addEventListener("click", aapneSok);
+    const paaTast = (e) => {
+      // Skallet kan være revet (språkbytte bygger et nytt): da slutter
+      // denne lytteren å gjelde, og fjerner seg selv.
+      if (!sokKnapp.isConnected) {
+        if (sokKnapp.dataset.sett === "ja") document.removeEventListener("keydown", paaTast);
+        return;
+      }
+      sokKnapp.dataset.sett = "ja";
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey
+          && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        aapneSok();
+      }
+    };
+    document.addEventListener("keydown", paaTast);
+  }
+
   // Navigasjonen bor INNE i toppfeltet nå, ikke i en stripe under det.
   // `<nav>` beholder sin egen `aria-label`, så landemerket er uendret for
   // en skjermleser — det er bare plasseringen som er strammet inn.
@@ -479,6 +576,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     firmavelger || ((tenant && tenant.trim().toLowerCase()
       !== t("app.navn", "Disponit").trim().toLowerCase())
       ? el("span", { class: "skall-tenant", text: tenant }) : null),
+    sokKnapp,
     nav,
     el("div", { class: "skall-hoyre" }, brukerBrikke, velger, loggUt));
 

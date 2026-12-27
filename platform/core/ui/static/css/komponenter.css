@@ -2475,6 +2475,58 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .skall[data-form="side"] .start-ikke-liste .start-kort > p { display: none; }
 .skall[data-form="side"] .start-ikke-liste .start-kort .lenkeknapp { margin: 0; align-self: center; }
 
+/* --- SMAL PC (1024–1200 px): tettere, men samme form (eier 27/12) ------
+   Menyen tar 16 rem, så innholdet har rundt 45 rem igjen. Flisene står
+   tre i bredden, tabellene får trangere celler, og fanene tar mindre plass. */
+@media (min-width: 60.0625rem) and (max-width: 75rem) {
+  .skall[data-form="side"] .start-kortliste {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 12.5rem), 1fr));
+    gap: var(--sp-3);
+  }
+  .skall[data-form="side"] #hovedinnhold .kpi-tabell :is(th, td) { padding: var(--sp-2) var(--sp-3); }
+  .skall[data-form="side"] #hovedinnhold .kpi-tabell thead th { letter-spacing: 0; }
+  .skall[data-form="side"] .seksjonsfane { padding: var(--sp-2) var(--sp-3); }
+}
+
+/* --- SØK (Ctrl+K): knapp øverst i venstremenyen og et felt midt på ---- */
+.skall-finn { display: none; }
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] .skall-finn {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: var(--sp-2); margin: var(--sp-4) var(--sp-3) var(--sp-2);
+    min-height: 2.25rem; padding: var(--sp-1) var(--sp-3);
+    background: var(--paper); border: 1px solid var(--line);
+    border-radius: var(--radius-sm); color: var(--muted);
+    font: inherit; font-size: var(--fs-sm); cursor: pointer; text-align: left;
+  }
+  .skall[data-form="side"] .skall-finn:hover { border-color: var(--line-sterk); color: var(--ink); }
+  .skall-finn kbd {
+    font: inherit; font-size: var(--fs-xs); padding: 0 var(--sp-1);
+    border: 1px solid var(--line); border-radius: 4px; background: var(--card);
+  }
+}
+.dialog.bekreft.sok { width: min(36rem, 92%); margin-top: 12vh; margin-bottom: auto; }
+.sok { display: grid; gap: var(--sp-3); }
+.sok-felt {
+  width: 100%; min-height: var(--touch-min); padding: var(--sp-2) var(--sp-3);
+  font: inherit; border: 1px solid var(--line-sterk); border-radius: var(--radius-sm);
+}
+.sok-treff {
+  list-style: none; margin: 0; padding: 0; display: grid; gap: 2px;
+  max-height: 50vh; overflow-y: auto;
+}
+.sok-rad {
+  display: grid; grid-template-columns: auto auto 1fr; align-items: center;
+  gap: var(--sp-3); padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm); cursor: pointer;
+}
+.sok-rad[aria-selected="true"] { background: var(--info-bg); color: var(--info); }
+.sok-navn { font-weight: 600; white-space: nowrap; }
+.sok-hva {
+  font-size: var(--fs-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sok-tomt:empty { display: none; }
+
 /* --- «I DAG»: bare det som venter, ett tall per kort (eier 27/12) ------ */
 .idag { margin-top: var(--sp-5); }
 .idag > h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-lg); }
