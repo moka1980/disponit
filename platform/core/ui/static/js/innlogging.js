@@ -485,23 +485,55 @@ function hjemSide() {
   ];
 }
 
+// OM PRODUKTET VISER PRODUKTET (eier 27/12, etter en konkurrents side): hver
+// påstand står ved siden av et skjermbilde av siden den gjelder, og under
+// ligger ett kort per tjeneste. Bildene er tatt av de ekte flatene med
+// oppdiktede data (`site.vis.note` sier det), ett sett per språk. Gruppene
+// er menyens egne — `PRODUKTKORT` følger `MENYGRUPPER` i `sitekart.js`.
+const PRODUKTBILDER = ["frister", "kunder", "penger", "hverdag", "trygghet"];
+const PRODUKTKORT = [
+  ["frister", ["lovfrister"]],
+  ["kunder", ["innboks", "kundevakt", "kundetilbud", "jobber", "vakter"]],
+  ["penger", ["utestaende", "pengeflyt", "kontosjekk", "avtaler"]],
+  ["hverdag", ["ansatte", "moter", "brevmaler"]],
+  ["trygghet", ["avvik", "risiko", "gdpr", "beredskap"]],
+];
+const gruppenavn = (g) => t(g === "frister"
+  ? "site.home.pakke.frister.tittel" : `ui.nav.gruppe.${g}`);
+
 function produktSide() {
   return [
     sideIntroduksjon("site.problem", "site.problem_tittel", "site.problem_tekst"),
-    // SIDEN SIER DET KUNDEN HAR I DAG (eier 27/12). Den beskrev kontrollaget
-    // — agent, policy og fullmakter — som ingen kunde styrer ennå.
-    el("section", { class: "site-grid site-grid-3" },
-      ["manuelt", "spredt", "etterpa"].map((n) => el("article", { class: "site-feature" },
-        el("h2", { text: t(`site.problem.${n}_tittel`) }),
-        el("p", { text: t(`site.problem.${n}_tekst`) })))),
-    el("section", { class: "site-section" },
-      el("p", { class: "site-eyebrow", text: t("site.arbeidsflyt") }),
-      el("h2", { text: t("site.arbeidsflyt_tittel") }),
-      el("ol", { class: "site-steg" },
-        ["styring", "policy", "evidens"].map((n, i) => el("li", {},
-          el("span", { "aria-hidden": "true", text: String(i + 1) }),
-          el("div", {}, el("h3", { text: t(`site.arbeidsflyt.${n}_tittel`) }),
-            el("p", { text: t(`site.arbeidsflyt.${n}_tekst`) })))))),
+    el("section", { class: "site-vis-liste" },
+      PRODUKTBILDER.map((n) => el("article", { class: "site-vis" },
+        el("div", { class: "site-vis-tekst" },
+          el("p", { class: "site-eyebrow", text: gruppenavn(n) }),
+          el("h2", { text: t(`site.vis.${n}.tittel`) }),
+          el("p", { text: t(`site.vis.${n}.tekst`) })),
+        // `width`/`height` står på bildet så siden ikke hopper når det
+        // lastes.
+        el("img", { class: "site-vis-bilde", alt: t(`site.vis.${n}.alt`),
+          src: `/ui/bilder/produkt-${n}-${sprak()}.webp`,
+          width: "1350", height: n === "trygghet" ? "780"
+            : n === "penger" ? "930" : "960",
+          decoding: "async" }))),
+      el("p", { class: "muted site-vis-note", text: t("site.vis.note") })),
+    el("section", { class: "site-section", "aria-labelledby": "pk-tittel" },
+      el("div", { class: "site-section-head" },
+        el("div", {},
+          el("p", { class: "site-eyebrow", text: t("site.pk.kicker") }),
+          el("h2", { id: "pk-tittel", text: t("site.pk.tittel") })),
+        el("span", { class: "site-inline-note", text: t("site.pk.note") })),
+      el("div", { class: "site-grid site-grid-3" },
+        PRODUKTKORT.flatMap(([gruppe, ider]) => ider.map((id) =>
+          el("article", { class: "site-mini-card site-pk" },
+            el("p", { class: "site-eyebrow", text: gruppenavn(gruppe) }),
+            el("h3", { text: t(`site.pk.${id}.navn`) }),
+            el("ul", { class: "site-list site-list-tett" },
+              [1, 2, 3].map((nr) =>
+                el("li", { text: t(`site.pk.${id}.p${nr}`) }))))))),
+      el("a", { class: "site-tekstlenke", href: offentligUrl("tjenester"),
+        text: t("site.cta.tjenester") })),
     svarseksjon(),
   ];
 }

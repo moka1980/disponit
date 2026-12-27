@@ -1111,6 +1111,34 @@ test("Landing: et mislykket språkbytte SIER fra — aldri stille (#238 P3)", as
   }
 });
 
+test("Om produktet: fem skjermbilder med tekst, og ett kort per tjeneste", async () => {
+  try {
+    window.history.replaceState({}, "", "/?side=produkt");
+    const app = nyttAppBrett();
+    await visInnlogging();
+    const bilder = [...app.querySelectorAll(".site-vis img")];
+    assert.equal(bilder.length, 5);
+    for (const b of bilder) {
+      // Bildet er innhold, ikke pynt: det har en tekst som sier hva det
+      // viser, og det hentes fra samme opphav (CSP `img-src 'self'`).
+      assert.ok(b.getAttribute("alt").length > 20, b.getAttribute("src"));
+      assert.match(b.getAttribute("src"),
+        /^\/ui\/bilder\/produkt-[a-z]+-nb\.webp$/);
+      assert.ok(b.getAttribute("width") && b.getAttribute("height"));
+    }
+    assert.ok(app.textContent.includes(t("site.vis.note")),
+      "siden sier ikke at dataene i bildene er oppdiktet");
+    const kort = [...app.querySelectorAll(".site-pk")];
+    assert.equal(kort.length, 17);
+    for (const k of kort) {
+      assert.equal(k.querySelectorAll("li").length, 3);
+      assert.ok(!/site\.pk\./.test(k.textContent), k.textContent);
+    }
+  } finally {
+    window.history.replaceState({}, "", "/");
+  }
+});
+
 test("Landing: axe-porten dekker OGSÅ produkt, sikkerhet og innlogging (#238 P3)", async () => {
   // §6 sier at axe i CI blokkerer merge ved brudd — men en side uten
   // egen sideport er ikke dekket av den setningen. Hjem, tjenester,
