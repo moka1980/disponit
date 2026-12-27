@@ -337,6 +337,13 @@ test("forsiden sier hva som venter på hvert vaktkort", async () => {
   assert.equal(k.querySelector("a").getAttribute("href"), "#/anbudsvakt");
   assert.equal(k.querySelector("a").getAttribute("aria-label"),
     `${t("ui.start.sett_opp")}: ${t("ui.nav.anbudsvakt")}`);
+  // Det som ikke er tatt i bruk, står i sin egen bolk nederst — ikke
+  // blandet inn blant tjenestene firmaet bruker.
+  const ikke = h.querySelector(".start-ikke");
+  assert.equal(ikke.hidden, false);
+  assert.equal(ikke.querySelector("h2").textContent, t("ui.start.ikke_i_bruk"));
+  assert.ok(ikke.contains(k));
+  assert.ok(!ikke.contains(kort("ui.nav.lovfrister")));
   // «I DAG» sier det i én setning når ingenting venter — først når alle
   // kortene har svart, ikke mens de laster.
   assert.ok(await vent(() => h.querySelector(".idag-tom").textContent
