@@ -42,6 +42,8 @@ _CT = {
     ".json": "application/json; charset=utf-8",
     ".svg": "image/svg+xml",
     ".woff2": "font/woff2",
+    # Skjermbildene på den offentlige produktsiden (`static/bilder/`).
+    ".webp": "image/webp",
 }
 
 # --- UI-CSP (klarsignal V4 + PR-011b-korreksjon) ---------------------------

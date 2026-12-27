@@ -97,8 +97,9 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   assert.ok(app.textContent.includes(t("site.hero.tilbud")),
     "tilbudsbeskrivelsen rendres ikke på forsiden — nøkkelen er død kontrakt");
   // Eiers vedtak 17/9 (testperiode): innlogging står IKKE i den offentlige
-  // menyen — fire lenker, ingen av dem til innlogging.
-  assert.equal(app.querySelectorAll(".site-hovednav a").length, 4);
+  // menyen — tre lenker (Tjenester er slått inn i Produktet 27/12), ingen
+  // av dem til innlogging.
+  assert.equal(app.querySelectorAll(".site-hovednav a").length, 3);
   assert.ok(![...app.querySelectorAll(".site-hovednav a")]
     .some((a) => /side=innlogging/.test(a.getAttribute("href"))),
     "innlogging står i den offentlige menyen");
@@ -192,16 +193,33 @@ test("Landing: tjenestesiden skiller det som er åpent fra det som bygges", asyn
   window.history.replaceState({}, "", "/?side=tjenester");
   const app = nyttAppBrett();
   await visInnlogging();
+  // «Tjenester» er slått inn i «Produktet» (eier 27/12): den gamle lenka
+  // lander på produktsiden.
   assert.equal(app.querySelector("h1").textContent,
-    t("site.tjenester.tittel"));
+    t("site.problem_tittel"));
   assert.ok(!/57 tjenester/.test(app.textContent),
     "siden lover fortsatt 57 tjenester");
   // Det som kan brukes i dag, står FØR planen.
   const overskrifter = [...app.querySelectorAll("h2")].map((h) => h.id
     || h.textContent);
   const katalog = overskrifter.indexOf(t("site.katalog_tittel"));
-  assert.ok(katalog > overskrifter.indexOf("mer-tittel")
-    && overskrifter.indexOf("mer-tittel") > -1);
+  for (const id of ["pk-frister", "pk-kunder", "pk-penger", "pk-hverdag",
+    "pk-trygghet"]) {
+    assert.ok(overskrifter.indexOf(id) > -1 && overskrifter.indexOf(id) < katalog,
+      id);
+  }
+  // Én bolk per overskrift i menyen: et skjermbilde med tekst, og kortene
+  // for tjenestene under den (eier 27/12).
+  const bolker = [...app.querySelectorAll(".site-tj-bolk")];
+  assert.equal(bolker.length, 5);
+  assert.deepEqual(bolker.map((b) => b.querySelectorAll(".site-pk").length),
+    [1, 5, 4, 3, 4]);
+  for (const b of bolker) {
+    const bilde = b.querySelector("img");
+    assert.match(bilde.getAttribute("src"),
+      /^\/ui\/bilder\/produkt-[a-z]+-nb\.webp$/);
+    assert.ok(bilde.getAttribute("alt").length > 20);
+  }
   assert.ok(overskrifter.indexOf("felles-tittel") < katalog);
   assert.ok(app.textContent.includes(t("site.katalog")));
   window.history.replaceState({}, "", "/");
@@ -214,9 +232,11 @@ test("Landing: tjenester har hele katalogen og søk filtrerer den", async () => 
   assert.ok(app.textContent.includes(t("site.katalog.m42.navn")));
   assert.ok(!app.textContent.includes(t("site.katalog.m1.navn")));
   assert.ok(app.querySelector(".site-sok input[type=search]"),
-    "katalogsøket er ikke bevart på tjenestesiden");
+    "katalogsøket er ikke bevart");
+  assert.equal(app.querySelector('.site-sok input[name="side"]').value,
+    "produkt", "søket sender ikke til siden planen står på");
   assert.equal(app.querySelector('.site-hovednav a[aria-current="page"]').textContent,
-    t("site.nav.tjenester"));
+    t("site.nav.produkt"));
   const b = await alvorligeBrudd(app);
   assert.equal(b.length, 0, beskrivBrudd(b));
   window.history.replaceState({}, "", "/");
@@ -274,7 +294,7 @@ test("Landing: en NY bedrift finner veien inn fra den offentlige siden",
   const primar = hjem.querySelector(".site-home-handlinger a.knapp.primar");
   assert.ok(primar, "forsiden har ingen primærhandling");
   assert.equal(primar.textContent, t("site.home.cta"));
-  assert.match(primar.getAttribute("href"), /side=tjenester/);
+  assert.match(primar.getAttribute("href"), /side=produkt/);
   assert.ok(![...hjem.querySelectorAll("a")]
     .some((a) => /side=innlogging/.test(a.getAttribute("href") || "")),
     "forsiden lenker til innlogging i testperioden");
@@ -573,7 +593,7 @@ test("Landing: hoppelenka følger språkbyttet", async () => {
 // innlogging. Testen måler hver rute, og at tittelen følger språket: den er
 // visningstekst som alt annet.
 test("Landing: hver offentlig side har sin egen dokumenttittel", async () => {
-  const sider = ["hjem", "tjenester", "produkt", "sikkerhet", "innlogging"];
+  const sider = ["hjem", "produkt", "sikkerhet", "innlogging"];
   try {
     const sett = new Set();
     for (const side of sider) {
@@ -597,8 +617,8 @@ test("Landing: hver offentlig side har sin egen dokumenttittel", async () => {
     [...app.querySelectorAll(".site-sprak-knapp")]
       .find((k) => k.textContent === NB["ui.sprak.en"])
       .dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
-    await vent(() => document.title.includes(EN["site.nav.tjenester"]));
-    assert.ok(document.title.includes(EN["site.nav.tjenester"]),
+    await vent(() => document.title.includes(EN["site.nav.produkt"]));
+    assert.ok(document.title.includes(EN["site.nav.produkt"]),
       `tittelen står igjen på norsk etter språkbyttet: ${document.title}`);
   } finally {
     window.history.replaceState({}, "", "/");
@@ -639,12 +659,12 @@ test("Landing: språkvalget følger navigasjonen når lagring er nektet", async 
 
     const lenker = [...app.querySelectorAll(".site-hovednav a, .site-logo, " +
       ".site-home-handlinger a, .site-cta a, .site-bunn-cta a, .site-footer a")];
-    assert.ok(lenker.length >= 8, "for få offentlige lenker til å måle noe");
+    assert.ok(lenker.length >= 7, "for få offentlige lenker til å måle noe");
     // Måler selektoren heroen i det hele tatt? Forsvinner handlingene ut av
     // settet, står løkka under igjen og påstår om alt UNNTATT dem.
-    // To handlinger i testperioden (katalog + produkt); «prøv»-knappen
-    // står ikke i flaten før REGISTRERING_AAPEN flippes.
-    assert.equal(app.querySelectorAll(".site-home-handlinger a").length, 2,
+    // Én handling i testperioden (produktet); «prøv»-knappen står ikke i
+    // flaten før REGISTRERING_AAPEN flippes.
+    assert.equal(app.querySelectorAll(".site-home-handlinger a").length, 1,
       "heroens handlinger er ikke med i det språkleddet måles på");
     for (const a of lenker) {
       assert.equal(new URL(a.getAttribute("href"), "https://x.test")
@@ -1103,10 +1123,62 @@ test("Landing: et mislykket språkbytte SIER fra — aldri stille (#238 P3)", as
       "beskjeden annonseres ikke — et mislykket bytte er stille for"
       + " skjermleseren");
     // Flaten som sto er fortsatt riktig — feilen re-rendrer ingenting.
-    assert.ok(app.textContent.includes(NB["site.nav.tjenester"]));
+    assert.ok(app.textContent.includes(NB["site.nav.produkt"]));
   } finally {
     window.fetch = ekteFetch;
     globalThis.fetch = ekteFetch;
+    window.history.replaceState({}, "", "/");
+  }
+});
+
+test("Om produktet: fem skjermbilder med tekst, og ett kort per tjeneste", async () => {
+  try {
+    window.history.replaceState({}, "", "/?side=produkt");
+    const app = nyttAppBrett();
+    await visInnlogging();
+    const bilder = [...app.querySelectorAll(".site-vis img")];
+    assert.equal(bilder.length, 5);
+    assert.ok(app.querySelector("#felles-tittel"),
+      "den felles innboksen kom ikke med fra Tjenester");
+    for (const b of bilder) {
+      // Bildet er innhold, ikke pynt: det har en tekst som sier hva det
+      // viser, og det hentes fra samme opphav (CSP `img-src 'self'`).
+      assert.ok(b.getAttribute("alt").length > 20, b.getAttribute("src"));
+      assert.match(b.getAttribute("src"),
+        /^\/ui\/bilder\/produkt-[a-z]+-nb\.webp$/);
+      assert.ok(b.getAttribute("width") && b.getAttribute("height"));
+    }
+    assert.ok(app.textContent.includes(t("site.vis.note")),
+      "siden sier ikke at dataene i bildene er oppdiktet");
+    const kort = [...app.querySelectorAll(".site-pk")];
+    assert.equal(kort.length, 17);
+    for (const k of kort) {
+      assert.equal(k.querySelectorAll("li").length, 3);
+      assert.ok(!/site\.pk\./.test(k.textContent), k.textContent);
+    }
+  } finally {
+    window.history.replaceState({}, "", "/");
+  }
+});
+
+test("Sikkerhet: tre påstander med skjermbilde, og seks kort", async () => {
+  try {
+    window.history.replaceState({}, "", "/?side=sikkerhet");
+    const app = nyttAppBrett();
+    await visInnlogging();
+    const bilder = [...app.querySelectorAll(".site-vis img")];
+    assert.deepEqual(bilder.map((b) => b.getAttribute("src")), [
+      "/ui/bilder/sikkerhet-roller-nb.webp",
+      "/ui/bilder/sikkerhet-innlogging-nb.webp",
+      "/ui/bilder/sikkerhet-spor-nb.webp"]);
+    for (const b of bilder) assert.ok(b.getAttribute("alt").length > 20);
+    const kort = [...app.querySelectorAll(".site-pk")];
+    assert.equal(kort.length, 6);
+    for (const k of kort) {
+      assert.equal(k.querySelectorAll("li").length, 3);
+      assert.ok(!/site\.sk\./.test(k.textContent), k.textContent);
+    }
+  } finally {
     window.history.replaceState({}, "", "/");
   }
 });

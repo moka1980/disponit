@@ -2312,3 +2312,29 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .start-kort .lenkeknapp { justify-self: start; margin-top: var(--sp-2); }
 /* Plassen står der før tallet kommer, så kortene ikke hopper. */
 .start-status { min-height: 1.6rem; display: flex; align-items: center; }
+
+/* Om produktet: påstand og skjermbilde side om side, annenhver gang speilet. */
+.site-vis-liste { display: grid; gap: var(--sp-12); margin: var(--sp-10) 0; }
+.site-vis {
+  display: grid; gap: var(--sp-8); align-items: center;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+}
+.site-vis:nth-child(even) .site-vis-tekst { order: 2; }
+.site-vis:nth-child(even) { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.site-vis-tekst h2 { font-size: var(--fs-tittel); margin: 0 0 var(--sp-3); }
+.site-vis-tekst p:last-child { color: var(--site-muted); margin: 0; }
+.site-vis-bilde {
+  display: block; width: 100%; height: auto;
+  border: 1px solid var(--site-line); border-radius: var(--radius-lg);
+  background: var(--site-surface);
+}
+.site-vis-note { margin: 0; font-size: var(--fs-sm); }
+.site-tj-bolk { display: grid; gap: var(--sp-6); }
+.site-tj-bolk .site-prinsipp-grid { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.site-pk h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); }
+.site-pk > .site-eyebrow { margin: 0 0 var(--sp-1); }
+@media (max-width: 860px) {
+  .site-vis, .site-vis:nth-child(even) { grid-template-columns: minmax(0, 1fr); gap: var(--sp-4); }
+  .site-vis:nth-child(even) .site-vis-tekst { order: 0; }
+  .site-vis-liste { gap: var(--sp-10); }
+}
