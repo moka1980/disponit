@@ -183,6 +183,15 @@ test("Kundeservice: køen tegnes med funn som tekst, axe rent",
     assert.ok(tekst.includes(t("ui.kundeservice.alder_ett_dogn")));
     // SAMMENDRAGET TELLER ALT: 42 åpne, ikke 2.
     assert.ok(tekst.includes("42"));
+    // Nøkkeltallene tegner setningen: store tall for øyet, setningen for
+    // skjermleseren, og datoen i køen står som dd.mm.åååå.
+    const kpi = h.querySelector(".side-kpi");
+    assert.equal(kpi.getAttribute("aria-hidden"), "true");
+    assert.deepEqual([...kpi.querySelectorAll("strong")].map((n) => n.textContent),
+      ["42", "7", "1", "2"]);
+    assert.ok(kpi.querySelector(".side-kpi-boks.stopp strong").textContent === "1");
+    assert.ok(h.textContent.includes("20.08.2026"));
+    assert.ok(!h.textContent.includes("2026-08-20"));
     assert.ok(tekst.includes(
       t("ui.kundeservice.avkortet").replace("{vist}", "2")),
     "flaten sier ikke at listen er avkortet");
