@@ -337,6 +337,11 @@ test("forsiden sier hva som venter på hvert vaktkort", async () => {
   assert.equal(k.querySelector("a").getAttribute("href"), "#/anbudsvakt");
   assert.equal(k.querySelector("a").getAttribute("aria-label"),
     `${t("ui.start.sett_opp")}: ${t("ui.nav.anbudsvakt")}`);
+  // «I DAG» sier det i én setning når ingenting venter — først når alle
+  // kortene har svart, ikke mens de laster.
+  assert.ok(await vent(() => h.querySelector(".idag-tom").textContent
+    === t("ui.start.idag_tom")));
+  assert.equal(h.querySelectorAll(".idag-liste li").length, 0);
   // Frister har ikke noe tall på kortet, og holder ikke av plass til det.
   assert.equal(kort("ui.nav.lovfrister").querySelector(".start-status"),
     null);
@@ -355,6 +360,20 @@ test("forsiden sier hva som venter på hvert vaktkort", async () => {
   assert.equal(k.querySelector(".start-status").textContent,
     t("ui.start.nye").replace("{n}", "2"));
   assert.ok(k.querySelector(".start-status .merke"));
+  assert.equal(k.querySelector("a").textContent, t("ui.start.aapne"));
+  // «I DAG»: bare det som venter, ett tall per kort, i menyens rekkefølge,
+  // og hvert kort er en lenke rett til siden.
+  assert.ok(await vent(() => h.querySelectorAll(".idag-kort").length === 2));
+  const idag = [...h.querySelectorAll(".idag-kort")];
+  assert.deepEqual(idag.map((x) => x.getAttribute("href")),
+    ["#/tilskuddsvakt", "#/anbudsvakt"]);
+  assert.equal(idag[0].querySelector(".idag-tall").textContent, "2");
+  assert.equal(idag[0].querySelector(".idag-hva").textContent,
+    t("ui.start.nye").replace("{n} ", ""));
+  assert.equal(idag[0].querySelector(".idag-hvor").textContent,
+    t("ui.nav.tilskuddsvakt"));
+  assert.ok(h.querySelector(".idag-tom").hidden);
+  assert.equal(h.querySelector(".idag h2").textContent, t("ui.start.idag"));
   assert.equal(k.querySelector("a").textContent, t("ui.start.aapne"));
   const brudd = await alvorligeBrudd(h, { fragment: true });
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));

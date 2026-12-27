@@ -7928,6 +7928,8 @@
   "ui.firmatjeneste.eget_valg": "Own choice",
   "ui.firmatjeneste.til_standard": "Back to standard",
   "ui.start.undertittel": "What the company has with Disponit, and what is waiting.",
+  "ui.start.idag": "Today",
+  "ui.start.idag_tom": "Nothing is waiting for you today.",
   "ui.start.aapne": "Open",
   "ui.start.sett_opp": "Set up",
   "ui.start.ikke_satt_opp": "Not set up",
