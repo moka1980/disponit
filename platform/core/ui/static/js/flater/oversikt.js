@@ -736,17 +736,47 @@ function kortstatus(n, ctx) {
   return null;
 }
 
+// «I DAG» (eier 27/12: «profesjonelt kundepanel»). Flisene under sier hva
+// firmaet HAR; denne bolken sier hva som VENTER — bare det, ett tall per
+// kort, i menyens rekkefølge. Er ingenting ventende, sier den det i én
+// setning. Hvert kort er én lenke rett til siden.
+function idagKort(n, x) {
+  const mal = t(x.tekst);
+  const medTall = mal.startsWith("{n} ");
+  const tall = String(x.n ?? x.antall);
+  return el("li", { "data-side": n },
+    el("a", { class: "idag-kort", href: `#/${n}` },
+      el("span", { class: "idag-hvor", text: t(`ui.nav.${n}`) }),
+      medTall ? el("strong", { class: "idag-tall", text: tall }) : null,
+      el("span", { class: "idag-hva",
+        text: medTall ? mal.slice(4) : mal.replace("{n}", tall) })));
+}
+
 function tjenestekort(hoved, ctx) {
   const ruter = new Set(byggRuter(ctx).map((r) => r.nokkel));
   const minRute = visningsToken(hoved);
-  const kort = SNARVEIER.filter((n) => ruter.has(n)).map((n) => {
+  const sider = SNARVEIER.filter((n) => ruter.has(n));
+  const idagListe = el("ul", { class: "idag-liste" });
+  const idagTom = el("p", { class: "muted idag-tom", text: t("ui.laster") });
+  const idag = el("section", { class: "idag", "aria-labelledby": "idag-t" },
+    el("h2", { id: "idag-t", text: t("ui.start.idag") }), idagTom, idagListe);
+  const leggIIdag = (n, x) => {
+    const li = idagKort(n, x);
+    const nr = sider.indexOf(n);
+    const etter = [...idagListe.children]
+      .find((k) => sider.indexOf(k.dataset.side) > nr);
+    idagListe.insertBefore(li, etter || null);
+    idagTom.hidden = true;
+  };
+  const lop = [];
+  const kort = sider.map((n) => {
     const venter = kortstatus(n, ctx);
     // Bare kortene som HAR et tall, holder av plass til det.
     const status = venter ? el("p", { class: "start-status" }) : null;
     const lenke = el("a", { class: "lenkeknapp", href: `#/${n}`,
       text: t("ui.start.aapne"),
       "aria-label": `${t("ui.start.aapne")}: ${t(`ui.nav.${n}`)}` });
-    venter?.then((x) => {
+    const lop_ = venter?.then((x) => {
       if (!erGjeldendeVisning(hoved, minRute)) return;
       if (x.oppsett) {
         sett(status, el("span", { class: "merke ukjent",
@@ -757,17 +787,28 @@ function tjenestekort(hoved, ctx) {
         return;
       }
       const tekst = t(x.tekst).replace("{n}", String(x.n ?? x.antall));
+      if (x.antall) leggIIdag(n, x);
       sett(status, x.antall
         ? el("span", { class: "merke unntak", text: tekst })
         : el("span", { class: "muted", text: tekst }));
     }).catch((e) => {
       if (e instanceof UautorisertFeil) ctx.paaUautorisert();
     });
+    if (lop_) lop.push(lop_);
     return el("article", { class: "kort start-kort" },
       el("h2", { text: t(`ui.nav.${n}`) }),
       el("p", { text: t(`ui.start.${n}`) }), status, lenke);
   });
-  return el("div", { class: "start-kortliste" }, ...kort);
+  // Først når ALLE kortene har svart, vet vi at ingenting venter.
+  Promise.all(lop).then(() => {
+    if (!erGjeldendeVisning(hoved, minRute)) return;
+    if (!idagListe.children.length) {
+      idagTom.textContent = t("ui.start.idag_tom");
+    }
+  });
+  const ramme = el("div", { class: "start-ramme" }, idag,
+    el("div", { class: "start-kortliste" }, ...kort));
+  return ramme;
 }
 
 export function visOversikt(hoved, ctx) {
