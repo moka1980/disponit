@@ -9238,5 +9238,16 @@
   "ui.pengeflyt.feil.dato": "Choose a date.",
   "ui.pengeflyt.feil.til": "“Until” cannot be before the first date.",
   "ui.pengeflyt.feil.skjema": "Check the fields and try again.",
-  "ui.pengeflyt.feil.generell": "Something went wrong. Try again."
+  "ui.pengeflyt.feil.generell": "Something went wrong. Try again.",
+  "ui.kpi.ubetalt": "unpaid",
+  "ui.kpi.forfalt": "overdue",
+  "ui.kpi.paagaar": "in progress",
+  "ui.kpi.over_fristen": "past the deadline",
+  "ui.kpi.over_pris": "over the agreed price",
+  "ui.kpi.sjekklister": "checklists",
+  "ui.kpi.steg_gjenstaar": "steps remaining",
+  "ui.kpi.oppgaver_gjenstaar": "tasks remaining",
+  "ui.kpi.venter_svar": "waiting for an answer",
+  "ui.kpi.vunnet": "won",
+  "ui.kpi.utkast": "drafts"
 }

@@ -19,7 +19,7 @@ import { ApiFeil, UautorisertFeil, hentJobber, registrerJobb,
          settJobbmilepaeler, jobbmilepaelFerdig, forJobbarbeid, jobbFerdig }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -380,7 +380,13 @@ export function visJobber(hoved, ctx) {
         el("h2", { id: `jb-${navn}-t`, text: tittel }), ...barn);
     sett(liste,
       seksjon("liste", t("ui.jobber.fane.liste"),
-        aktive.length ? el("p", { class: "muted",
+        aktive.length ? nokkeltall([
+          { tall: s.aktive || 0, tekst: t("ui.kpi.paagaar") },
+          { tall: s.over_fristen || 0, tekst: t("ui.kpi.over_fristen"),
+            tone: s.over_fristen ? "stopp" : null },
+          { tall: s.over_pris || 0, tekst: t("ui.kpi.over_pris"),
+            tone: s.over_pris ? "stopp" : null }]) : null,
+        aktive.length ? el("p", { class: "muted sr-only",
           text: t("ui.jobber.sammendrag")
             .replace("{aktive}", String(s.aktive || 0))
             .replace("{over_fristen}", String(s.over_fristen || 0))

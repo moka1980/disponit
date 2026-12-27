@@ -18,7 +18,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentMoter, nyttMote, moteoppgave }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -227,7 +227,11 @@ export function visMoter(hoved, ctx) {
         el("h2", { id: `mo-${navn}-t`, text: tittel }), ...barn);
     sett(liste,
       seksjon("oppgaver", t("ui.moter.fane.oppgaver"),
-        apne.length ? el("p", { class: "muted",
+        apne.length ? nokkeltall([
+          { tall: s.apne || 0, tekst: t("ui.kpi.oppgaver_gjenstaar") },
+          { tall: s.over_fristen || 0, tekst: t("ui.kpi.over_fristen"),
+            tone: s.over_fristen ? "stopp" : null }]) : null,
+        apne.length ? el("p", { class: "muted sr-only",
           text: t("ui.moter.sammendrag")
             .replace("{apne}", String(s.apne || 0))
             .replace("{over}", String(s.over_fristen || 0)) }) : null,

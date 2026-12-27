@@ -183,3 +183,72 @@ test("seksjonsfaner: stopp() slutter å lytte", async () => {
   await tikk();
   assert.equal(faner(hoved).length, 3, "lytteren lever etter stopp()");
 });
+
+// --- HOVEDKNAPPEN I SIDETOPPEN (eier 27/12) --------------------------------
+function flateMedNy(ider) {
+  const brett = nyttBrett();
+  const hoved = el("main", { id: "hovedinnhold" });
+  brett.append(hoved);
+  const stopp = seksjonsfaner(hoved);
+  const lag = ([tittel, id]) => el("section", { class: "kort" },
+    el("h2", { id, text: tittel }),
+    id.endsWith("-ny-t") ? el("form", {}, el("input", { type: "text" })) : null);
+  const liste = el("div", { class: "kpi-kort-liste" }, ider.map(lag));
+  hoved.append(el("h1", { text: "Tilbud" }), liste);
+  return { hoved, liste, stopp, lag };
+}
+
+test("seksjonsfaner: fanen som lager noe nytt blir hovedknapp i sidetoppen", async () => {
+  const { hoved, liste, stopp } = flateMedNy([["Tilbud", "kt-tilbud-t"],
+    ["Nytt tilbud", "kt-ny-t"], ["Prisliste", "kt-pris-t"]]);
+  await tikk();
+  const boks = hoved.querySelector(":scope > .side-handling");
+  assert.ok(boks, "ingen hovedknapp");
+  assert.equal(boks.nextElementSibling.tagName, "H1", "knappen står ikke ved tittelen");
+  const knapp = boks.querySelector("button");
+  assert.equal(knapp.textContent, "Nytt tilbud");
+  // Fanen står fortsatt i raden (smal flate), merket så stilarket kan
+  // skjule den på bred skjerm; seksjonen er merket så overskriften står.
+  const [f0, f1] = faner(hoved);
+  assert.equal(f1.dataset.handling, "ja");
+  assert.equal(f0.dataset.handling, undefined);
+  assert.equal(liste.children[1].dataset.handling, "ja");
+  assert.equal(liste.children[0].dataset.handling, undefined);
+  knapp.click();
+  assert.deepEqual(synlige(liste), ["Nytt tilbud"]);
+  assert.equal(hoved.ownerDocument.activeElement, liste.querySelector("input"),
+    "første felt fikk ikke fokus");
+  // Den valgte fanen kan være skjult: raden må ha et tabulatorstopp som synes.
+  assert.equal(f0.getAttribute("tabindex"), "0");
+  f0.click();
+  assert.equal(f1.getAttribute("tabindex"), "-1");
+  assert.equal(hoved.querySelectorAll(".side-handling").length, 1);
+  stopp();
+});
+
+test("seksjonsfaner: hovedknappen beholder fokus ved omtegning og forsvinner med fanen", async () => {
+  const { hoved, liste, stopp, lag } = flateMedNy([["Tilbud", "kt-tilbud-t"],
+    ["Nytt tilbud", "kt-ny-t"], ["Prisliste", "kt-pris-t"]]);
+  await tikk();
+  hoved.querySelector(".side-handling button").focus();
+  liste.replaceChildren(...[["Tilbud", "kt-tilbud-t"], ["Nytt tilbud", "kt-ny-t"],
+    ["Prisliste", "kt-pris-t"]].map(lag));
+  await tikk();
+  const ny = hoved.querySelector(".side-handling button");
+  assert.equal(hoved.ownerDocument.activeElement, ny, "fokus falt av hovedknappen");
+  assert.equal(hoved.querySelectorAll(".side-handling").length, 1);
+  // Uten en «ny»-seksjon er det ingen hovedknapp …
+  liste.replaceChildren(...[["Tilbud", "kt-tilbud-t"], ["Arkiv", "kt-arkiv-t"],
+    ["Prisliste", "kt-pris-t"]].map(lag));
+  await tikk();
+  assert.equal(hoved.querySelector(".side-handling"), null);
+  // … og heller ikke når fanene selv er borte.
+  liste.replaceChildren(...[["Tilbud", "kt-tilbud-t"], ["Nytt tilbud", "kt-ny-t"],
+    ["Prisliste", "kt-pris-t"]].map(lag));
+  await tikk();
+  assert.ok(hoved.querySelector(".side-handling"));
+  liste.replaceChildren(lag(["Tilbud", "kt-tilbud-t"]));
+  await tikk();
+  assert.equal(hoved.querySelector(".side-handling"), null);
+  stopp();
+});

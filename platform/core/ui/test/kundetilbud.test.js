@@ -144,6 +144,14 @@ test("lista: hvert kort viser neste steg, og bare det", async () => {
     .replace("{vunnet}", "1").replace("{sum_vunnet}", "18 500,00 kr")));
   assert.ok(h.textContent.includes(S("sendes_fra")
     .replace("{postboks}", "post@akme.example")));
+  // NØKKELTALLENE er en tegning av setningen over: tallene står store for
+  // øyet, setningen leses for skjermleseren — hvert tall sies én gang.
+  const kpi = h.querySelector(".side-kpi");
+  assert.equal(kpi.getAttribute("aria-hidden"), "true");
+  assert.deepEqual([...kpi.querySelectorAll("strong")].map((n) => n.textContent),
+    ["2", "1", "2"]);
+  assert.ok(kpi.textContent.includes("61 250,00 kr"));
+  assert.ok(kpi.nextElementSibling.classList.contains("sr-only"));
   const brudd = await alvorligeBrudd(h, { fragment: true });
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));
 

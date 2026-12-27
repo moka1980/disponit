@@ -69,6 +69,10 @@ export function seksjonsfaner(hoved) {
     if (seksjoner.length < MINST) {
       if (harFaner) gammel.remove();
       delete liste.dataset.faner;
+      // Hovedknappen i sidetoppen pekte på en fane som ikke finnes lenger.
+      if (hoved.querySelector(".kpi-kort-liste") === liste) {
+        hoved.querySelector(":scope > .side-handling")?.remove();
+      }
       for (const s of [...liste.children]) {
         if (s.nodeType === 1 && s.dataset.seksjonsfane === "skjult") {
           s.hidden = false; delete s.dataset.seksjonsfane;
@@ -103,6 +107,16 @@ export function seksjonsfaner(hoved) {
           knapper[i].setAttribute("aria-selected", her ? "true" : "false");
           knapper[i].setAttribute("tabindex", her ? "0" : "-1");
         });
+        // TASTATURET MÅ INN I RADEN. Fanen som er løftet til hovedknappen,
+        // er skjult på bred skjerm; står den valgt, er radens eneste
+        // tabulatorstopp usynlig, og ingen fane kan nås med Tab. Da er
+        // også den første vanlige fanen et stopp — uansett bredde, så
+        // regelen ikke avhenger av når vinduet sist endret størrelse.
+        const valgtKnapp = knapper[titler.indexOf(tittel)];
+        if (valgtKnapp?.dataset.handling === "ja") {
+          knapper.find((k) => k.dataset.handling !== "ja")
+            ?.setAttribute("tabindex", "0");
+        }
         if (flyttFokus) knapper[titler.indexOf(tittel)].focus();
       } finally { travelt = false; }
     }
@@ -127,12 +141,19 @@ export function seksjonsfaner(hoved) {
       });
       kn.addEventListener("keydown", (e) => {
         let ny = null;
+        let steg = 1;
         if (e.key === "ArrowRight") ny = (i + 1) % titler.length;
-        else if (e.key === "ArrowLeft") ny = (i - 1 + titler.length) % titler.length;
-        else if (e.key === "Home") ny = 0;
-        else if (e.key === "End") ny = titler.length - 1;
+        else if (e.key === "ArrowLeft") {
+          ny = (i - 1 + titler.length) % titler.length; steg = -1;
+        } else if (e.key === "Home") ny = 0;
+        else if (e.key === "End") { ny = titler.length - 1; steg = -1; }
         if (ny === null) return;
         e.preventDefault();
+        // En fane som er flyttet til hovedknappen i sidetoppen, er skjult på
+        // bred skjerm: piltastene hopper over den.
+        for (let n = 0; n < titler.length && erSkjult(knapper[ny]); n++) {
+          ny = (ny + steg + titler.length) % titler.length;
+        }
         vis(titler[ny], true);
       });
       knapper.push(kn);
@@ -149,6 +170,7 @@ export function seksjonsfaner(hoved) {
     if (harFaner) gammel.replaceWith(rad);
     else liste.before(rad);
     liste.dataset.faner = "ja";
+    hovedknapp(liste, seksjoner, perSeksjon, titler, knapper, vis);
     vis(aktiv, false);
     if (fokusTittel !== null) {
       // Samme fane som før om den finnes, ellers den valgte.
@@ -157,6 +179,45 @@ export function seksjonsfaner(hoved) {
     }
   }
 
+  // ÉN HOVEDKNAPP ØVERST TIL HØYRE (eier 27/12): «Nytt tilbud», «Ny
+  // faktura», «Meld avvik». Det er fanen som lager noe nytt, løftet opp i
+  // sidetoppen så den står på samme sted på hver side. Seksjonen kjennes
+  // på overskriftens id (`…-ny-t`, `…-nytt-t`, `…-meld-t`); fanen står
+  // fortsatt i raden for den smale flaten og for skjermleseren.
+  function hovedknapp(liste, seksjoner, perSeksjon, titler, knapper, vis) {
+    if (hoved.querySelector(".kpi-kort-liste") !== liste) return;
+    const tittel1 = hoved.querySelector(":scope > h1");
+    const gammel = hoved.querySelector(":scope > .side-handling");
+    const nr = seksjoner.findIndex((sek) =>
+      /-(ny|nytt|meld)-t$/.test(overskrift(sek).id || ""));
+    // Seksjonen merkes også: overskriften dens er den eneste som sier hva
+    // skjemaet er når fanen er skjult, så stilarket lar den stå synlig.
+    seksjoner.forEach((sek, i) => {
+      if (tittel1 && nr >= 0 && perSeksjon[i] === perSeksjon[nr]) {
+        sek.dataset.handling = "ja";
+      } else delete sek.dataset.handling;
+    });
+    if (!tittel1 || nr < 0) { gammel?.remove(); return; }
+    const tittel = perSeksjon[nr];
+    knapper[titler.indexOf(tittel)].dataset.handling = "ja";
+    // Sto fokus på den gamle knappen da flaten tegnet om, skal det stå på
+    // den nye — ellers faller tastaturbrukeren tilbake til toppen av siden.
+    const haddeFokus = !!gammel
+      && gammel.contains(hoved.ownerDocument.activeElement);
+    const knapp = el("button", { type: "button", class: "knapp primar",
+      text: tittel });
+    knapp.addEventListener("click", () => {
+      vis(tittel, false);
+      seksjoner[nr].querySelector("input, select, textarea")?.focus();
+    });
+    const boks = el("div", { class: "side-handling" }, knapp);
+    if (gammel) gammel.replaceWith(boks); else tittel1.before(boks);
+    if (haddeFokus) knapp.focus();
+  }
+  function erSkjult(knapp) {
+    if (knapp.dataset.handling !== "ja" || !vindu?.getComputedStyle) return false;
+    return vindu.getComputedStyle(knapp).display === "none";
+  }
   function tegn() {
     if (!hoved.isConnected) return;
     travelt = true;

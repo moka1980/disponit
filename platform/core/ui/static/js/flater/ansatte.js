@@ -19,7 +19,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentAnsatte, nyAnsatt, ansattSteg,
          arkiverAnsatt } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -225,7 +225,12 @@ export function visAnsatte(hoved, ctx) {
         el("h2", { id: `an-${navn}-t`, text: tittel }), ...barn);
     sett(liste,
       seksjon("liste", t("ui.ansatte.fane.liste"),
-        aktive.length ? el("p", { class: "muted",
+        aktive.length ? nokkeltall([
+          { tall: aktive.length, tekst: t("ui.kpi.sjekklister") },
+          { tall: s.gjenstaar || 0, tekst: t("ui.kpi.steg_gjenstaar") },
+          { tall: s.over_fristen || 0, tekst: t("ui.kpi.over_fristen"),
+            tone: s.over_fristen ? "stopp" : null }]) : null,
+        aktive.length ? el("p", { class: "muted sr-only",
           text: t("ui.ansatte.sammendrag")
             .replace("{gjenstaar}", String(s.gjenstaar || 0))
             .replace("{over}", String(s.over_fristen || 0)) }) : null,
