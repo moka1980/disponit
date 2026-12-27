@@ -501,22 +501,33 @@ const PRODUKTKORT = [
 const gruppenavn = (g) => t(g === "frister"
   ? "site.home.pakke.frister.tittel" : `ui.nav.gruppe.${g}`);
 
+// Påstand og skjermbilde side om side. `width`/`height` står på bildet så
+// siden ikke hopper når det lastes. Bildene finnes i ett sett per språk.
+function visBlokk({ kicker, tittel, tekst, alt, bilde, hoyde, tittelId }) {
+  return el("article", { class: "site-vis" },
+    el("div", { class: "site-vis-tekst" },
+      el("p", { class: "site-eyebrow", text: kicker }),
+      el("h2", tittelId ? { id: tittelId, text: tittel } : { text: tittel }),
+      el("p", { text: tekst })),
+    el("img", { class: "site-vis-bilde", alt,
+      src: `/ui/bilder/${bilde}-${sprak()}.webp`,
+      width: "1350", height: String(hoyde) }));
+}
+const punktkort = (kicker, prefiks) =>
+  el("article", { class: "site-mini-card site-pk" },
+    kicker ? el("p", { class: "site-eyebrow", text: kicker }) : null,
+    el("h3", { text: t(`${prefiks}.navn`) }),
+    el("ul", { class: "site-list site-list-tett" },
+      [1, 2, 3].map((nr) => el("li", { text: t(`${prefiks}.p${nr}`) }))));
+
 function produktSide() {
   return [
     sideIntroduksjon("site.problem", "site.problem_tittel", "site.problem_tekst"),
     el("section", { class: "site-vis-liste" },
-      PRODUKTBILDER.map((n) => el("article", { class: "site-vis" },
-        el("div", { class: "site-vis-tekst" },
-          el("p", { class: "site-eyebrow", text: gruppenavn(n) }),
-          el("h2", { text: t(`site.vis.${n}.tittel`) }),
-          el("p", { text: t(`site.vis.${n}.tekst`) })),
-        // `width`/`height` står på bildet så siden ikke hopper når det
-        // lastes.
-        el("img", { class: "site-vis-bilde", alt: t(`site.vis.${n}.alt`),
-          src: `/ui/bilder/produkt-${n}-${sprak()}.webp`,
-          width: "1350", height: n === "trygghet" ? "780"
-            : n === "penger" ? "930" : "960",
-          decoding: "async" }))),
+      PRODUKTBILDER.map((n) => visBlokk({ kicker: gruppenavn(n),
+        tittel: t(`site.vis.${n}.tittel`), tekst: t(`site.vis.${n}.tekst`),
+        alt: t(`site.vis.${n}.alt`), bilde: `produkt-${n}`,
+        hoyde: n === "trygghet" ? 780 : n === "penger" ? 930 : 960 })),
       el("p", { class: "muted site-vis-note", text: t("site.vis.note") })),
     el("section", { class: "site-section", "aria-labelledby": "pk-tittel" },
       el("div", { class: "site-section-head" },
@@ -526,12 +537,7 @@ function produktSide() {
         el("span", { class: "site-inline-note", text: t("site.pk.note") })),
       el("div", { class: "site-grid site-grid-3" },
         PRODUKTKORT.flatMap(([gruppe, ider]) => ider.map((id) =>
-          el("article", { class: "site-mini-card site-pk" },
-            el("p", { class: "site-eyebrow", text: gruppenavn(gruppe) }),
-            el("h3", { text: t(`site.pk.${id}.navn`) }),
-            el("ul", { class: "site-list site-list-tett" },
-              [1, 2, 3].map((nr) =>
-                el("li", { text: t(`site.pk.${id}.p${nr}`) }))))))),
+          punktkort(gruppenavn(gruppe), `site.pk.${id}`)))),
       el("a", { class: "site-tekstlenke", href: offentligUrl("tjenester"),
         text: t("site.cta.tjenester") })),
     svarseksjon(),
@@ -558,19 +564,61 @@ function svarseksjon() {
       el("dt", { text: t(sp) }), el("dd", { text: t(sv) })))));
 }
 
+// SIKKERHET VISER DET DEN PÅSTÅR (eier 27/12): tre påstander med hvert sitt
+// skjermbilde, og seks kort med det som faktisk er gjort. Hvert punkt har
+// en kilde i repoet — rollene i `ROLLE_TIL_SCOPES`, skillet i RLS og
+// nabofirma-portene, innloggingen i `/ui/oppsett.json`.
+const SIKKERHETSBILDER = [["roller", 960], ["innlogging", 376], ["spor", 960]];
+const SIKKERHETSKORT = ["skille", "roller", "innlogging", "sending", "drift",
+  "data"];
+
 function sikkerhetSide() {
   return [
     sideIntroduksjon("site.security.kicker", "site.security.tittel", "site.security.tekst"),
-    // SIDEN SIER DET KUNDEN HAR I DAG (eier 27/12). Den beskrev kontrollaget
-    // — agent, policy og fullmakter — som ingen kunde styrer ennå.
-    el("section", { class: "site-grid site-grid-3" },
-      ["presisjon", "plattform", "kostnad"].map((n) =>
-        el("article", { class: "site-feature" },
-          el("p", { class: "site-eyebrow", text: t(`site.argument.${n}`) }),
-          el("h2", { text: t(`site.argument.${n}_tittel`) }),
-          el("p", { text: t(`site.argument.${n}_tekst`) })))),
+    el("section", { class: "site-vis-liste" },
+      SIKKERHETSBILDER.map(([n, hoyde]) => visBlokk({
+        kicker: t(`site.sik.${n}.kicker`), tittel: t(`site.sik.${n}.tittel`),
+        tekst: t(`site.sik.${n}.tekst`), alt: t(`site.sik.${n}.alt`),
+        bilde: `sikkerhet-${n}`, hoyde })),
+      el("p", { class: "muted site-vis-note", text: t("site.vis.note") })),
+    el("section", { class: "site-section", "aria-labelledby": "sk-tittel" },
+      el("div", { class: "site-section-head" }, el("div", {},
+        el("p", { class: "site-eyebrow", text: t("site.sk.kicker") }),
+        el("h2", { id: "sk-tittel", text: t("site.sk.tittel") }))),
+      el("div", { class: "site-grid site-grid-3" },
+        SIKKERHETSKORT.map((id) => punktkort(null, `site.sk.${id}`)))),
     svarseksjon(),
   ];
+}
+
+// TJENESTER: én bolk per overskrift i menyen — skjermbilde og tekst først,
+// så kortene for tjenestene under den overskriften (eier 27/12). Fristene
+// bruker de seks kortene fra fristvakten, resten kortene i `MER`.
+const TJENESTEBILDER = { kunder: 960, penger: 840, hverdag: 510, trygghet: 960 };
+const prinsippkort = (tittel, tekst) => el("article", { class: "site-prinsipp" },
+  el("h3", { text: tittel }), el("p", { text: tekst }));
+
+function tjenestebolker() {
+  return el("section", { class: "site-vis-liste site-tj" },
+    el("div", { class: "site-tj-bolk" },
+      visBlokk({ kicker: t("site.frist.kicker"), tittel: t("site.frist.tittel"),
+        tekst: t("site.frist.ingress"), alt: t("site.vis.frister.alt"),
+        bilde: "produkt-frister", hoyde: 960, tittelId: "fristvakt-tittel" }),
+      el("div", { class: "site-prinsipp-grid" },
+        ["bransje", "slik", "ansvar", "ukesbrev", "kalender", "rapport"]
+          .map((n) => prinsippkort(t(`site.frist.${n}_tittel`),
+            t(`site.frist.${n}_tekst`))))),
+    MER.map((gruppe) => el("div", { class: "site-tj-bolk" },
+      visBlokk({ kicker: t(`ui.nav.gruppe.${gruppe.id}`),
+        tittel: t(`site.tj.${gruppe.id}.tittel`),
+        tekst: t(`site.tj.${gruppe.id}.tekst`),
+        alt: t(`site.tj.${gruppe.id}.alt`),
+        bilde: `tjenester-${gruppe.id}`,
+        hoyde: TJENESTEBILDER[gruppe.id], tittelId: `tj-${gruppe.id}` }),
+      el("div", { class: "site-prinsipp-grid" },
+        gruppe.tjenester.map((n) => prinsippkort(t(`site.mer.${n}_tittel`),
+          t(`site.mer.${n}_tekst`)))))),
+    el("p", { class: "muted site-vis-note", text: t("site.vis.note") }));
 }
 
 function tjenesterSide() {
@@ -579,8 +627,7 @@ function tjenesterSide() {
       "site.tjenester.tekst"),
     // DET KUNDEN KAN BRUKE I DAG står først: fristvakten, tjenestene
     // under menyens fire overskrifter, og den felles innboksen.
-    fristvaktSeksjon(),
-    merSeksjon(),
+    tjenestebolker(),
     fellesinnboksSeksjon(),
     // KATALOGEN ER PLANEN, IKKE TILBUDET (eier 5/12: «Under utvikling,
     // målet er å bygge alt etter hvert … ett og ett, og vi tester»).

@@ -200,8 +200,23 @@ test("Landing: tjenestesiden skiller det som er åpent fra det som bygges", asyn
   const overskrifter = [...app.querySelectorAll("h2")].map((h) => h.id
     || h.textContent);
   const katalog = overskrifter.indexOf(t("site.katalog_tittel"));
-  assert.ok(katalog > overskrifter.indexOf("mer-tittel")
-    && overskrifter.indexOf("mer-tittel") > -1);
+  for (const id of ["fristvakt-tittel", "tj-kunder", "tj-penger",
+    "tj-hverdag", "tj-trygghet"]) {
+    assert.ok(overskrifter.indexOf(id) > -1 && overskrifter.indexOf(id) < katalog,
+      id);
+  }
+  // Én bolk per overskrift i menyen: et skjermbilde med tekst, og kortene
+  // for tjenestene under den (eier 27/12).
+  const bolker = [...app.querySelectorAll(".site-tj-bolk")];
+  assert.equal(bolker.length, 5);
+  assert.deepEqual(bolker.map((b) => b.querySelectorAll(".site-prinsipp").length),
+    [6, 4, 4, 3, 4]);
+  for (const b of bolker) {
+    const bilde = b.querySelector("img");
+    assert.match(bilde.getAttribute("src"),
+      /^\/ui\/bilder\/(produkt|tjenester)-[a-z]+-nb\.webp$/);
+    assert.ok(bilde.getAttribute("alt").length > 20);
+  }
   assert.ok(overskrifter.indexOf("felles-tittel") < katalog);
   assert.ok(app.textContent.includes(t("site.katalog")));
   window.history.replaceState({}, "", "/");
@@ -1133,6 +1148,28 @@ test("Om produktet: fem skjermbilder med tekst, og ett kort per tjeneste", async
     for (const k of kort) {
       assert.equal(k.querySelectorAll("li").length, 3);
       assert.ok(!/site\.pk\./.test(k.textContent), k.textContent);
+    }
+  } finally {
+    window.history.replaceState({}, "", "/");
+  }
+});
+
+test("Sikkerhet: tre påstander med skjermbilde, og seks kort", async () => {
+  try {
+    window.history.replaceState({}, "", "/?side=sikkerhet");
+    const app = nyttAppBrett();
+    await visInnlogging();
+    const bilder = [...app.querySelectorAll(".site-vis img")];
+    assert.deepEqual(bilder.map((b) => b.getAttribute("src")), [
+      "/ui/bilder/sikkerhet-roller-nb.webp",
+      "/ui/bilder/sikkerhet-innlogging-nb.webp",
+      "/ui/bilder/sikkerhet-spor-nb.webp"]);
+    for (const b of bilder) assert.ok(b.getAttribute("alt").length > 20);
+    const kort = [...app.querySelectorAll(".site-pk")];
+    assert.equal(kort.length, 6);
+    for (const k of kort) {
+      assert.equal(k.querySelectorAll("li").length, 3);
+      assert.ok(!/site\.sk\./.test(k.textContent), k.textContent);
     }
   } finally {
     window.history.replaceState({}, "", "/");

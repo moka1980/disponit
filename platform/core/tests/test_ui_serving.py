@@ -95,9 +95,14 @@ def test_produktbildene_serveres_som_webp():
     # Skjermbildene på «Om produktet»: ett sett per språk, hentet fra samme
     # opphav (UI-CSP har `img-src 'self'`).
     k = _klient()
-    for navn in ("frister", "kunder", "penger", "hverdag", "trygghet"):
+    filer = [f"produkt-{n}" for n in ("frister", "kunder", "penger",
+                                      "hverdag", "trygghet")]
+    filer += [f"tjenester-{n}" for n in ("kunder", "penger", "hverdag",
+                                         "trygghet")]
+    filer += [f"sikkerhet-{n}" for n in ("roller", "innlogging", "spor")]
+    for navn in filer:
         for sprak in ("nb", "en"):
-            r = k.get(f"/ui/bilder/produkt-{navn}-{sprak}.webp")
+            r = k.get(f"/ui/bilder/{navn}-{sprak}.webp")
             assert r.status_code == 200, (navn, sprak)
             assert r.headers["content-type"] == "image/webp"
             assert r.content[:4] == b"RIFF" and r.content[8:12] == b"WEBP"

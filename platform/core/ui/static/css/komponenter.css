@@ -2329,6 +2329,8 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   background: var(--site-surface);
 }
 .site-vis-note { margin: 0; font-size: var(--fs-sm); }
+.site-tj-bolk { display: grid; gap: var(--sp-6); }
+.site-tj-bolk .site-prinsipp-grid { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
 .site-pk h3 { margin: 0 0 var(--sp-2); font-size: var(--fs-lg); }
 .site-pk > .site-eyebrow { margin: 0 0 var(--sp-1); }
 @media (max-width: 860px) {
