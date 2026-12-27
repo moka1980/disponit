@@ -24,7 +24,7 @@ import { ApiFeil, UautorisertFeil, hentKundetilbud, hentKundetilbudDetalj,
          slettKundetilbud, settPrislistevare, settKundetilbudOppsett }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -524,7 +524,13 @@ export function visKundetilbud(hoved, ctx) {
         el("h2", { id: `kt-${navn}-t`, text: tittel }), ...barn);
     sett(liste,
       seksjon("tilbud", t("ui.kundetilbud.fane.tilbud"),
-        tilbud.length ? el("p", { class: "muted",
+        tilbud.length ? nokkeltall([
+          { tall: s.venter || 0, tekst: t("ui.kpi.venter_svar"),
+            under: kr(s.sum_venter_ore || 0) },
+          { tall: s.vunnet || 0, tekst: t("ui.kpi.vunnet"),
+            under: kr(s.sum_vunnet_ore || 0) },
+          { tall: s.utkast || 0, tekst: t("ui.kpi.utkast") }]) : null,
+        tilbud.length ? el("p", { class: "muted sr-only",
           text: t("ui.kundetilbud.sammendrag")
             .replace("{venter}", String(s.venter || 0))
             .replace("{sum_venter}", kr(s.sum_venter_ore || 0))
