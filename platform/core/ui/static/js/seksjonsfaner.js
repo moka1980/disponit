@@ -189,7 +189,8 @@ export function seksjonsfaner(hoved) {
     const tittel1 = hoved.querySelector(":scope > h1");
     const gammel = hoved.querySelector(":scope > .side-handling");
     const nr = seksjoner.findIndex((sek) =>
-      /-(ny|nytt|meld)-t$/.test(overskrift(sek).id || ""));
+      sek.dataset.hovedknapp !== "nei"
+      && /-(ny|nytt|meld)-t$/.test(overskrift(sek).id || ""));
     // Seksjonen merkes også: overskriften dens er den eneste som sier hva
     // skjemaet er når fanen er skjult, så stilarket lar den stå synlig.
     seksjoner.forEach((sek, i) => {

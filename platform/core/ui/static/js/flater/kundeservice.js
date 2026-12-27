@@ -42,7 +42,7 @@ import {
 import { meldLive } from "../komponenter.js";
 import { harScope, harTjeneste } from "../sitekart.js";
 import { leggIgjenUtkast } from "./kundetilbud.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, nokkeltall } from "./felles.js";
 // LESEVISNINGEN ER E-POSTMODULENS (#475): samme tekst, samme rensing,
 // samme bryter. En egen variant her var feilen eier meldte 16/9.
 import { lesbarTekst } from "./epost.js";
@@ -195,7 +195,7 @@ function korad(h, ctx, apneDetalj, medEmne) {
   // står foran verdien (komponenter.css, `tabell-som-kort`).
   const mottatt = el("td", { class: "celle-tekst",
     "data-ledetekst": t("ui.kundeservice.kolonne.mottatt") },
-    el("span", { text: h.mottatt.slice(0, 10) }), " ",
+    el("span", { text: dato(h.mottatt) }), " ",
     el("span", { class: "muted",
       text: `${t(`ui.kundeservice.kanal.${h.kanal}`)} · `
         + alderTekst(h.alder_dogn) }));
@@ -298,7 +298,7 @@ function metaBrikker(h) {
     brikke(h.avsender_navn || (h.har_avsender && h.avsender_maske
       ? h.avsender_maske : t("ui.kundeservice.avsender.mangler"))),
     brikke(`${t(`ui.kundeservice.kanal.${h.kanal}`)} · `
-      + `${h.mottatt.slice(0, 10)} · ${alderTekst(h.alder_dogn)}`),
+      + `${dato(h.mottatt)} · ${alderTekst(h.alder_dogn)}`),
     brikke(klassifiseringTekst(h)),
   ];
   for (const funn of funnFor(h)) {
@@ -1380,7 +1380,7 @@ function detaljpanel(ctx, last, kvitter, settApen, visKoe, sammendrag) {
       const kort = el("div", { class: "skjemaboks" },
         el("p", { class: "celle-tekst", text: u.tekst }),
         el("p", { class: "muted",
-          text: `${u.opprettet.slice(0, 10)} · ${u.kilde} · `
+          text: `${dato(u.opprettet)} · ${u.kilde} · `
             + t(`ui.kundeservice.utkaststatus.${u.status}`) }));
       if (u.bestilling) {
         kort.append(el("p", { class: "muted", text: bestillingstekst(u.bestilling) }));
@@ -1708,21 +1708,31 @@ function svarmalSeksjon(ctx, kvitter) {
 
 // Sammendraget over tabellen. TALLENE KOMMER FRA SIN EGEN DØR og gjelder
 // ALT — ikke bare det listen viser.
+// dd.mm.åååå som ellers i kundens panel (eier 27/12: «konsistent»).
+const dato = (iso) => String(iso || "").slice(0, 10).split("-").reverse().join(".");
+
 function sammendrag(s) {
-  const p = el("p", {
+  // NØKKELTALLENE er en tegning av setningen under (felles.js): tallene
+  // står store for øyet, setningen leses for skjermleseren.
+  const tall = nokkeltall([
+    { tall: s.apne, tekst: t("ui.kpi.ks_apne") },
+    { tall: s.uklassifiserte, tekst: t("ui.kpi.ks_uklassifiserte") },
+    { tall: s.kritiske, tekst: t("ui.kpi.ks_kritiske"),
+      tone: s.kritiske ? "stopp" : "" },
+    { tall: s.i_unntakskoe, tekst: t("ui.kpi.ks_unntakskoe") }]);
+  const p = el("p", { class: "sr-only",
     text: t("ui.kundeservice.sammendrag")
       .replace("{apne}", String(s.apne))
       .replace("{uklassifiserte}", String(s.uklassifiserte))
       .replace("{kritiske}", String(s.kritiske))
       .replace("{koe}", String(s.i_unntakskoe)) });
-  // AVKORTINGEN SIES HØYT. Uten dette ville flaten sett komplett ut
-  // nettopp når den var det minst.
-  if (s.vist < s.apne) {
-    p.append(" ", el("strong", {
-      text: t("ui.kundeservice.avkortet")
-        .replace("{vist}", String(s.vist)) }));
-  }
-  return p;
+  // AVKORTINGEN SIES HØYT — og synlig. Uten dette ville flaten sett
+  // komplett ut nettopp når den var det minst.
+  const avkortet = s.vist < s.apne
+    ? el("p", {}, el("strong", { text: t("ui.kundeservice.avkortet")
+      .replace("{vist}", String(s.vist)) }))
+    : null;
+  return [tall, p, avkortet];
 }
 
 // 226: minutter som tid et menneske leser. Under en time i minutter, under

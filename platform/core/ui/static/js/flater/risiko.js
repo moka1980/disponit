@@ -21,7 +21,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentJson, lagreRisiko, settRisikostatus,
          skrivRisikogjennomgang } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, nokkeltall } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 export const dato = (iso) =>
@@ -433,7 +433,11 @@ export function visRisiko(hoved, ctx) {
     };
     sett(liste,
       seksjon("liste", t("ui.risiko.fane.risikoer"),
-        alle.length ? el("p", { class: "muted", text: [
+        alle.length ? nokkeltall([
+          { tall: apne.length, tekst: t("ui.kpi.apne") },
+          { tall: hoye, tekst: t("ui.kpi.hoy_risiko"), tone: hoye ? "stopp" : "" },
+          uten ? { tall: uten, tekst: t("ui.kpi.uten_tiltak") } : null]) : null,
+        alle.length ? el("p", { class: "muted sr-only", text: [
           t(apne.length === 1 ? "ui.risiko.antall_en" : "ui.risiko.antall")
             .replace("{n}", String(apne.length)),
           hoye ? t("ui.risiko.antall_hoy").replace("{n}", String(hoye)) : null,
