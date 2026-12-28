@@ -4035,6 +4035,24 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         from . import regelvakt
         return regelvakt.slett_endepunkt(tjeneste, request)
 
+    # 289: kontaktskjemaet på de offentlige sidene — innsendingen er åpen,
+    # lesingen er plattformeierens.
+    def kontakt_send(request: Request) -> Response:
+        from . import kontakt
+        return kontakt.send_endepunkt(tjeneste, request)
+
+    def pa_plattform_kontakt(request: Request) -> Response:
+        from . import kontakt
+        return kontakt.liste_endepunkt(tjeneste, request)
+
+    def pa_plattform_kontakt_behandlet(request: Request) -> Response:
+        from . import kontakt
+        return kontakt.behandlet_endepunkt(tjeneste, request)
+
+    def pa_plattform_kontakt_slett(request: Request) -> Response:
+        from . import kontakt
+        return kontakt.slett_endepunkt(tjeneste, request)
+
     def pa_plattform_testvarsel(request: Request) -> Response:
         return innstillingsmodul.testvarsel_endepunkt(tjeneste, request)
 
@@ -5185,6 +5203,12 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/innstillinger", pa_plattform_sett_innstillinger,
               methods=["POST"]),
         Route("/v1/registrering/valg", registrering_valg, methods=["GET"]),
+        Route("/v1/kontakt", kontakt_send, methods=["POST"]),
+        Route("/v1/plattform/kontakt", pa_plattform_kontakt, methods=["GET"]),
+        Route("/v1/plattform/kontakt/behandlet",
+              pa_plattform_kontakt_behandlet, methods=["POST"]),
+        Route("/v1/plattform/kontakt/slett", pa_plattform_kontakt_slett,
+              methods=["POST"]),
         Route("/v1/kundevakt", kundevakt_les, methods=["GET"]),
         Route("/v1/kundevakt/sjekk", kundevakt_sjekk, methods=["POST"]),
         Route("/v1/kundevakt/folg", kundevakt_folg, methods=["POST"]),
@@ -5931,6 +5955,12 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("GET",  "/v1/juridisk/{dok:str}"):      None,
     # 236: prøveperioden og bransjene — det forsiden og registreringen viser.
     ("GET",  "/v1/registrering/valg"):       None,
+    # 289: kontaktskjemaet på de offentlige sidene. Innsendingen er åpen
+    # (dørens egne grenser er vernet); lesingen er plattformeierens.
+    ("POST", "/v1/kontakt"):                 None,
+    ("GET",  "/v1/plattform/kontakt"):       "policy:read",
+    ("POST", "/v1/plattform/kontakt/behandlet"): "policy:read",
+    ("POST", "/v1/plattform/kontakt/slett"): "policy:read",
     ("GET",  "/v1/plattform/juridisk"):      "policy:read",
     ("POST", "/v1/plattform/juridisk/{dok:str}/utkast"): "policy:read",
     ("POST", "/v1/plattform/juridisk/{dok:str}/publiser"): "policy:read",

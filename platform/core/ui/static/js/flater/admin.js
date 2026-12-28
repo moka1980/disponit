@@ -8,6 +8,7 @@ import { ApiFeil, UautorisertFeil, erPlattformeier, hentPlattformFirmaer,
          settPliktmal, settPliktfrist, slettPliktfrist,
          settPliktveiledning, hentOppstartssteg, settOppstartssteg,
          sendTestvarsel, hentRegelendringer, settRegelendring,
+         hentKontaktmeldinger, settKontaktBehandlet, slettKontaktmelding,
          slettRegelendring, hentTjenester, hentPlattformvakter, settVaktnokkel, testVaktkilde, settTilskudd, slettTilskudd, hentKi, settKi, testKi, settTjeneste,
          settFirmatjeneste }
   from "../api.js";
@@ -815,6 +816,80 @@ export function regelseksjon(ctx) {
     .then((d) => {
       if (!(d && d.eier === true)) return null;
       return hentRegelendringer().then((x) => tegn(x));
+    })
+    .catch(feil);
+  return boks;
+}
+
+// HENVENDELSER (289). Det besøkende skriver i skjemaet på de offentlige
+// sidene, lander her: ubehandlede først. Eieren svarer selv, på adressen
+// eller nummeret avsenderen oppga, og merker meldingen behandlet.
+export function kontaktseksjon(ctx) {
+  const boks = el("section", { class: "kort", "aria-labelledby": "km-tittel" });
+  boks.hidden = true;
+  const melding = el("p", { class: "melding", role: "status" });
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    melding.textContent = t("ui.plattform.feilet");
+    meldLive(melding.textContent);
+  };
+  const dato = (iso) => {
+    const d = new Date(iso);
+    return Number.isNaN(d.getTime()) ? "" : d.toLocaleString(
+      document.documentElement.lang || "nb",
+      { day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit" });
+  };
+  const tegn = (d, kvittering) => {
+    const alle = d.meldinger || [];
+    const nye = alle.filter((m) => !m.behandlet).length;
+    const kort = alle.map((m) => {
+      const knapp = (nokkel, klasse = "knapp liten") => el("button", {
+        type: "button", class: klasse, text: t(nokkel),
+        "aria-label": `${t(nokkel)}: ${m.navn}` });
+      const merk = knapp(m.behandlet ? "ui.kontakt.aapne_igjen"
+        : "ui.kontakt.behandlet", m.behandlet ? "knapp liten"
+        : "knapp liten primar");
+      const slett = knapp("ui.kontakt.slett", "knapp liten fare");
+      merk.addEventListener("click", () => {
+        merk.disabled = true;
+        settKontaktBehandlet(m.melding_id, !m.behandlet)
+          .then((x) => tegn(x, t(m.behandlet ? "ui.kontakt.aapnet"
+            : "ui.kontakt.merket")))
+          .catch((e) => { merk.disabled = false; feil(e); });
+      });
+      slett.addEventListener("click", () => {
+        slett.disabled = true;
+        slettKontaktmelding(m.melding_id)
+          .then((x) => tegn(x, t("ui.kontakt.slettet")))
+          .catch((e) => { slett.disabled = false; feil(e); });
+      });
+      return el("article", { class: "pk-mal" },
+        el("div", { class: "pk-hode" },
+          el("h3", { text: m.firma ? `${m.navn} · ${m.firma}` : m.navn }),
+          el("span", { class: `merke ${m.behandlet ? "tillat" : "unntak"}`,
+            text: t(m.behandlet ? "ui.kontakt.er_behandlet"
+              : "ui.kontakt.ny") })),
+        el("p", { class: "km-tekst", text: m.melding }),
+        el("p", { class: "muted pk-hjemmel",
+          text: `${t("ui.kontakt.svar_til")}: ${m.svar_til} · ${dato(m.mottatt)}` }),
+        el("div", { class: "knapperad" }, merk, slett));
+    });
+    sett(boks,
+      el("h2", { id: "km-tittel",
+        text: t("ui.kontakt.tittel").replace("{n}", String(nye)) }),
+      el("p", { text: t("ui.kontakt.tekst") }),
+      melding,
+      alle.length ? el("div", { class: "pk-maler" }, ...kort)
+        : el("p", { class: "muted", text: t("ui.kontakt.tom") }));
+    melding.textContent = kvittering || "";
+    if (kvittering) meldLive(kvittering);
+    boks.hidden = false;
+  };
+  erPlattformeier()
+    .then((d) => {
+      if (!(d && d.eier === true)) return null;
+      return hentKontaktmeldinger().then((x) => tegn(x));
     })
     .catch(feil);
   return boks;
@@ -1846,6 +1921,7 @@ export function visAdmin(hoved, ctx = {}) {
     // for: firmaene.
     el("div", { class: "kpi-kort-liste en-kolonne" },
       ...plattformseksjon(ctx),
+      kontaktseksjon(ctx),
       innstillingsseksjon(ctx),
       pliktkatalogseksjon(ctx),
       oppstartseksjon(ctx),

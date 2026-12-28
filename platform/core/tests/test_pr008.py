@@ -1067,6 +1067,9 @@ def test_rutescope_registeret_dekker_alle_ruter():
                        # 236: prøveperioden og bransjene som tilbys —
                        # forsiden viser tallet før noen er logget inn.
                        "/v1/registrering/valg",
+                       # 289: kontaktskjemaet på forsiden. Hvem som helst
+                       # kan skrive til oss; døra har sine egne grenser.
+                       "/v1/kontakt",
                        # 239: kalenderfila hentes av Outlook/Google uten
                        # økt. Credentialet er lenken selv (hash i basen).
                        "/kalender/{fil:str}"}

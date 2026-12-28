@@ -3035,3 +3035,25 @@ label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
   /* Språk og «Logg ut» bor i brukermenyen på bred skjerm. */
   .skall[data-form="side"] .skall-hoyre { display: none; }
 }
+
+/* Hvem står bak, og skjemaet til oss (eier 28/12). */
+.site-kontakt {
+  grid-template-columns: 1fr; gap: var(--sp-6); align-items: start;
+  padding: var(--sp-8); background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+@media (min-width: 861px) {
+  .site-kontakt { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: var(--sp-10); }
+}
+.site-kontakt h2 { margin: 0 0 var(--sp-2); font-size: var(--fs-tittel); font-family: var(--font-serif); font-weight: 600; }
+.site-kontakt-tekst p:not(.site-eyebrow) { margin: 0; color: var(--site-muted); }
+.site-kontakt-skjema { display: grid; gap: var(--sp-3); }
+.site-kontakt-skjema .felt { display: grid; gap: var(--sp-1); }
+.site-kontakt-skjema .felt-inp { max-width: none; width: 100%; }
+.site-kontakt-skjema textarea.felt-inp { resize: vertical; min-height: 7rem; font: inherit; }
+.site-kontakt-note { margin: 0; font-size: var(--fs-sm); }
+.site-kontakt-skjema .knapp { min-height: var(--touch-min); }
+/* Feltet ingen ser: utenfor skjermen, ikke `display: none` (roboter hopper over det). */
+.site-kontakt-felle { position: absolute; left: -999rem; width: 1px; height: 1px; opacity: 0; }
+.km-tekst { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 860px) { .site-kontakt { padding: var(--sp-5); } }

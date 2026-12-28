@@ -2042,6 +2042,11 @@ INSERT INTO _design VALUES
     -- 246: registreringen aapnes i plattformadmin.
     ('FUNCTION', 'plattform_registrering_aapen()',                           'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_registrering_aapen_sett(text,boolean)',          'disponit_plattform_eier'),
+    -- 289: kontaktskjemaet paa de offentlige sidene.
+    ('FUNCTION', 'plattform_kontakt_send(text,text,text,text,text)',         'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_kontaktmeldinger(text)',                         'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_kontakt_behandlet(text,uuid,boolean)',           'disponit_plattform_eier'),
+    ('FUNCTION', 'plattform_kontakt_slett(text,uuid)',                       'disponit_plattform_eier'),
     -- 247: firma under oppstart.
     ('FUNCTION', 'plattform_oppstartssteg_les()',                            'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_oppstartssteg_sett(text,text,text,text,text[],integer,text[],text,text,boolean)', 'disponit_plattform_eier'),
