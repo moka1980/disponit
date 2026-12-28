@@ -73,6 +73,22 @@ def _aapen_tjenestekatalog():
         except Exception:                                 # noqa: BLE001
             # Tabellen finnes ikke akkurat nå (basen bygges opp).
             pass
+        # 246: REGISTRERINGEN ER ÅPEN I TESTBASEN. Ruten nekter når eieren
+        # har den stengt (standarden); portene som registrerer firmaer
+        # skal ikke måtte kjenne bryteren. Sperren har sin egen port
+        # (`test_stengt_registrering_nekter_et_nytt_firma`), og
+        # `test_registreringen_er_stengt_til_eieren_aapner` stenger selv.
+        try:
+            m.rollback()
+            m.execute(
+                "INSERT INTO plattform_innstilling (id, bransjer, endret_av,"
+                " registrering_aapen) VALUES (1, ARRAY['tjenestebedrift',"
+                "'handverk-bygg','netthandel'], 'test:conftest', true)"
+                " ON CONFLICT (id) DO UPDATE SET registrering_aapen = true"
+                " WHERE NOT plattform_innstilling.registrering_aapen")
+            m.commit()
+        except Exception:                                 # noqa: BLE001
+            pass
         finally:
             try:
                 m.close()

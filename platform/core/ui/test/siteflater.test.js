@@ -99,7 +99,11 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   // Eiers vedtak 17/9 (testperiode): innlogging står IKKE i den offentlige
   // menyen — tre lenker (Tjenester er slått inn i Produktet 27/12), ingen
   // av dem til innlogging.
-  assert.equal(app.querySelectorAll(".site-hovednav a").length, 3);
+  // Fire lenker fra 28/12: de tre sidene og «Logg inn» til kundens
+  // innlogging (eier: kunden skal ikke måtte huske adressen).
+  assert.equal(app.querySelectorAll(".site-hovednav a").length, 4);
+  assert.match(app.querySelector(".site-hovednav a[data-cta]")
+    .getAttribute("href"), /side=kunde/);
   assert.ok(![...app.querySelectorAll(".site-hovednav a")]
     .some((a) => /side=innlogging/.test(a.getAttribute("href"))),
     "innlogging står i den offentlige menyen");
@@ -158,12 +162,13 @@ test("Landing: felles innboks — de tre tingene, i ord", async () => {
   // Kundetypen eier pekte ut 20.11.2026: bedrifter på Microsoft 365 som
   // deler én innboks. Seksjonen skal si de tre tingene produktet gjør for
   // dem, og ikke bruke interne ord.
-  window.history.replaceState({}, "", "/");
+  // Seksjonen bor på Produktet fra 28/12 (forsiden ble kortet ned).
+  window.history.replaceState({}, "", "/?side=produkt");
   const app = nyttAppBrett();
   await visInnlogging();
   await vent(() => app.querySelector(".site-felles"));
   const seksjon = app.querySelector(".site-felles");
-  assert.ok(seksjon, "seksjonen om felles innboks mangler på forsiden");
+  assert.ok(seksjon, "seksjonen om felles innboks mangler på Produktet");
   assert.equal(seksjon.querySelector("h2").textContent,
                t("site.felles.tittel"));
   assert.equal(seksjon.getAttribute("aria-labelledby"),
@@ -180,11 +185,10 @@ test("Landing: felles innboks — de tre tingene, i ord", async () => {
   assert.ok(!seksjon.textContent.includes("site.felles."),
             "en tekstnøkkel ble rendret rått");
   assert.ok(!/\bM-\d+\b/.test(seksjon.textContent));
-  // Den står FØR prinsippene: det er kundens situasjon, ikke vår metode.
+  // Den står FØR planen: det som virker i dag, før det som bygges.
   const seksjoner = [...app.querySelectorAll("section")];
   assert.ok(seksjoner.indexOf(seksjon)
-    < seksjoner.indexOf(app.querySelector("#prinsipper-tittel")
-      .closest("section")));
+    < seksjoner.indexOf(app.querySelector("#plan")));
 });
 
 test("Landing: tjenestesiden skiller det som er åpent fra det som bygges", async () => {
@@ -393,8 +397,10 @@ test("Landing: eierens innlogging står på sin egen side, og `kunde` er kundens
     .map((n) => n.getAttribute("value")), ["/?visning=admin&sprak=nb"]);
   assert.ok(app.textContent.includes(NB["site.login.admin_tittel"]));
   assert.ok(!app.textContent.includes(NB["site.login.kunde_tittel"]));
-  // «Sikkerhet» står sist i menyen, men er ikke knappen: bare «Logg inn» er det.
-  assert.equal(app.querySelector(".site-hovednav a[data-cta]"), null);
+  // Bare «Logg inn» er knapp i menyen, og den går til KUNDENS innlogging —
+  // også herfra.
+  assert.match(app.querySelector(".site-hovednav a[data-cta]")
+    .getAttribute("href"), /side=kunde/);
   window.history.replaceState({}, "", "/?side=kunde");
   app = nyttAppBrett();
   await visInnlogging();

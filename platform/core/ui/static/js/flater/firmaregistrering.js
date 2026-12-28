@@ -198,6 +198,13 @@ export function visFirmaregistrering(hoved, ctx) {
   // prøveperiodens lengde står i undertittelen. Svarer ikke serveren, står
   // alle tre — den dømmer uansett ved innsending.
   hentRegistreringsvalg().then((d) => {
+    // STENGT REGISTRERING (246, håndhevet av ruten fra 28/12): skjemaet
+    // byttes mot én setning. Den som er invitert, bruker lenken hun fikk.
+    if (d && d.registrering_aapen === false) {
+      sett(skjema, el("p", { class: "banner info", role: "status",
+        text: t("ui.firmareg.stengt") }));
+      return;
+    }
     const tilbys = Array.isArray(d && d.bransjer) ? d.bransjer : null;
     if (tilbys && tilbys.length) {
       for (const o of [...valg.options]) {

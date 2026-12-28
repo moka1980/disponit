@@ -36,15 +36,16 @@ def ren_innstilling():
     from db.pg import koble
     m = koble(MIGRATOR_DSN)
     try:
-        rad = m.execute("SELECT prove_dogn, bransjer, endret, endret_av"
+        rad = m.execute("SELECT prove_dogn, bransjer, endret, endret_av,"
+                        " registrering_aapen"
                         " FROM plattform_innstilling WHERE id = 1").fetchone()
         m.rollback()
         yield
         m.execute("DELETE FROM plattform_innstilling")
         if rad is not None:
             m.execute("INSERT INTO plattform_innstilling (id, prove_dogn,"
-                      " bransjer, endret, endret_av) VALUES (1,%s,%s,%s,%s)",
-                      rad)
+                      " bransjer, endret, endret_av, registrering_aapen)"
+                      " VALUES (1,%s,%s,%s,%s,%s)", rad)
         m.commit()
     finally:
         m.close()
@@ -162,6 +163,15 @@ def test_formen_holdes_i_ruten_og_i_basen(klient, ren_innstilling):
 
 @pg
 def test_registreringen_er_stengt_til_eieren_aapner(klient, ren_innstilling):
+    # Testbasen holder registreringen åpen (conftest); her måles bryteren
+    # fra stengt, som er migrasjonens standard.
+    from db.pg import koble
+    m = koble(MIGRATOR_DSN)
+    try:
+        m.execute("UPDATE plattform_innstilling SET registrering_aapen = false")
+        m.commit()
+    finally:
+        m.close()
     assert klient.get("/v1/registrering/valg").json()[
         "registrering_aapen"] is False
     c, h = _okt("innst-aapner", True)
