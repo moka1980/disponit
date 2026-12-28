@@ -682,9 +682,10 @@ test("Landing: språkvalget følger navigasjonen når lagring er nektet", async 
     assert.ok(lenker.length >= 7, "for få offentlige lenker til å måle noe");
     // Måler selektoren heroen i det hele tatt? Forsvinner handlingene ut av
     // settet, står løkka under igjen og påstår om alt UNNTATT dem.
-    // Én handling i testperioden (produktet); «prøv»-knappen står ikke i
-    // flaten før REGISTRERING_AAPEN flippes.
-    assert.equal(app.querySelectorAll(".site-home-handlinger a").length, 1,
+    // To handlinger i testperioden: produktet (primær) og tekstlenka til
+    // Sikkerhet (28/12). «Prøv»-knappen står ikke i flaten før
+    // REGISTRERING_AAPEN flippes.
+    assert.equal(app.querySelectorAll(".site-home-handlinger a").length, 2,
       "heroens handlinger er ikke med i det språkleddet måles på");
     for (const a of lenker) {
       assert.equal(new URL(a.getAttribute("href"), "https://x.test")

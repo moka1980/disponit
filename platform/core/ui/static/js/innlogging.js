@@ -3,7 +3,7 @@
 // prøvd å følge 303-redirecten til IdP-en gjennom CORS og feilet stille.
 // provider_id kommer fra /ui/oppsett.json (deploy-satt per arbeidsområde),
 // aldri hardkodet i klienten.
-import { el, sett } from "./dom.js";
+import { el, sett, ikon } from "./dom.js";
 import { t, sprak, lagreSprak, hentI18n } from "./i18n.js";
 import { hentJson, hentRegistreringsvalg } from "./api.js";
 import { Feiltilstand, lokaliserSkiplenke } from "./komponenter.js";
@@ -397,6 +397,10 @@ export const MER = [
   { id: "hverdag", tjenester: ["ansatte", "moter", "maler"] },
   { id: "trygghet", tjenester: ["avvik", "risiko", "personvern", "beredskap"] },
 ];
+// Ett ikon per overskrift, det samme på forsiden som i kundens meny.
+const GRUPPEIKON = { frister: "frister", kunder: "samtale",
+  penger: "kvittering", hverdag: "folk", trygghet: "vakt" };
+
 function merSeksjon() {
   return el("section", { class: "site-section site-prinsipper",
     "aria-labelledby": "mer-tittel" },
@@ -406,8 +410,11 @@ function merSeksjon() {
     el("p", { class: "site-tilbud-ingress", text: t("site.mer.ingress") }),
     MER.map((gruppe) =>
       el("div", { class: "site-mer-gruppe" },
-        el("h3", { class: "site-mer-gruppenavn",
-          text: t(`ui.nav.gruppe.${gruppe.id}`) }),
+        el("div", { class: "site-mer-hode" },
+          el("span", { class: "site-mer-ikon", "aria-hidden": "true" },
+            ikon(GRUPPEIKON[gruppe.id], { storrelse: 22 })),
+          el("h3", { class: "site-mer-gruppenavn",
+            text: t(`ui.nav.gruppe.${gruppe.id}`) })),
         el("div", { class: "site-prinsipp-grid" },
           gruppe.tjenester.map((n) =>
             el("article", { class: "site-prinsipp" },
@@ -439,27 +446,33 @@ function hjemSide() {
           REGISTRERING_AAPEN
             ? el("a", { class: "site-tekstlenke", href: offentligUrl("produkt"),
                 text: t("site.home.cta") })
-            : null)),
-      // HELE PAKKEN ØVERST (eier 27/12): alle tjenestene er åpne for
-      // kundene, så toppen sier det de får under hver av overskriftene i
-      // menyen. Fristvakten er den første gruppen, ikke hele budskapet;
-      // `fristvaktSeksjon` rett under forklarer den for seg.
-      el("aside", { class: "site-kontrollbevis",
-        "aria-label": t("site.home.pakke.tittel") },
-        el("p", { class: "site-kontrollbevis-label", text: t("site.home.pakke.label") }),
-        el("h2", { text: t("site.home.pakke.tittel") }),
-        el("ol", { class: "site-kontrollflyt" },
-          /* Nummer, tittel og tekst er tre SØSKEN, ikke to: raden er et grid
-             med tre kolonner, og bare direkte barn blir grid-elementer
-             (Codex P2). Mobilregelen `.site-kontrollflyt li p
-             { grid-column: 2 }` regner også med at avsnittet er et
-             grid-element. */
-          ["frister", "kunder", "penger", "hverdag", "trygghet"].map((gruppe, indeks) =>
-            el("li", {},
-              el("span", { class: "site-kontrollflyt-nr", "aria-hidden": "true",
-                text: String(indeks + 1).padStart(2, "0") }),
-              el("strong", { text: t(`site.home.pakke.${gruppe}.tittel`) }),
-              el("p", { text: t(`site.home.pakke.${gruppe}.tekst`) })))))),
+            : el("a", { class: "site-tekstlenke", href: offentligUrl("sikkerhet"),
+                text: t("site.home.cta_sikkerhet") }))),
+      // TOPPEN VISER PRODUKTET (eier 28/12: «profesjonell side»): et
+      // skjermbilde av kundens oversikt i en vindusramme, med oppdiktede
+      // data. Ett bilde per språk.
+      el("figure", { class: "site-hero-bilde" },
+        el("div", { class: "site-hero-ramme" },
+          el("span", { class: "site-hero-prikker", "aria-hidden": "true" },
+            el("i"), el("i"), el("i")),
+          el("img", { alt: t("site.home.hero_alt"),
+            src: `/ui/bilder/hero-oversikt-${sprak()}.webp`,
+            width: "1920", height: "1200" })),
+        el("figcaption", { text: t("site.vis.note") }))),
+    // HELE PAKKEN RETT UNDER TOPPEN (eier 27/12): fristene og menyens fire
+    // overskrifter, hver med sitt ikon. Ikon, tittel og tekst er tre
+    // SØSKEN — raden er et grid, og bare direkte barn blir grid-elementer.
+    el("aside", { class: "site-kontrollbevis",
+      "aria-label": t("site.home.pakke.tittel") },
+      el("p", { class: "site-kontrollbevis-label", text: t("site.home.pakke.label") }),
+      el("h2", { text: t("site.home.pakke.tittel") }),
+      el("ol", { class: "site-kontrollflyt" },
+        ["frister", "kunder", "penger", "hverdag", "trygghet"].map((gruppe) =>
+          el("li", {},
+            el("span", { class: "site-kontrollflyt-nr", "aria-hidden": "true" },
+              ikon(GRUPPEIKON[gruppe], { storrelse: 22 })),
+            el("strong", { text: t(`site.home.pakke.${gruppe}.tittel`) }),
+            el("p", { text: t(`site.home.pakke.${gruppe}.tekst`) }))))),
     fristvaktSeksjon(),
     merSeksjon(),
     el("section", { class: "site-driftstatus", "aria-labelledby": "driftstatus-tittel" },

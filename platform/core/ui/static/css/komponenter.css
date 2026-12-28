@@ -2749,3 +2749,112 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
   }
 }
+
+/* --- OFFENTLIG FLATE, PROFESJONELL FORM (eier 28/12) --------------------
+   Toppen er et mørkt felt i full bredde med produktet i en vindusramme.
+   Under står pakken som fem ikonkort, tjenestene samlet per overskrift,
+   og en mørk avslutning. Fargene er designsystemets egne. */
+.site-shell { gap: var(--sp-12); }
+.site-home-hero {
+  background: var(--ink); color: var(--card);
+  box-shadow: 0 0 0 100vmax var(--ink); clip-path: inset(0 -100vmax);
+  margin-top: calc(-1 * var(--sp-8));
+  padding: var(--sp-12) 0;
+}
+.site-home-hero .site-eyebrow { color: var(--info-bg); }
+.site-home-hero h1 { color: var(--card); }
+.site-home-hero .site-home-ingress { color: color-mix(in srgb, var(--card) 82%, transparent); }
+.site-home-hero .site-home-handlinger .primar {
+  background: var(--card); border-color: var(--card); color: var(--ink);
+}
+.site-home-hero .site-home-handlinger .primar:hover {
+  background: var(--info-bg); border-color: var(--info-bg); color: var(--ink);
+}
+.site-home-hero .site-tekstlenke { color: var(--card); }
+.site-home-hero .site-tekstlenke:hover { color: var(--info-bg); }
+.site-home-hero :focus-visible { outline-color: var(--card); }
+.site-hero-bilde { margin: 0; min-width: 0; }
+.site-hero-ramme {
+  background: var(--card); border-radius: var(--radius-lg); overflow: hidden;
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--ink) 55%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--card) 18%, transparent);
+}
+.site-hero-prikker {
+  display: flex; gap: 6px; padding: var(--sp-3) var(--sp-4);
+  background: var(--flate); border-bottom: 1px solid var(--line);
+}
+.site-hero-prikker i {
+  width: 10px; height: 10px; border-radius: 50%; background: var(--line-sterk);
+}
+.site-hero-ramme img { display: block; width: 100%; height: auto; }
+.site-hero-bilde figcaption {
+  margin-top: var(--sp-3); font-size: var(--fs-xs);
+  color: color-mix(in srgb, var(--card) 65%, transparent);
+}
+@media (min-width: 861px) {
+  .site-home-hero { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--sp-10); }
+}
+
+/* Pakken: fem ikonkort på rad, overskriften midtstilt over. */
+.site-kontrollbevis {
+  background: none; border: 0; box-shadow: none; padding: 0;
+  justify-items: center; text-align: center; gap: var(--sp-2);
+}
+.site-kontrollbevis h2 { margin-bottom: var(--sp-6); }
+.site-kontrollflyt {
+  width: 100%; gap: var(--sp-4); text-align: left;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+}
+.site-kontrollflyt li {
+  grid-template-columns: 1fr; grid-template-rows: auto; gap: var(--sp-2);
+  align-content: start;
+  padding: var(--sp-5); background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.site-kontrollflyt li:not(:last-child)::before { content: none; }
+.site-kontrollflyt-nr {
+  grid-row: auto; width: 2.75rem; height: 2.75rem; border-radius: var(--radius);
+}
+.site-kontrollflyt strong { line-height: 1.3; margin-top: var(--sp-2); }
+.site-kontrollflyt p { font-size: var(--fs-sm); }
+
+/* Tjenestene samlet per overskrift: ett kort per gruppe, rader inni. */
+[aria-labelledby="mer-tittel"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); column-gap: var(--sp-5); }
+[aria-labelledby="mer-tittel"] > :not(.site-mer-gruppe) { grid-column: 1 / -1; }
+.site-mer-gruppe {
+  align-content: start; gap: 0; padding: var(--sp-5) var(--sp-6);
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.site-mer-hode { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.site-mer-ikon {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  border-radius: var(--radius); background: var(--info-bg); color: var(--info);
+}
+.site-mer-gruppenavn { color: var(--ink); font-size: var(--fs-tittel); font-family: var(--font-serif); }
+.site-mer-gruppe .site-prinsipp-grid { grid-template-columns: 1fr; gap: 0; }
+.site-mer-gruppe .site-prinsipp {
+  padding: var(--sp-3) 0; background: none; border: 0;
+  border-top: 1px solid var(--line);
+}
+.site-mer-gruppe .site-prinsipp-grid > .site-prinsipp { border-radius: 0; }
+.site-mer-gruppe .site-prinsipp h4 { margin-bottom: var(--sp-1); font-size: var(--fs-base); }
+.site-mer-gruppe .site-prinsipp p { font-size: var(--fs-sm); }
+
+/* Kortene får litt løft når pekeren er over dem. */
+.site-prinsipp-grid > .site-prinsipp { border-radius: var(--radius-lg); transition: box-shadow var(--fart) ease, border-color var(--fart) ease; }
+.site-prinsipp-grid > .site-prinsipp:hover { box-shadow: var(--skygge); }
+.site-mer-gruppe .site-prinsipp:hover { box-shadow: none; }
+
+/* Avslutningen: mørkt felt, én knapp. */
+.site-bunn-cta { background: var(--ink); color: var(--card); padding: var(--sp-10); }
+.site-bunn-cta h2 { color: var(--card); }
+.site-bunn-cta .site-eyebrow { color: var(--info-bg); }
+.site-bunn-cta .knapp.primar { background: var(--card); border-color: var(--card); color: var(--ink); }
+.site-bunn-cta .knapp.primar:hover { background: var(--info-bg); border-color: var(--info-bg); }
+.site-bunn-cta :focus-visible { outline-color: var(--card); }
+@media (max-width: 860px) {
+  .site-home-hero { padding: var(--sp-8) 0; margin-top: calc(-1 * var(--sp-4)); }
+  .site-shell { gap: var(--sp-10); }
+  .site-bunn-cta { padding: var(--sp-6); }
+}

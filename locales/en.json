@@ -154,6 +154,8 @@
   "site.hero.tilbud": "Disponit is being built to handle the routine work of your business: payments within approval limits, invoicing and reminders, reconciliation and settlement, deadlines and renewals, follow-up with customers and suppliers, recurring reports, automatic checks against regulations, and key figures computed from actual decisions. The principle is fixed: every action is measured against your policy before it happens — if it is within bounds it is carried out; if not, it is stopped and placed with you.",
   "site.hero.tittel": "Disponit does the work in your business — within authority you set yourself.",
   "site.home.cta": "See what you get",
+  "site.home.hero_alt": "The customer overview in Disponit: what is waiting, and the next deadlines.",
+  "site.home.cta_sikkerhet": "How we protect your data",
   "site.home.cta_prov": "Try it free for {n} days",
   "site.home.pakke.label": "All in one sign-in",
   "site.home.pakke.tittel": "What you get",
