@@ -242,7 +242,7 @@ export function byttFirma(firma, providerId, retursti = "/") {
 export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
                           brukerId, epost, roller, moduler, varsler, oppdatert,
                           firmaer, providerId, paaFirma, renMeny = false,
-                          paaSprak, paaLoggUt } = {}) {
+                          paaSprak, paaLoggUt, hent = null } = {}) {
   // FIRMAVELGEREN vises bare for den som HAR mer enn ett firma, og bare når
   // vi vet hvilken leverandør byttet skal gjennom. Den erstatter da
   // tenantbrikken: «hvor er jeg» og «hvor kan jeg gå» er samme kontroll.
@@ -469,6 +469,38 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     .filter((r) => !r.modulflate && (!r.skjult || r.under))
     .map((r) => ({ nokkel: r.nokkel, navn: t(r.navn || `ui.nav.${r.nokkel}`),
       hva: t(`ui.start.${r.nokkel}`, "") }));
+  // SØK I DATA (eier 28/12): søket finner også det som ligger PÅ sidene —
+  // en kunde, en faktura, et tilbud, en jobb. Listene hentes én gang, når
+  // hun har skrevet to tegn, og bare fra sidene hun har i menyen. Et treff
+  // går til siden posten står på. Feiler en henting, mangler bare de
+  // treffene. `hent` er `hentJson`, gitt inn av den som bygger skallet.
+  const DATAKILDER = [
+    ["kundetilbud", "/v1/kundetilbud", (d) => (d.tilbud || []).map((x) =>
+      [t("ui.sok.tilbud").replace("{nr}", x.nummer ?? ""), x.kunde_navn, x.tittel])],
+    ["utestaende", "/v1/utestaende", (d) => (d.fakturaer || []).map((x) =>
+      [t("ui.sok.faktura").replace("{nr}", x.fakturanr ?? ""), x.kunde_navn])],
+    ["jobber", "/v1/jobber", (d) => (d.jobber || []).map((x) => [x.navn, x.kunde])],
+    ["ansatte", "/v1/ansatte", (d) => (d.ansatte || []).map((x) =>
+      [x.navn, x.stilling])],
+    ["kundevakt", "/v1/kundevakt", (d) => (d.motparter || []).map((x) =>
+      [x.navn, x.orgnummer])],
+    ["avtaler", "/v1/lisens", (d) => (d.lisenser || []).map((x) => [x.navn])],
+  ];
+  let sokdata = null;
+  const hentSokdata = (ferdig) => {
+    if (sokdata || typeof hent !== "function") return;
+    sokdata = [];
+    for (const [nokkel, sti, rader] of DATAKILDER) {
+      if (!ruter.some((r) => r.nokkel === nokkel)) continue;
+      Promise.resolve().then(() => hent(sti)).then((d) => {
+        for (const deler of rader(d || {})) {
+          const navn = deler.filter(Boolean).join(" · ");
+          if (navn) sokdata.push({ nokkel, navn, hva: t(`ui.nav.${nokkel}`) });
+        }
+        ferdig();
+      }).catch(() => { /* uten tilgang eller uten svar: ingen treff herfra */ });
+    }
+  };
   let sokAapen = null;
   const aapneSok = () => {
     if (sokAapen) return;
@@ -495,11 +527,15 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     const tegn = () => {
       const q = felt.value.trim().toLocaleLowerCase(sprak());
       const alle = sokbare();
+      if (q.length >= 2) hentSokdata(() => { if (sokAapen) tegn(); });
       // Treff i navnet står foran treff i forklaringen.
       treff = !q ? alle : [
         ...alle.filter((s) => s.navn.toLocaleLowerCase(sprak()).includes(q)),
         ...alle.filter((s) => !s.navn.toLocaleLowerCase(sprak()).includes(q)
-          && s.hva.toLocaleLowerCase(sprak()).includes(q))];
+          && s.hva.toLocaleLowerCase(sprak()).includes(q)),
+        // Postene står etter sidene, høyst åtte.
+        ...(q.length >= 2 ? (sokdata || []).filter((s) =>
+          s.navn.toLocaleLowerCase(sprak()).includes(q)).slice(0, 8) : [])];
       valgt = 0;
       sett(liste, ...treff.map((s, i) => {
         const li = el("li", { id: `sok-t-${i}`, role: "option", class: "sok-rad" },

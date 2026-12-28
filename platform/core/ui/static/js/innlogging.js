@@ -699,10 +699,16 @@ function settDokumenttittel(side) {
 }
 
 function offentligBunn() {
+  // BUNNEN HAR DE SAMME TRE SIDENE SOM TOPPEN (28/12), og året.
   return el("footer", { class: "site-footer" },
-    el("strong", { text: t("app.navn", "Disponit") }),
-    el("p", { text: t("site.footer.tekst") }),
-    el("a", { href: offentligUrl("sikkerhet"), text: t("site.nav.sikkerhet") }));
+    el("div", { class: "site-footer-merke" },
+      el("strong", { text: t("app.navn", "Disponit") }),
+      el("p", { text: t("site.footer.tekst") })),
+    el("nav", { class: "site-footer-nav", "aria-label": t("site.footer.nav") },
+      OFFENTLIGE_LENKER.map((n) => el("a", { href: offentligUrl(n),
+        text: t(`site.nav.${n}`) }))),
+    el("p", { class: "site-footer-aar",
+      text: `© ${new Date().getFullYear()} ${t("app.navn", "Disponit")}` }));
 }
 
 // `gjelderFortsatt` er kallerens rett til å tegne, målt ETTER ventepunktet

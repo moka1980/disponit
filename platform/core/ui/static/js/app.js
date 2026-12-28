@@ -341,7 +341,7 @@ function visApp(sesjon, utrulling = {}, opsjoner = {}) {
     moduler: tildelteModuler,
     firmaer: sesjon.firmaer, providerId: sesjon.provider_id,
     renMeny: harRenMeny(sesjon),
-    paaSprak: byttSprak, paaLoggUt: bekreftLoggUt,
+    paaSprak: byttSprak, paaLoggUt: bekreftLoggUt, hent: hentJson,
   });
   sett(app, skall.rot);
   app.setAttribute("aria-busy", "false");

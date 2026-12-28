@@ -753,6 +753,46 @@ test("søk: Ctrl+K finner en side på navn eller forklaring, og Enter går dit",
   s.rot.remove();
 });
 
+// SØK I DATA (eier 28/12): to tegn henter listene fra sidene hun har i
+// menyen, og et treff på en post går til siden posten står på. En kilde
+// som feiler, tar ikke de andre med seg, og sider hun ikke har, spørres
+// aldri.
+test("søk: finner en faktura og et tilbud, og går til siden de står på", async () => {
+  nyttBrett();
+  const spurt = [];
+  const hent = (sti) => {
+    spurt.push(sti);
+    if (sti === "/v1/utestaende") {
+      return Promise.resolve({ fakturaer: [
+        { fakturanr: "1042", kunde_navn: "Kari Nordmann" }] });
+    }
+    if (sti === "/v1/kundetilbud") return Promise.reject(new Error("403"));
+    return Promise.resolve({});
+  };
+  const s = AppShell({ tenant: "Bjørkli", sprak: "nb", aktiv: "oversikt",
+    ruter: [{ nokkel: "oversikt" }, { nokkel: "kundetilbud", gruppe: "kunder" },
+      { nokkel: "utestaende", gruppe: "penger" }], renMeny: true, hent });
+  document.body.append(s.rot);
+  s.rot.querySelector(".skall-finn").click();
+  const felt = document.getElementById("sok-felt");
+  const rader = () => [...document.querySelectorAll("#sok-treff [role=option]")]
+    .map((li) => li.querySelector(".sok-navn").textContent);
+  felt.value = "k";
+  felt.dispatchEvent(new window.Event("input", { bubbles: true }));
+  assert.deepEqual(spurt, [], "ett tegn hentet data");
+  felt.value = "kari";
+  felt.dispatchEvent(new window.Event("input", { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(spurt.sort(), ["/v1/kundetilbud", "/v1/utestaende"],
+    "søket spurte sider hun ikke har, eller spurte flere ganger");
+  assert.deepEqual(rader(), [`${t("ui.sok.faktura").replace("{nr}", "1042")} · Kari Nordmann`]);
+  felt.dispatchEvent(new window.KeyboardEvent("keydown",
+    { key: "Enter", bubbles: true, cancelable: true }));
+  assert.equal(window.location.hash, "#/utestaende");
+  window.location.hash = "";
+  s.rot.remove();
+});
+
 test("søk: uten kundens meny finnes verken knapp eller snarvei", () => {
   nyttBrett();
   const s = AppShell({ tenant: "Bjørkli", sprak: "nb", aktiv: "oversikt",
