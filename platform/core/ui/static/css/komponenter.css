@@ -3035,3 +3035,17 @@ label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
   /* Språk og «Logg ut» bor i brukermenyen på bred skjerm. */
   .skall[data-form="side"] .skall-hoyre { display: none; }
 }
+
+/* Hvem står bak, og hvor man skriver (eier 28/12). */
+.site-kontakt {
+  grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--sp-6);
+  padding: var(--sp-8); background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.site-kontakt h2 { margin: 0 0 var(--sp-2); font-size: var(--fs-tittel); font-family: var(--font-serif); font-weight: 600; }
+.site-kontakt p:not(.site-eyebrow) { margin: 0; color: var(--site-muted); max-width: var(--maks-ingress); }
+.site-kontakt .knapp { min-height: var(--touch-min); display: inline-flex; align-items: center; text-decoration: none; white-space: nowrap; }
+@media (max-width: 860px) {
+  .site-kontakt { grid-template-columns: 1fr; padding: var(--sp-6); }
+  .site-kontakt .knapp { justify-content: center; white-space: normal; overflow-wrap: anywhere; }
+}

@@ -461,6 +461,22 @@ function slikSerDetUt() {
           el("i"), el("i"), el("i")), bilde)));
 }
 
+// HVEM STÅR BAK, OG HVOR MAN SKRIVER (eier 28/12: «eliassi@gmail.com og jeg
+// selv står bak disponit»). En besøkende som vil vite mer, hadde ingen vei
+// videre. Adressen er eierens egen og står her etter hans ord; den hører
+// hjemme i Plattform → Innstillinger når den skal kunne byttes uten kode.
+export const KONTAKT_EPOST = "eliassi@gmail.com";
+function kontaktSeksjon() {
+  return el("section", { class: "site-section site-kontakt",
+    "aria-labelledby": "kontakt-tittel" },
+    el("div", {},
+      el("p", { class: "site-eyebrow", text: t("site.kontakt.kicker") }),
+      el("h2", { id: "kontakt-tittel", text: t("site.kontakt.tittel") }),
+      el("p", { text: t("site.kontakt.tekst") })),
+    el("a", { class: "knapp", href: `mailto:${KONTAKT_EPOST}`,
+      text: t("site.kontakt.knapp").replace("{epost}", KONTAKT_EPOST) }));
+}
+
 function hjemSide() {
   return [
     el("section", { class: "site-home-hero" },
@@ -521,6 +537,7 @@ function hjemSide() {
         el("h2", { id: "driftstatus-tittel", text: t("site.home.status.tittel") }),
         el("p", { text: t(heroTekstNokkel()) }))),
     tilbudseksjon(),
+    kontaktSeksjon(),
     el("section", { class: "site-bunn-cta" },
       el("div", {}, el("p", { class: "site-eyebrow", text: t("site.cta.kicker") }),
         el("h2", { text: t("site.cta.tittel") })),
@@ -583,6 +600,7 @@ function produktSide() {
     // står etter alt som kan brukes i dag.
     katalogseksjon(),
     svarseksjon(),
+    kontaktSeksjon(),
   ];
 }
 
