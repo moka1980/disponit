@@ -71,6 +71,7 @@ export const IKONSTIER = {
   varseltrekant: "M12 4l9 16H3zM12 10v4M12 17h.01",
   puls: "M3 12h4l3-7 4 14 3-7h4",
   laas: "M6 11h12v9H6zM9 11V8a3 3 0 0 1 6 0v3",
+  sok: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4",
   telefon: "M6 3h4l1 5-2 1a12 12 0 0 0 6 6l1-2 5 1v4a2 2 0 0 1-2 2C10 21 3 14 3 5a2 2 0 0 1 2-2z",
 };
 
@@ -78,6 +79,7 @@ export const IKONSTIER = {
 // ikke noe ikon — menyen virker like fullt.
 export const MENYIKON = {
   oversikt: "oversikt", lovfrister: "frister", varsler: "varsler", firma: "firma",
+  kundeadmin: "firma",
   kundevakt: "oye", epost: "brev", kundeservice: "samtale", kundetilbud: "dokument",
   jobber: "koffert", utestaende: "kvittering", pengeflyt: "kurve", kontosjekk: "hake",
   avtaler: "avtale", ansatte: "folk", moter: "mote", brevmaler: "mal",

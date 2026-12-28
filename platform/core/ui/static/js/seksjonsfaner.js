@@ -85,7 +85,13 @@ export function seksjonsfaner(hoved) {
     // fyller den) er samme emne for brukeren; fanen viser begge.
     const titler = [...new Set(perSeksjon)];
     let aktiv = valgt.get(liste);
-    if (!titler.includes(aktiv)) aktiv = titler[0];
+    // En flate kan si hvilken fane som skal stå framme FØRSTE gang
+    // (`data-startfane="ja"`): Kundevakt åpner på firmaene hun følger,
+    // ikke på et tomt skjema. Valget hun selv gjør etterpå, vinner.
+    if (!titler.includes(aktiv)) {
+      const start = seksjoner.findIndex((s) => s.dataset.startfane === "ja");
+      aktiv = start >= 0 ? perSeksjon[start] : titler[0];
+    }
     valgt.set(liste, aktiv);
 
     const merke = `seksjonsfaner${++teller}`;

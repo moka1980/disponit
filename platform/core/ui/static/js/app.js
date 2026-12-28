@@ -341,9 +341,16 @@ function visApp(sesjon, utrulling = {}, opsjoner = {}) {
     moduler: tildelteModuler,
     firmaer: sesjon.firmaer, providerId: sesjon.provider_id,
     renMeny: harRenMeny(sesjon),
-    paaSprak: byttSprak, paaLoggUt: bekreftLoggUt,
+    paaSprak: byttSprak, paaLoggUt: bekreftLoggUt, hent: hentJson,
   });
   sett(app, skall.rot);
+  // Firmaets navn under merket, i stedet for det tekniske kortnavnet.
+  // Bare administratoren kan lese det; for andre står kortnavnet som før.
+  if (harRenMeny(sesjon) && (sesjon.scopes || []).includes("firma:avslutt")) {
+    hentJson("/v1/firma/identitet").then((d) => {
+      if (aktivRuter === klientruter) skall.settFirmanavn(d && d.navn);
+    }).catch(() => { /* navnet er pynt: uten svar står kortnavnet */ });
+  }
   app.setAttribute("aria-busy", "false");
   document.documentElement.setAttribute("data-visning", "app");
   sikreLiveRegion();

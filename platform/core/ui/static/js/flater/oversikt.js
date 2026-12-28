@@ -13,7 +13,7 @@
 // laster DEN blokken på nytt.
 //
 // Tidssonen er UTC fra serveren; visning lokaliseres av Tidspunkt.
-import { el, sett } from "../dom.js";
+import { el, sett, ikon, MENYIKON } from "../dom.js";
 import { t } from "../i18n.js";
 import { hentJson, brukAnbefalteGrenser, nyIdempotensnokkel, UautorisertFeil,
          IngenTilgangFeil, opprettInvitasjon } from "../api.js";
@@ -740,16 +740,93 @@ function kortstatus(n, ctx) {
 // firmaet HAR; denne bolken sier hva som VENTER — bare det, ett tall per
 // kort, i menyens rekkefølge. Er ingenting ventende, sier den det i én
 // setning. Hvert kort er én lenke rett til siden.
+function sideikon(n, storrelse = 20) {
+  return MENYIKON[n]
+    ? el("span", { class: "start-ikon" }, ikon(MENYIKON[n], { storrelse }))
+    : el("span", { class: "start-ikon" });
+}
+
 function idagKort(n, x) {
   const mal = t(x.tekst);
   const medTall = mal.startsWith("{n} ");
   const tall = String(x.n ?? x.antall);
+  // ÉN RAD, ÉN KNAPP (eier 28/12: «profesjonell side»): hva det gjelder,
+  // hvor mye som venter, og veien dit — hele raden er lenken.
   return el("li", { "data-side": n },
     el("a", { class: "idag-kort", href: `#/${n}` },
-      el("span", { class: "idag-hvor", text: t(`ui.nav.${n}`) }),
-      medTall ? el("strong", { class: "idag-tall", text: tall }) : null,
-      el("span", { class: "idag-hva",
-        text: medTall ? mal.slice(4) : mal.replace("{n}", tall) })));
+      sideikon(n),
+      el("span", { class: "idag-tekst" },
+        el("span", { class: "idag-hvor", text: t(`ui.nav.${n}`) }),
+        el("span", { class: "idag-linje" },
+          medTall ? el("strong", { class: "idag-tall", text: tall }) : null,
+          medTall ? " " : null,
+          el("span", { class: "idag-hva",
+            text: medTall ? mal.slice(4) : mal.replace("{n}", tall) }))),
+      el("span", { class: "idag-gaa", "aria-hidden": "true",
+        text: t("ui.start.aapne") })));
+}
+
+// FRISTENE I EN EGEN KOLONNE (28/12). De fire neste lovpålagte fristene
+// som en liten kalender: dag og måned til venstre, hva det er og hvor
+// lenge til. Forfalte står først og er røde. Har firmaet ikke satt opp
+// fristene, er panelet veien dit. Feiler hentingen, står panelet tomt.
+function fristpanel(hoved, ctx) {
+  const rot = el("section", { class: "start-frister", hidden: "",
+    "aria-labelledby": "start-frister-t" });
+  if (!(ctx.scopes || []).includes("decisions:read")) return rot;
+  if (!harTjeneste(ctx, "lovfrister")) return rot;
+  const minRute = visningsToken(hoved);
+  const hode = el("h2", { id: "start-frister-t",
+    text: t("ui.start.frister") });
+  const alle = () => el("a", { class: "lenkeknapp", href: "#/lovfrister",
+    text: t("ui.dashbord.frist.se_alle") });
+  hentJson("/v1/lovfrister").then((d) => {
+    if (!erGjeldendeVisning(hoved, minRute)) return;
+    rot.hidden = false;
+    if (!d.profil) {
+      sett(rot, hode,
+        el("p", { class: "muted", text: t("ui.dashbord.frist.start") }),
+        el("a", { class: "lenkeknapp", href: "#/lovfrister",
+          text: t("ui.dashbord.frist.start_knapp") }));
+      return;
+    }
+    const naa = new Date();
+    const dager = (iso) => {
+      const [a, m, dd] = iso.slice(0, 10).split("-").map(Number);
+      return Math.round((Date.UTC(a, m - 1, dd) - Date.UTC(naa.getFullYear(),
+        naa.getMonth(), naa.getDate())) / 86400000);
+    };
+    const aapne = (d.frister || []).filter((f) => f.status === "apen")
+      .sort((a, b) => a.frist.localeCompare(b.frist)).slice(0, 4);
+    if (!aapne.length) {
+      sett(rot, hode,
+        el("p", { class: "muted", text: t("ui.lovfrister.ingen_neste") }),
+        alle());
+      return;
+    }
+    const sprak = document.documentElement.lang || "nb";
+    const rader = aapne.map((f) => {
+      const n = dager(f.frist);
+      const [a, m, dd] = f.frist.slice(0, 10).split("-").map(Number);
+      const mnd = new Date(Date.UTC(a, m - 1, dd)).toLocaleDateString(sprak,
+        { month: "short", timeZone: "UTC" }).replace(".", "");
+      const naar = n < 0 ? t("ui.start.frist_forfalt")
+        : n === 0 ? t("ui.start.frist_idag")
+          : n === 1 ? t("ui.start.frist_imorgen")
+            : t("ui.start.frist_om").replace("{n}", String(n));
+      return el("li", { class: n < 0 ? "start-frist forfalt" : "start-frist" },
+        el("span", { class: "start-frist-dato", "aria-hidden": "true" },
+          el("strong", { text: String(dd) }), el("span", { text: mnd })),
+        el("span", { class: "start-frist-tekst" },
+          el("span", { class: "start-frist-hva", text: f.tittel }),
+          el("span", { class: "start-frist-naar",
+            text: `${f.frist.slice(0, 10).split("-").reverse().join(".")} · ${naar}` })));
+    });
+    sett(rot, hode, el("ul", { class: "start-fristliste" }, ...rader), alle());
+  }).catch((e) => {
+    if (e instanceof UautorisertFeil) ctx.paaUautorisert();
+  });
+  return rot;
 }
 
 function tjenestekort(hoved, ctx) {
@@ -806,6 +883,7 @@ function tjenestekort(hoved, ctx) {
     });
     if (lop_) lop.push(lop_);
     artikkel = el("article", { class: "kort start-kort" },
+      sideikon(n),
       el("h2", { text: t(`ui.nav.${n}`) }),
       el("p", { text: t(`ui.start.${n}`) }), status, lenke);
     return artikkel;
@@ -817,16 +895,27 @@ function tjenestekort(hoved, ctx) {
       idagTom.textContent = t("ui.start.idag_tom");
     }
   });
-  const ramme = el("div", { class: "start-ramme" }, idag,
-    el("div", { class: "start-kortliste" }, ...kort), ikke);
+  // TO KOLONNER PÅ BRED SKJERM: det som venter til venstre, fristene til
+  // høyre. Under står tjenestene firmaet bruker, som kompakte fliser.
+  const ramme = el("div", { class: "start-ramme" },
+    el("div", { class: "start-to" }, idag, fristpanel(hoved, ctx)),
+    el("section", { class: "start-tjenester",
+      "aria-labelledby": "start-tjenester-t" },
+      el("h2", { id: "start-tjenester-t", text: t("ui.start.tjenester") }),
+      el("div", { class: "start-kortliste" }, ...kort)), ikke);
   return ramme;
 }
 
 export function visOversikt(hoved, ctx) {
   if (harRenMeny(ctx) && !harTjeneste(ctx, "beslutninger")) {
+    // Datoen står over tittelen: siden handler om I DAG.
+    const dato = new Date().toLocaleDateString(
+      document.documentElement.lang || "nb",
+      { weekday: "long", day: "numeric", month: "long" });
     sett(hoved,
+      el("p", { class: "start-dato",
+        text: dato.charAt(0).toLocaleUpperCase() + dato.slice(1) }),
       ...flateHode(t("ui.oversikt.tittel"), t("ui.start.undertittel")),
-      fristkort(hoved, ctx),
       postboksvarsel(hoved, ctx),
       tjenestekort(hoved, ctx));
     return;

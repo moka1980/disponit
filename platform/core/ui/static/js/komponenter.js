@@ -242,7 +242,7 @@ export function byttFirma(firma, providerId, retursti = "/") {
 export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
                           brukerId, epost, roller, moduler, varsler, oppdatert,
                           firmaer, providerId, paaFirma, renMeny = false,
-                          paaSprak, paaLoggUt } = {}) {
+                          paaSprak, paaLoggUt, hent = null } = {}) {
   // FIRMAVELGEREN vises bare for den som HAR mer enn ett firma, og bare når
   // vi vet hvilken leverandør byttet skal gjennom. Den erstatter da
   // tenantbrikken: «hvor er jeg» og «hvor kan jeg gå» er samme kontroll.
@@ -469,6 +469,43 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     .filter((r) => !r.modulflate && (!r.skjult || r.under))
     .map((r) => ({ nokkel: r.nokkel, navn: t(r.navn || `ui.nav.${r.nokkel}`),
       hva: t(`ui.start.${r.nokkel}`, "") }));
+  // SØK I DATA (eier 28/12): søket finner også det som ligger PÅ sidene —
+  // en kunde, en faktura, et tilbud, en jobb. Listene hentes én gang, når
+  // hun har skrevet to tegn, og bare fra sidene hun har i menyen. Et treff
+  // går til siden posten står på. Feiler en henting, mangler bare de
+  // treffene. `hent` er `hentJson`, gitt inn av den som bygger skallet.
+  const DATAKILDER = [
+    ["kundetilbud", "/v1/kundetilbud", (d) => (d.tilbud || []).map((x) =>
+      [t("ui.sok.tilbud").replace("{nr}", x.nummer ?? ""), x.kunde_navn, x.tittel])],
+    ["utestaende", "/v1/utestaende", (d) => (d.fakturaer || []).map((x) =>
+      [t("ui.sok.faktura").replace("{nr}", x.fakturanr ?? ""), x.kunde_navn])],
+    ["jobber", "/v1/jobber", (d) => (d.jobber || []).map((x) => [x.navn, x.kunde])],
+    ["ansatte", "/v1/ansatte", (d) => (d.ansatte || []).map((x) =>
+      [x.navn, x.stilling])],
+    ["kundevakt", "/v1/kundevakt", (d) => (d.motparter || []).map((x) =>
+      [x.navn, x.orgnummer])],
+    ["avtaler", "/v1/lisens", (d) => (d.lisenser || []).map((x) => [x.navn])],
+  ];
+  let sokdata = null;
+  const hentSokdata = (ferdig) => {
+    if (sokdata || typeof hent !== "function") return;
+    sokdata = [];
+    for (const [nokkel, sti, rader] of DATAKILDER) {
+      if (!ruter.some((r) => r.nokkel === nokkel)) continue;
+      Promise.resolve().then(() => hent(sti)).then((d) => {
+        for (const deler of rader(d || {})) {
+          const navn = deler.filter(Boolean).join(" · ");
+          // `finn` er det mest særegne ordet på posten — det siden selv
+          // skriver ut — og brukes til å vise henne posten etter hoppet.
+          if (navn) {
+            sokdata.push({ nokkel, navn, hva: t(`ui.nav.${nokkel}`),
+              finn: String(deler.filter(Boolean).at(-1)) });
+          }
+        }
+        ferdig();
+      }).catch(() => { /* uten tilgang eller uten svar: ingen treff herfra */ });
+    }
+  };
   let sokAapen = null;
   const aapneSok = () => {
     if (sokAapen) return;
@@ -481,9 +518,31 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     const tomt = el("p", { class: "muted sok-tomt", role: "status" });
     let treff = [];
     let valgt = 0;
-    const gaa = (n) => {
+    // ETTER HOPPET VISER VI POSTEN: siden tegnes, og det første synlige
+    // elementet som bærer postens tekst rulles fram og får en ramme i to
+    // sekunder. Finner vi den ikke innen tre sekunder (annen fane, annen
+    // skrivemåte), står hun på riktig side, og det er alt.
+    const visPost = (finn) => {
+      let forsok = 0;
+      const let_ = () => {
+        const rot = document.getElementById("hovedinnhold");
+        const funnet = rot && [...rot.querySelectorAll(
+          "h2, h3, h4, strong, td, th, p, span, a")].find((e) =>
+          !e.closest("[hidden]") && e.textContent.includes(finn)
+          && ![...e.children].some((b) => b.textContent.includes(finn)));
+        if (funnet) {
+          const boks = funnet.closest("article, li, tr, .kort") || funnet;
+          boks.scrollIntoView?.({ block: "center" });
+          boks.classList.add("sok-funnet");
+          setTimeout(() => boks.classList.remove("sok-funnet"), 2000);
+        } else if ((forsok += 1) < 15) setTimeout(let_, 200);
+      };
+      setTimeout(let_, 200);
+    };
+    const gaa = (n, finn) => {
       sokAapen?.lukk();
       window.location.hash = `#/${n}`;
+      if (finn) visPost(finn);
     };
     const merk = () => {
       [...liste.children].forEach((li, i) => {
@@ -495,18 +554,22 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     const tegn = () => {
       const q = felt.value.trim().toLocaleLowerCase(sprak());
       const alle = sokbare();
+      if (q.length >= 2) hentSokdata(() => { if (sokAapen) tegn(); });
       // Treff i navnet står foran treff i forklaringen.
       treff = !q ? alle : [
         ...alle.filter((s) => s.navn.toLocaleLowerCase(sprak()).includes(q)),
         ...alle.filter((s) => !s.navn.toLocaleLowerCase(sprak()).includes(q)
-          && s.hva.toLocaleLowerCase(sprak()).includes(q))];
+          && s.hva.toLocaleLowerCase(sprak()).includes(q)),
+        // Postene står etter sidene, høyst åtte.
+        ...(q.length >= 2 ? (sokdata || []).filter((s) =>
+          s.navn.toLocaleLowerCase(sprak()).includes(q)).slice(0, 8) : [])];
       valgt = 0;
       sett(liste, ...treff.map((s, i) => {
         const li = el("li", { id: `sok-t-${i}`, role: "option", class: "sok-rad" },
           MENYIKON[s.nokkel] ? ikon(MENYIKON[s.nokkel], { storrelse: 18 }) : null,
           el("span", { class: "sok-navn", text: s.navn }),
           s.hva ? el("span", { class: "sok-hva muted", text: s.hva }) : null);
-        li.addEventListener("click", () => gaa(s.nokkel));
+        li.addEventListener("click", () => gaa(s.nokkel, s.finn));
         li.addEventListener("mousemove", () => { valgt = i; merk(); });
         return li;
       }));
@@ -523,7 +586,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
         liste.children[valgt].scrollIntoView?.({ block: "nearest" });
       } else if (e.key === "Enter" && treff[valgt]) {
         e.preventDefault();
-        gaa(treff[valgt].nokkel);
+        gaa(treff[valgt].nokkel, treff[valgt].finn);
       }
     });
     tegn();
@@ -537,6 +600,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     const mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "");
     sokKnapp = el("button", { type: "button", class: "skall-finn",
       "aria-keyshortcuts": "Control+K Meta+K" },
+      ikon("sok", { storrelse: 18 }),
       el("span", { text: t("ui.sok.knapp") }),
       el("kbd", { "aria-hidden": "true", text: mac ? "⌘K" : "Ctrl K" }));
     sokKnapp.addEventListener("click", aapneSok);
@@ -560,6 +624,18 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // Navigasjonen bor INNE i toppfeltet nå, ikke i en stripe under det.
   // `<nav>` beholder sin egen `aria-label`, så landemerket er uendret for
   // en skjermleser — det er bare plasseringen som er strammet inn.
+  // FIRMANAVNET, IKKE KORTNAVNET (28/12): brikken fødes med tenantens
+  // tekniske navn («akme-ror»), og den som bygger skallet kan gi den
+  // firmaets egentlige navn når det er hentet (`settFirmanavn`).
+  const tenantBrikke = (tenant && tenant.trim().toLowerCase()
+      !== t("app.navn", "Disponit").trim().toLowerCase())
+    ? el("span", { class: "skall-tenant", text: tenant }) : null;
+  const settFirmanavn = (navn) => {
+    if (tenantBrikke && typeof navn === "string" && navn.trim()) {
+      tenantBrikke.textContent = navn.trim();
+      tenantBrikke.title = tenant;
+    }
+  };
   const topp = el("header", { class: "skall-topp" },
     el("span", { class: "skall-merke", text: t("app.navn", "Disponit") }),
     // TENANTBRIKKEN UTELATES NÅR DEN SIER DET SAMME SOM MERKET. Eier,
@@ -573,10 +649,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     // Sammenligningen er lokalefri (`toLowerCase` uten språk) og trimmet:
     // det er en visningsheuristikk, ikke en autorisasjonsavgjørelse, og
     // ingenting går tapt om den bommer — tenanten står uansett i profilen.
-    firmavelger || ((tenant && tenant.trim().toLowerCase()
-      !== t("app.navn", "Disponit").trim().toLowerCase())
-      ? el("span", { class: "skall-tenant", text: tenant }) : null),
-    sokKnapp,
+    firmavelger || tenantBrikke,
     nav,
     el("div", { class: "skall-hoyre" }, brukerBrikke, velger, loggUt));
 
@@ -1128,6 +1201,28 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   bunnrute("varsler", "varsler");
   tallmerke(bunnknapper.get("varsler"));
   tallmerke(lenker.get("varsler"));
+  // TOPPLINJA I KUNDENS PANEL (eier 28/12: «profesjonell side»): søket
+  // bredt til venstre, varslene og hvem som er logget inn til høyre —
+  // samme sted på hver side. Under 60rem er den skjult; der har
+  // bunnmenyen varslene.
+  let linje = null;
+  if (renMeny) {
+    const bjelle = ruter.some((r) => r.nokkel === "varsler")
+      ? el("a", { class: "skall-bjelle", href: "#/varsler" },
+        ikon("varsler", { storrelse: 20 }),
+        el("span", { class: "sr-only", text: t("ui.nav.varsler") }))
+      : null;
+    tallmerke(bjelle);
+    const hvem = epost || brukerId || "";
+    const brikke = hvem
+      ? el("span", { class: "skall-linje-bruker", title: hvem },
+        el("span", { class: "skall-linje-bokstav", "aria-hidden": "true",
+          text: hvem.trim().charAt(0).toLocaleUpperCase() }),
+        el("span", { class: "skall-linje-navn", text: hvem }))
+      : null;
+    linje = el("div", { class: "skall-linje" }, sokKnapp,
+      el("div", { class: "skall-linje-hoyre" }, bjelle, brikke));
+  }
   settVarsler(varsler);
 
   // «Mer» åpner resten av toppnavigasjonen. Å KRAMME alt inn i bunnen
@@ -1235,11 +1330,11 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
 
   // `nav` står ikke her lenger — den er et barn av `topp` (én rad).
   const rot = el("div", renMeny ? { class: "skall", "data-form": "side" }
-    : { class: "skall" }, topp, sok, skjul, kropp, statuslinje, bunn);
+    : { class: "skall" }, topp, linje, sok, skjul, kropp, statuslinje, bunn);
   // `velger` gis ut fordi den som bygger skallet på nytt må kunne legge fokus
   // tilbake på kontrollen brukeren nettopp brukte (Codex P2) — uten å lete
   // etter den på klassenavn i et tre den selv nettopp har satt inn.
-  return { rot, hoved, settAktiv, settVarsler, velger, visKontekst };
+  return { rot, hoved, settAktiv, settVarsler, settFirmanavn, velger, visKontekst };
 }
 
 // --- Faner (WAI-ARIA tabs) -------------------------------------------------

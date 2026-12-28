@@ -2527,27 +2527,100 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 }
 .sok-tomt:empty { display: none; }
 
-/* --- «I DAG»: bare det som venter, ett tall per kort (eier 27/12) ------ */
-.idag { margin-top: var(--sp-5); }
-.idag > h2 { margin: 0 0 var(--sp-3); font-size: var(--fs-lg); }
-.idag-tom { margin: 0; }
-.idag-liste {
-  list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-3);
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 11rem), 1fr));
+/* --- OVERSIKTEN SOM ARBEIDSFLATE (eier 28/12: «profesjonell side») ------
+   Til venstre det som venter, én rad og én knapp per sak. Til høyre de
+   neste fristene som en liten kalender. Under står tjenestene firmaet
+   bruker som kompakte fliser: ikon, navn og status — hele flisen er
+   lenken. */
+.start-dato {
+  margin: 0 0 var(--sp-1); color: var(--muted);
+  font-size: var(--fs-sm); font-weight: 600;
 }
-.idag-liste:empty { display: none; }
-.idag-kort {
-  display: grid; gap: 2px; height: 100%; padding: var(--sp-3) var(--sp-4);
+.start-to { display: grid; gap: var(--sp-5); margin-top: var(--sp-5); align-items: start; }
+@media (min-width: 75.0625rem) {
+  .skall[data-form="side"] .start-to { grid-template-columns: minmax(0, 1fr) 21rem; }
+}
+.start-ikon {
+  display: grid; place-items: center; flex: 0 0 auto;
+  width: 2.5rem; height: 2.5rem; border-radius: var(--radius);
+  background: var(--info-bg); color: var(--info);
+}
+.idag, .start-frister {
   background: var(--card); border: 1px solid var(--line);
-  border-left: 3px solid var(--info); border-radius: var(--radius);
-  color: var(--ink); text-decoration: none;
+  border-radius: var(--radius-lg); box-shadow: var(--skygge);
+  padding: var(--sp-5);
 }
-.idag-kort:hover { border-color: var(--info); }
-.idag-hvor { color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
-.idag-tall {
-  font-size: 1.75rem; line-height: 1.15; font-variant-numeric: tabular-nums;
+.idag > h2, .start-frister > h2, .start-tjenester > h2 {
+  margin: 0 0 var(--sp-3); font-size: var(--fs-lg);
 }
-.idag-hva { font-size: var(--fs-sm); }
+.idag-tom { margin: 0; padding: var(--sp-4) 0; }
+.idag-liste { list-style: none; margin: 0; padding: 0; display: grid; }
+.idag-liste:empty { display: none; }
+.idag-liste > li + li { border-top: 1px solid var(--line); }
+.idag-kort {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center; gap: var(--sp-4);
+  padding: var(--sp-3) var(--sp-2); margin: 0 calc(-1 * var(--sp-2));
+  border-radius: var(--radius-sm); color: var(--ink); text-decoration: none;
+}
+.idag-kort:hover { background: var(--paper); }
+.idag-tekst { display: grid; gap: 2px; min-width: 0; }
+.idag-hvor { font-weight: 600; }
+.idag-linje { color: var(--muted); font-size: var(--fs-sm); }
+.idag-tall { color: var(--ink); font-variant-numeric: tabular-nums; }
+.idag-gaa {
+  display: inline-flex; align-items: center; min-height: 2.25rem;
+  padding: 0 var(--sp-4); border-radius: var(--radius-sm);
+  background: var(--info); color: var(--card);
+  font-size: var(--fs-sm); font-weight: 600;
+}
+.idag-kort:hover .idag-gaa { background: var(--info-hover); }
+
+.start-frister[hidden] { display: none; }
+.start-frister > p { margin: 0 0 var(--sp-3); }
+.start-fristliste { list-style: none; margin: 0 0 var(--sp-3); padding: 0; display: grid; gap: var(--sp-3); }
+.start-frist { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-3); align-items: center; }
+.start-frist-dato {
+  display: grid; justify-items: center; width: 3rem; padding: var(--sp-1) 0;
+  border-radius: var(--radius); background: var(--paper); border: 1px solid var(--line);
+  line-height: 1.15;
+}
+.start-frist-dato strong { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+.start-frist-dato span { font-size: var(--fs-xs); color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.start-frist-tekst { display: grid; gap: 2px; min-width: 0; }
+.start-frist-hva { font-weight: 600; overflow-wrap: anywhere; }
+.start-frist-naar { color: var(--muted); font-size: var(--fs-sm); }
+.start-frist.forfalt .start-frist-dato { background: var(--danger-bg); border-color: var(--danger); }
+.start-frist.forfalt .start-frist-dato strong,
+.start-frist.forfalt .start-frist-naar { color: var(--danger); }
+
+.start-tjenester { margin-top: var(--sp-8); }
+.skall[data-form="side"] .start-tjenester .start-kortliste { margin-top: 0; }
+.skall[data-form="side"] .start-tjenester .start-kort {
+  position: relative;
+  grid-template-rows: auto auto; grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--sp-3); row-gap: 0; align-items: center;
+  padding: var(--sp-3) var(--sp-4);
+  transition: border-color .12s, box-shadow .12s;
+}
+.skall[data-form="side"] .start-tjenester .start-kort:hover {
+  border-color: var(--info); box-shadow: var(--skygge);
+}
+.skall[data-form="side"] .start-tjenester .start-kort > .start-ikon { grid-row: 1 / span 2; }
+.skall[data-form="side"] .start-tjenester .start-kort > h2 { grid-column: 2; }
+.skall[data-form="side"] .start-tjenester .start-kort > p:not(.start-status) { display: none; }
+/* Uten status står navnet midt på flisen. */
+.skall[data-form="side"] .start-tjenester .start-kort:not(:has(.start-status:not(:empty))) > h2 { grid-row: 1 / span 2; }
+.skall[data-form="side"] .start-tjenester .start-kort > .start-status {
+  grid-column: 2; margin: 0; font-size: var(--fs-sm);
+}
+/* Lenken dekker hele flisen; teksten «Åpne» leses fortsatt opp. */
+.skall[data-form="side"] .start-tjenester .start-kort > .lenkeknapp {
+  position: absolute; inset: 0; margin: 0; border-radius: inherit;
+  color: transparent; overflow: hidden; text-indent: -999rem;
+}
+.skall[data-form="side"] .start-ikke-liste .start-kort > .start-ikon { display: none; }
+.skall[data-form="side"] .start-ikke-liste .start-kort { grid-template-columns: 1fr auto auto; }
 
 /* --- KUNDENS SIDER: LIK TOPP OG ROLIGERE FLATER (eier 27/12) ------------
    Hver side har tittelen til venstre og én hovedknapp til høyre; under
@@ -2675,4 +2748,233 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
   }
+}
+
+/* --- OFFENTLIG FLATE, PROFESJONELL FORM (eier 28/12) --------------------
+   Toppen er et mørkt felt i full bredde med produktet i en vindusramme.
+   Under står pakken som fem ikonkort, tjenestene samlet per overskrift,
+   og en mørk avslutning. Fargene er designsystemets egne. */
+.site-shell { gap: var(--sp-12); }
+.site-home-hero {
+  background: var(--ink); color: var(--card);
+  box-shadow: 0 0 0 100vmax var(--ink); clip-path: inset(0 -100vmax);
+  margin-top: calc(-1 * var(--sp-8));
+  padding: var(--sp-12) 0;
+}
+.site-home-hero .site-eyebrow { color: var(--info-bg); }
+.site-home-hero h1 { color: var(--card); }
+.site-home-hero .site-home-ingress { color: color-mix(in srgb, var(--card) 82%, transparent); }
+.site-home-hero .site-home-handlinger .primar {
+  background: var(--card); border-color: var(--card); color: var(--ink);
+}
+.site-home-hero .site-home-handlinger .primar:hover {
+  background: var(--info-bg); border-color: var(--info-bg); color: var(--ink);
+}
+.site-home-hero .site-tekstlenke { color: var(--card); }
+.site-home-hero .site-tekstlenke:hover { color: var(--info-bg); }
+.site-home-hero :focus-visible { outline-color: var(--card); }
+.site-hero-bilde { margin: 0; min-width: 0; }
+.site-hero-ramme {
+  background: var(--card); border-radius: var(--radius-lg); overflow: hidden;
+  box-shadow: 0 24px 60px color-mix(in srgb, var(--ink) 55%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--card) 18%, transparent);
+}
+.site-hero-prikker {
+  display: flex; gap: 6px; padding: var(--sp-3) var(--sp-4);
+  background: var(--flate); border-bottom: 1px solid var(--line);
+}
+.site-hero-prikker i {
+  width: 10px; height: 10px; border-radius: 50%; background: var(--line-sterk);
+}
+.site-hero-ramme img { display: block; width: 100%; height: auto; }
+.site-hero-bilde figcaption {
+  margin-top: var(--sp-3); font-size: var(--fs-xs);
+  color: color-mix(in srgb, var(--card) 65%, transparent);
+}
+@media (min-width: 861px) {
+  .site-home-hero { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: var(--sp-10); }
+}
+
+/* Pakken: fem ikonkort på rad, overskriften midtstilt over. */
+.site-kontrollbevis {
+  background: none; border: 0; box-shadow: none; padding: 0;
+  justify-items: center; text-align: center; gap: var(--sp-2);
+}
+.site-kontrollbevis h2 { margin-bottom: var(--sp-6); }
+.site-kontrollflyt {
+  width: 100%; gap: var(--sp-4); text-align: left;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+}
+.site-kontrollflyt li {
+  grid-template-columns: 1fr; grid-template-rows: auto; gap: var(--sp-2);
+  align-content: start;
+  padding: var(--sp-5); background: var(--card);
+  border: 1px solid var(--line); border-radius: var(--radius-lg);
+}
+.site-kontrollflyt li:not(:last-child)::before { content: none; }
+.site-kontrollflyt-nr {
+  grid-row: auto; width: 2.75rem; height: 2.75rem; border-radius: var(--radius);
+}
+.site-kontrollflyt strong { line-height: 1.3; margin-top: var(--sp-2); }
+.site-kontrollflyt p { font-size: var(--fs-sm); }
+
+/* Tjenestene samlet per overskrift: ett kort per gruppe, rader inni. */
+[aria-labelledby="mer-tittel"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr)); column-gap: var(--sp-5); }
+[aria-labelledby="mer-tittel"] > :not(.site-mer-gruppe) { grid-column: 1 / -1; }
+.site-mer-gruppe {
+  align-content: start; gap: 0; padding: var(--sp-5) var(--sp-6);
+  background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.site-mer-hode { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-2); }
+.site-mer-ikon {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem;
+  border-radius: var(--radius); background: var(--info-bg); color: var(--info);
+}
+.site-mer-gruppenavn { color: var(--ink); font-size: var(--fs-tittel); font-family: var(--font-serif); }
+.site-mer-gruppe .site-prinsipp-grid { grid-template-columns: 1fr; gap: 0; }
+.site-mer-gruppe .site-prinsipp {
+  padding: var(--sp-3) 0; background: none; border: 0;
+  border-top: 1px solid var(--line);
+}
+.site-mer-gruppe .site-prinsipp-grid > .site-prinsipp { border-radius: 0; }
+.site-mer-gruppe .site-prinsipp h4 { margin-bottom: var(--sp-1); font-size: var(--fs-base); }
+.site-mer-gruppe .site-prinsipp p { font-size: var(--fs-sm); }
+
+/* Kortene får litt løft når pekeren er over dem. */
+.site-prinsipp-grid > .site-prinsipp { border-radius: var(--radius-lg); transition: box-shadow var(--fart) ease, border-color var(--fart) ease; }
+.site-prinsipp-grid > .site-prinsipp:hover { box-shadow: var(--skygge); }
+.site-mer-gruppe .site-prinsipp:hover { box-shadow: none; }
+
+/* Avslutningen: mørkt felt, én knapp. */
+.site-bunn-cta { background: var(--ink); color: var(--card); padding: var(--sp-10); }
+.site-bunn-cta h2 { color: var(--card); }
+.site-bunn-cta .site-eyebrow { color: var(--info-bg); }
+.site-bunn-cta .knapp.primar { background: var(--card); border-color: var(--card); color: var(--ink); }
+.site-bunn-cta .knapp.primar:hover { background: var(--info-bg); border-color: var(--info-bg); }
+.site-bunn-cta :focus-visible { outline-color: var(--card); }
+@media (max-width: 860px) {
+  .site-home-hero { padding: var(--sp-8) 0; margin-top: calc(-1 * var(--sp-4)); }
+  .site-shell { gap: var(--sp-10); }
+  .site-bunn-cta { padding: var(--sp-6); }
+}
+
+/* --- KUNDENS PANEL: TOPPLINJE (eier 28/12) -----------------------------
+   Søket bredt til venstre, varslene og brukeren til høyre. Linja står
+   fast øverst over innholdet; under 60rem er den skjult. */
+.skall-linje { display: none; }
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] > .skall-linje {
+    position: sticky; top: 0; z-index: var(--z-topplinje);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: var(--sp-4); min-height: 4rem; padding: 0 var(--sp-10);
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .skall[data-form="side"] .skall-linje .skall-finn {
+    flex: 0 1 28rem; margin: 0; min-height: 2.5rem;
+    justify-content: flex-start; gap: var(--sp-3);
+  }
+  .skall[data-form="side"] .skall-linje .skall-finn > span { flex: 1; }
+  .skall-linje-hoyre { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+  .skall-bjelle {
+    position: relative; display: grid; place-items: center;
+    width: 2.5rem; height: 2.5rem; border-radius: 50%;
+    color: var(--ink); border: 1px solid var(--line); background: var(--card);
+  }
+  .skall-bjelle:hover { border-color: var(--line-sterk); background: var(--paper); }
+  .skall-bjelle .skall-tall { position: absolute; top: -4px; right: -4px; margin: 0; }
+  .skall-linje-bruker { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .skall-linje-bokstav {
+    display: grid; place-items: center; flex: 0 0 auto;
+    width: 2.5rem; height: 2.5rem; border-radius: 50%;
+    background: var(--info); color: var(--card); font-weight: 700;
+  }
+  .skall-linje-navn {
+    font-size: var(--fs-sm); font-weight: 600; max-width: 16rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* E-posten står i topplinja nå; nederst i menyen står språk og «Logg ut». */
+  .skall[data-form="side"] .skall-hoyre > .skall-bruker { display: none; }
+  .skall[data-form="side"] .skall-hoved { padding-top: var(--sp-8); }
+}
+@media (min-width: 60.0625rem) and (max-width: 75rem) {
+  .skall[data-form="side"] > .skall-linje { padding: 0 var(--sp-6); }
+  .skall-linje-navn { display: none; }
+}
+
+/* Undersidene åpner med samme mørke felt som forsiden (eier 28/12). */
+.site-sideintro {
+  background: var(--ink); color: var(--card); border: 0;
+  box-shadow: 0 0 0 100vmax var(--ink); clip-path: inset(0 -100vmax);
+  margin-top: calc(-1 * var(--sp-8)); padding: var(--sp-12) 0 var(--sp-10);
+}
+.site-sideintro h1 { color: var(--card); }
+.site-sideintro .site-eyebrow { color: var(--info-bg); }
+.site-sideintro .site-hero-text { color: color-mix(in srgb, var(--card) 82%, transparent); }
+/* Innloggingen: ett kort midt på siden. */
+.site-shell:has(.site-login-en) .site-sideintro { text-align: center; justify-items: center; }
+.site-shell:has(.site-login-en) .site-sideintro :is(h1, .site-hero-text) { margin-left: auto; margin-right: auto; }
+.site-login-en { margin: 0 auto; width: 100%; }
+.site-login-en .site-login-card {
+  padding: var(--sp-8); border-radius: var(--radius-lg); box-shadow: var(--skygge);
+}
+@media (max-width: 860px) {
+  .site-sideintro { margin-top: calc(-1 * var(--sp-4)); padding: var(--sp-8) 0; }
+  .site-login-en .site-login-card { padding: var(--sp-5); }
+}
+
+/* Bunnen på de offentlige sidene: merke, de tre sidene, og året. */
+.site-footer { flex-wrap: wrap; gap: var(--sp-4) var(--sp-8); padding-top: var(--sp-6); padding-bottom: var(--sp-6); }
+.site-footer-merke { display: grid; gap: var(--sp-1); margin-right: auto; }
+.site-footer-nav { display: flex; flex-wrap: wrap; gap: var(--sp-5); }
+.site-footer-nav a { color: var(--ink); font-weight: 500; }
+.site-footer p.site-footer-aar { margin: 0; flex: 0 0 100%; font-size: var(--fs-sm); }
+
+/* Posten søket fant: en ramme som står i to sekunder. */
+.sok-funnet { outline: 3px solid var(--info); outline-offset: 3px; border-radius: var(--radius); }
+
+/* --- GJENNOMGANG SIDE FOR SIDE (28/12) ---------------------------------
+   Lister i kundens panel er hvite rader, ikke punktlister på grått. */
+.skall[data-form="side"] #hovedinnhold .site-list {
+  list-style: none; margin: 0 0 var(--sp-5); padding: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.skall[data-form="side"] #hovedinnhold .site-list > li { padding: var(--sp-3) var(--sp-4); }
+.skall[data-form="side"] #hovedinnhold .site-list > li + li { border-top: 1px solid var(--line); }
+.ka-inv > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
+.ka-inv-kode { margin-left: auto; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+/* Varsler: uleste er merket med kant og farge; teksten trenger ikke rope. */
+.varsel-ulest .varseltekst { font-weight: 500; }
+.skall[data-form="side"] .varselvalg { margin-top: var(--sp-8); background: var(--card); border-radius: var(--radius); }
+/* Maler: feltnavnene kommer fra malen og får stor forbokstav. */
+label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
+.bm-brev { margin-top: var(--sp-5); }
+
+/* --- FEM PUNKTER FRA GJENNOMGANGEN (28/12) -----------------------------
+   Skjemakortene er like brede som listene, så siden ikke hopper mellom
+   fanene. Feltene selv holder sin egen bredde. */
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] .kpi-kort-liste[data-faner="ja"] > section.kort:has(> form) { max-width: none; }
+}
+.skall[data-form="side"] .kpi-kort-liste[data-faner="ja"] > section.kort:not(:has(> form)):has(> .knapperad) {
+  background: var(--card); border: 1px solid var(--line); padding: var(--sp-6);
+}
+/* Vaktene: valget mellom vaktene er en bryter, ikke en fanerad til. */
+.skall[data-form="side"] .vaktfaner-liste {
+  display: inline-flex; gap: 2px; padding: 3px;
+  background: var(--flate); border-radius: var(--radius);
+}
+.skall[data-form="side"] .vaktfane {
+  min-height: 2.25rem; padding: 0 var(--sp-4); border: 0;
+  border-radius: var(--radius-sm); background: none;
+  color: var(--muted); font-size: var(--fs-sm);
+}
+.skall[data-form="side"] .vaktfane:hover { color: var(--ink); }
+.skall[data-form="side"] .vaktfane[aria-current="page"] {
+  background: var(--card); color: var(--ink); box-shadow: var(--skygge);
+}
+@media (max-width: 60rem) {
+  .skall[data-form="side"] .vaktfane { min-height: var(--touch-min); }
 }

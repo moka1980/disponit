@@ -259,6 +259,8 @@ export function visKundevakt(hoved, ctx = {}) {
       return el("li", { class: "kvakt-rad" }, ...deler);
     };
     const hendelser = d.hendelser || [];
+    // Følger firmaet noen, er det DEM hun vil se når hun kommer hit.
+    if (fulgte.length && !sisteSvar) fulgtFane.dataset.startfane = "ja";
     const hendelseFane = el("section", { class: "kort", "aria-labelledby": "kv-hend-t" },
       el("h2", { id: "kv-hend-t",
         text: t("ui.kundevakt.hendelser.tittel").replace("{n}", String(hendelser.length)) }),
