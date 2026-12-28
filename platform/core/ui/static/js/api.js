@@ -512,6 +512,16 @@ export const foreslaSvar = (henvendelseId, idem = nyIdempotensnokkel()) =>
   _muter(`/v1/ki/svarutkast/${encodeURIComponent(henvendelseId)}`,
     "POST", {}, idem);
 export const hentRegelendringer = () => hentJson("/v1/plattform/regelendringer");
+// 289: kontaktskjemaet. Innsendingen er åpen (ingen økt, ingen CSRF);
+// lesingen og ryddingen er plattformeierens.
+export const sendKontakt = (kropp) => _muter("/v1/kontakt", "POST", kropp);
+export const hentKontaktmeldinger = () => hentJson("/v1/plattform/kontakt");
+export const settKontaktBehandlet = (melding_id, behandlet,
+  idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/kontakt/behandlet", "POST",
+    { melding_id, behandlet }, idem);
+export const slettKontaktmelding = (melding_id, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/plattform/kontakt/slett", "POST", { melding_id }, idem);
 export const settRegelendring = (endring, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/regelendringer", "POST", endring, idem);
 export const slettRegelendring = (endring_id, idem = nyIdempotensnokkel()) =>

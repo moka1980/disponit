@@ -191,6 +191,36 @@ test("Landing: felles innboks — de tre tingene, i ord", async () => {
     < seksjoner.indexOf(app.querySelector("#plan")));
 });
 
+// KONTAKTSKJEMAET (eier 28/12: «uten å skrive vår e-postadresse, kun at det
+// fylles et skjema fra kunden til oss»). Siden viser ingen adresse, feltene
+// har ledetekster, og feltet ingen ser er ute av tabulatorrekkefølgen.
+test("Landing: kontaktskjemaet står på forsiden, uten noen e-postadresse", async () => {
+  window.history.replaceState({}, "", "/");
+  const app = nyttAppBrett();
+  await visInnlogging();
+  await vent(() => app.querySelector(".site-kontakt form"));
+  const skjema = app.querySelector(".site-kontakt form");
+  assert.ok(skjema, "kontaktskjemaet mangler på forsiden");
+  assert.equal(app.querySelector('a[href^="mailto:"]'), null,
+    "siden viser en e-postadresse");
+  assert.ok(!/[\w.+-]+@[\w-]+\.[a-z]{2,}/i.test(app.textContent),
+    "en e-postadresse står i teksten på forsiden");
+  for (const id of ["navn", "svar_til", "firma", "melding"]) {
+    const felt = skjema.querySelector(`#kontakt-${id}`);
+    assert.ok(felt, `feltet ${id} mangler`);
+    assert.ok(skjema.querySelector(`label[for="kontakt-${id}"]`).textContent,
+      `feltet ${id} har ingen ledetekst`);
+  }
+  const felle = skjema.querySelector('input[name="nettside"]');
+  assert.equal(felle.getAttribute("tabindex"), "-1");
+  assert.equal(felle.getAttribute("aria-hidden"), "true");
+  // Tomt skjema sendes ikke: beskjeden står i statusfeltet.
+  skjema.dispatchEvent(new window.Event("submit",
+    { cancelable: true, bubbles: true }));
+  assert.equal(skjema.querySelector('[role="status"]').textContent,
+    t("site.kontakt.feil.mangler"));
+});
+
 test("Landing: tjenestesiden skiller det som er åpent fra det som bygges", async () => {
   // Eier 5/12: 9 av de 57 modulene er åpne for kunder. Siden sa
   // «57 tjenester», og det var ikke sant.

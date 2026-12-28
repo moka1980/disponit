@@ -5,7 +5,7 @@
 // aldri hardkodet i klienten.
 import { el, sett, ikon } from "./dom.js";
 import { t, sprak, lagreSprak, hentI18n } from "./i18n.js";
-import { hentJson, hentRegistreringsvalg } from "./api.js";
+import { hentJson, hentRegistreringsvalg, sendKontakt } from "./api.js";
 import { Feiltilstand, lokaliserSkiplenke } from "./komponenter.js";
 import { TILBUD, erTilgjengelig, settProduksjonsmiljo, heroTekstNokkel } from "./plattformdata.js";
 import { OMRADER, KATALOG_ANTALL } from "./katalog.js";
@@ -461,20 +461,76 @@ function slikSerDetUt() {
           el("i"), el("i"), el("i")), bilde)));
 }
 
-// HVEM STÅR BAK, OG HVOR MAN SKRIVER (eier 28/12: «eliassi@gmail.com og jeg
-// selv står bak disponit»). En besøkende som vil vite mer, hadde ingen vei
-// videre. Adressen er eierens egen og står her etter hans ord; den hører
-// hjemme i Plattform → Innstillinger når den skal kunne byttes uten kode.
-export const KONTAKT_EPOST = "eliassi@gmail.com";
+// HVEM STÅR BAK, OG ET SKJEMA TIL OSS (eier 28/12: «uten å skrive vår
+// e-postadresse, kun at det fylles et skjema fra kunden til oss»). Ingen
+// adresse står på siden — da slipper vi spam. Meldingen lagres (289) og
+// leses i plattformadmin under «Henvendelser».
+//
+// `nettside` er feltet ingen ser: et menneske lar det stå tomt, en robot
+// fyller det ut, og serveren lagrer da ingenting. Det er skjult for
+// skjermlesere og tatt ut av tabulatorrekkefølgen.
 function kontaktSeksjon() {
-  return el("section", { class: "site-section site-kontakt",
+  const felt = (id, nokkel, attrs = {}, tag = "input") => {
+    const inn = el(tag, { id: `kontakt-${id}`, name: id, class: "felt-inp",
+      ...attrs });
+    return { inn, rad: el("div", { class: "felt" },
+      el("label", { for: `kontakt-${id}`, text: t(nokkel) }), inn) };
+  };
+  const navn = felt("navn", "site.kontakt.navn",
+    { autocomplete: "name", maxlength: "120", required: "" });
+  const svar = felt("svar_til", "site.kontakt.svar_til",
+    { autocomplete: "email", maxlength: "200", required: "" });
+  const firma = felt("firma", "site.kontakt.firma",
+    { autocomplete: "organization", maxlength: "160" });
+  const melding = felt("melding", "site.kontakt.melding",
+    { rows: "5", maxlength: "4000", required: "" }, "textarea");
+  const felle = el("input", { type: "text", name: "nettside", tabindex: "-1",
+    autocomplete: "off", class: "site-kontakt-felle", "aria-hidden": "true" });
+  const knapp = el("button", { type: "submit", class: "knapp primar",
+    text: t("site.kontakt.send") });
+  const status = el("p", { class: "melding", role: "status", hidden: true });
+  const si = (nokkel, feil) => {
+    status.hidden = false;
+    status.classList.toggle("feil", feil);
+    status.textContent = t(nokkel);
+  };
+  const skjema = el("form", { class: "site-kontakt-skjema", novalidate: "" },
+    el("div", { class: "kt-to" }, navn.rad, svar.rad),
+    firma.rad, melding.rad, felle,
+    el("p", { class: "muted site-kontakt-note", text: t("site.kontakt.note") }),
+    el("div", { class: "knapperad" }, knapp), status);
+  skjema.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const mangler = [navn, svar, melding].find((f) => !f.inn.value.trim());
+    if (mangler) {
+      si("site.kontakt.feil.mangler", true);
+      mangler.inn.focus();
+      return;
+    }
+    knapp.disabled = true;
+    sendKontakt({ navn: navn.inn.value, svar_til: svar.inn.value,
+      firma: firma.inn.value, melding: melding.inn.value,
+      nettside: felle.value })
+      .then(() => {
+        // Takken står igjen der skjemaet sto, og får fokus.
+        const takk = el("p", { class: "banner info", role: "status",
+          tabindex: "-1", text: t("site.kontakt.takk") });
+        skjema.replaceWith(takk);
+        takk.focus();
+      })
+      .catch((feil) => {
+        knapp.disabled = false;
+        si(feil && feil.status === 429 ? "site.kontakt.feil.for_mange"
+          : "site.kontakt.feil.sending", true);
+      });
+  });
+  return el("section", { class: "site-section site-kontakt", id: "kontakt",
     "aria-labelledby": "kontakt-tittel" },
-    el("div", {},
+    el("div", { class: "site-kontakt-tekst" },
       el("p", { class: "site-eyebrow", text: t("site.kontakt.kicker") }),
       el("h2", { id: "kontakt-tittel", text: t("site.kontakt.tittel") }),
       el("p", { text: t("site.kontakt.tekst") })),
-    el("a", { class: "knapp", href: `mailto:${KONTAKT_EPOST}`,
-      text: t("site.kontakt.knapp").replace("{epost}", KONTAKT_EPOST) }));
+    skjema);
 }
 
 function hjemSide() {
