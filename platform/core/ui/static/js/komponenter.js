@@ -537,6 +537,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     const mac = /Mac|iPhone|iPad/.test(globalThis.navigator?.platform || "");
     sokKnapp = el("button", { type: "button", class: "skall-finn",
       "aria-keyshortcuts": "Control+K Meta+K" },
+      ikon("sok", { storrelse: 18 }),
       el("span", { text: t("ui.sok.knapp") }),
       el("kbd", { "aria-hidden": "true", text: mac ? "⌘K" : "Ctrl K" }));
     sokKnapp.addEventListener("click", aapneSok);
@@ -576,7 +577,6 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     firmavelger || ((tenant && tenant.trim().toLowerCase()
       !== t("app.navn", "Disponit").trim().toLowerCase())
       ? el("span", { class: "skall-tenant", text: tenant }) : null),
-    sokKnapp,
     nav,
     el("div", { class: "skall-hoyre" }, brukerBrikke, velger, loggUt));
 
@@ -1128,6 +1128,28 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   bunnrute("varsler", "varsler");
   tallmerke(bunnknapper.get("varsler"));
   tallmerke(lenker.get("varsler"));
+  // TOPPLINJA I KUNDENS PANEL (eier 28/12: «profesjonell side»): søket
+  // bredt til venstre, varslene og hvem som er logget inn til høyre —
+  // samme sted på hver side. Under 60rem er den skjult; der har
+  // bunnmenyen varslene.
+  let linje = null;
+  if (renMeny) {
+    const bjelle = ruter.some((r) => r.nokkel === "varsler")
+      ? el("a", { class: "skall-bjelle", href: "#/varsler" },
+        ikon("varsler", { storrelse: 20 }),
+        el("span", { class: "sr-only", text: t("ui.nav.varsler") }))
+      : null;
+    tallmerke(bjelle);
+    const hvem = epost || brukerId || "";
+    const brikke = hvem
+      ? el("span", { class: "skall-linje-bruker", title: hvem },
+        el("span", { class: "skall-linje-bokstav", "aria-hidden": "true",
+          text: hvem.trim().charAt(0).toLocaleUpperCase() }),
+        el("span", { class: "skall-linje-navn", text: hvem }))
+      : null;
+    linje = el("div", { class: "skall-linje" }, sokKnapp,
+      el("div", { class: "skall-linje-hoyre" }, bjelle, brikke));
+  }
   settVarsler(varsler);
 
   // «Mer» åpner resten av toppnavigasjonen. Å KRAMME alt inn i bunnen
@@ -1235,7 +1257,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
 
   // `nav` står ikke her lenger — den er et barn av `topp` (én rad).
   const rot = el("div", renMeny ? { class: "skall", "data-form": "side" }
-    : { class: "skall" }, topp, sok, skjul, kropp, statuslinje, bunn);
+    : { class: "skall" }, topp, linje, sok, skjul, kropp, statuslinje, bunn);
   // `velger` gis ut fordi den som bygger skallet på nytt må kunne legge fokus
   // tilbake på kontrollen brukeren nettopp brukte (Codex P2) — uten å lete
   // etter den på klassenavn i et tre den selv nettopp har satt inn.

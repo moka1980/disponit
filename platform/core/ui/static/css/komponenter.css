@@ -2858,3 +2858,69 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
   .site-shell { gap: var(--sp-10); }
   .site-bunn-cta { padding: var(--sp-6); }
 }
+
+/* --- KUNDENS PANEL: TOPPLINJE (eier 28/12) -----------------------------
+   Søket bredt til venstre, varslene og brukeren til høyre. Linja står
+   fast øverst over innholdet; under 60rem er den skjult. */
+.skall-linje { display: none; }
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] > .skall-linje {
+    position: sticky; top: 0; z-index: var(--z-topplinje);
+    display: flex; align-items: center; justify-content: space-between;
+    gap: var(--sp-4); min-height: 4rem; padding: 0 var(--sp-10);
+    background: color-mix(in srgb, var(--card) 92%, transparent);
+    backdrop-filter: blur(8px);
+    border-bottom: 1px solid var(--line);
+  }
+  .skall[data-form="side"] .skall-linje .skall-finn {
+    flex: 0 1 28rem; margin: 0; min-height: 2.5rem;
+    justify-content: flex-start; gap: var(--sp-3);
+  }
+  .skall[data-form="side"] .skall-linje .skall-finn > span { flex: 1; }
+  .skall-linje-hoyre { display: flex; align-items: center; gap: var(--sp-3); min-width: 0; }
+  .skall-bjelle {
+    position: relative; display: grid; place-items: center;
+    width: 2.5rem; height: 2.5rem; border-radius: 50%;
+    color: var(--ink); border: 1px solid var(--line); background: var(--card);
+  }
+  .skall-bjelle:hover { border-color: var(--line-sterk); background: var(--paper); }
+  .skall-bjelle .skall-tall { position: absolute; top: -4px; right: -4px; margin: 0; }
+  .skall-linje-bruker { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+  .skall-linje-bokstav {
+    display: grid; place-items: center; flex: 0 0 auto;
+    width: 2.5rem; height: 2.5rem; border-radius: 50%;
+    background: var(--info); color: var(--card); font-weight: 700;
+  }
+  .skall-linje-navn {
+    font-size: var(--fs-sm); font-weight: 600; max-width: 16rem;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  /* E-posten står i topplinja nå; nederst i menyen står språk og «Logg ut». */
+  .skall[data-form="side"] .skall-hoyre > .skall-bruker { display: none; }
+  .skall[data-form="side"] .skall-hoved { padding-top: var(--sp-8); }
+}
+@media (min-width: 60.0625rem) and (max-width: 75rem) {
+  .skall[data-form="side"] > .skall-linje { padding: 0 var(--sp-6); }
+  .skall-linje-navn { display: none; }
+}
+
+/* Undersidene åpner med samme mørke felt som forsiden (eier 28/12). */
+.site-sideintro {
+  background: var(--ink); color: var(--card); border: 0;
+  box-shadow: 0 0 0 100vmax var(--ink); clip-path: inset(0 -100vmax);
+  margin-top: calc(-1 * var(--sp-8)); padding: var(--sp-12) 0 var(--sp-10);
+}
+.site-sideintro h1 { color: var(--card); }
+.site-sideintro .site-eyebrow { color: var(--info-bg); }
+.site-sideintro .site-hero-text { color: color-mix(in srgb, var(--card) 82%, transparent); }
+/* Innloggingen: ett kort midt på siden. */
+.site-shell:has(.site-login-en) .site-sideintro { text-align: center; justify-items: center; }
+.site-shell:has(.site-login-en) .site-sideintro :is(h1, .site-hero-text) { margin-left: auto; margin-right: auto; }
+.site-login-en { margin: 0 auto; width: 100%; }
+.site-login-en .site-login-card {
+  padding: var(--sp-8); border-radius: var(--radius-lg); box-shadow: var(--skygge);
+}
+@media (max-width: 860px) {
+  .site-sideintro { margin-top: calc(-1 * var(--sp-4)); padding: var(--sp-8) 0; }
+  .site-login-en .site-login-card { padding: var(--sp-5); }
+}
