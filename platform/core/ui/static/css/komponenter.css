@@ -2931,3 +2931,23 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 .site-footer-nav { display: flex; flex-wrap: wrap; gap: var(--sp-5); }
 .site-footer-nav a { color: var(--ink); font-weight: 500; }
 .site-footer p.site-footer-aar { margin: 0; flex: 0 0 100%; font-size: var(--fs-sm); }
+
+/* Posten søket fant: en ramme som står i to sekunder. */
+.sok-funnet { outline: 3px solid var(--info); outline-offset: 3px; border-radius: var(--radius); }
+
+/* --- GJENNOMGANG SIDE FOR SIDE (28/12) ---------------------------------
+   Lister i kundens panel er hvite rader, ikke punktlister på grått. */
+.skall[data-form="side"] #hovedinnhold .site-list {
+  list-style: none; margin: 0 0 var(--sp-5); padding: 0;
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+}
+.skall[data-form="side"] #hovedinnhold .site-list > li { padding: var(--sp-3) var(--sp-4); }
+.skall[data-form="side"] #hovedinnhold .site-list > li + li { border-top: 1px solid var(--line); }
+.ka-inv > li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-4); }
+.ka-inv-kode { margin-left: auto; font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+/* Varsler: uleste er merket med kant og farge; teksten trenger ikke rope. */
+.varsel-ulest .varseltekst { font-weight: 500; }
+.skall[data-form="side"] .varselvalg { margin-top: var(--sp-8); background: var(--card); border-radius: var(--radius); }
+/* Maler: feltnavnene kommer fra malen og får stor forbokstav. */
+label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
+.bm-brev { margin-top: var(--sp-5); }

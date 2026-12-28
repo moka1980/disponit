@@ -207,7 +207,6 @@ export function visVarsler(hoved, ctx) {
       sett(hoved,
         ...flateHode(t("ui.varsler.tittel"),
           t("ui.varsler.undertittel").replace("{n}", String(d.uleste || 0))),
-        kanalvelger(d.kanal, settKanal),
         // «Slett alle» finnes bare når det ER noe å slette. En knapp som
         // alltid står der, og som ikke gjør noe i den vanligste tilstanden,
         // lærer eier å overse den.
@@ -215,7 +214,10 @@ export function visVarsler(hoved, ctx) {
         // radene, og kallet sletter nøyaktig dem.
         ...(varsler.length
           ? [slettAlleDel(varsler.map((v) => v.id), slettAlle)] : []),
-        liste);
+        liste,
+        // VARSLENE FØRST, INNSTILLINGEN SIST (28/12): hun kommer hit for å
+        // se hva som venter, ikke for å velge kanal hver gang.
+        kanalvelger(d.kanal, settKanal));
     });
 
   function merkLest(v) {

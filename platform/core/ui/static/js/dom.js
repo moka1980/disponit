@@ -79,6 +79,7 @@ export const IKONSTIER = {
 // ikke noe ikon — menyen virker like fullt.
 export const MENYIKON = {
   oversikt: "oversikt", lovfrister: "frister", varsler: "varsler", firma: "firma",
+  kundeadmin: "firma",
   kundevakt: "oye", epost: "brev", kundeservice: "samtale", kundetilbud: "dokument",
   jobber: "koffert", utestaende: "kvittering", pengeflyt: "kurve", kontosjekk: "hake",
   avtaler: "avtale", ansatte: "folk", moter: "mote", brevmaler: "mal",

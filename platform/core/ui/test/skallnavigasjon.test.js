@@ -789,6 +789,12 @@ test("søk: finner en faktura og et tilbud, og går til siden de står på", asy
   felt.dispatchEvent(new window.KeyboardEvent("keydown",
     { key: "Enter", bubbles: true, cancelable: true }));
   assert.equal(window.location.hash, "#/utestaende");
+  // …og posten på siden får rammen, så hun ser hvor den står.
+  const kort = document.createElement("article");
+  kort.innerHTML = "<h3>Faktura 1042 · Kari Nordmann</h3>";
+  s.hoved.append(kort);
+  await new Promise((r) => setTimeout(r, 450));
+  assert.ok(kort.classList.contains("sok-funnet"), "posten ble ikke vist fram");
   window.location.hash = "";
   s.rot.remove();
 });

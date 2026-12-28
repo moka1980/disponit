@@ -495,7 +495,12 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       Promise.resolve().then(() => hent(sti)).then((d) => {
         for (const deler of rader(d || {})) {
           const navn = deler.filter(Boolean).join(" · ");
-          if (navn) sokdata.push({ nokkel, navn, hva: t(`ui.nav.${nokkel}`) });
+          // `finn` er det mest særegne ordet på posten — det siden selv
+          // skriver ut — og brukes til å vise henne posten etter hoppet.
+          if (navn) {
+            sokdata.push({ nokkel, navn, hva: t(`ui.nav.${nokkel}`),
+              finn: String(deler.filter(Boolean).at(-1)) });
+          }
         }
         ferdig();
       }).catch(() => { /* uten tilgang eller uten svar: ingen treff herfra */ });
@@ -513,9 +518,31 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     const tomt = el("p", { class: "muted sok-tomt", role: "status" });
     let treff = [];
     let valgt = 0;
-    const gaa = (n) => {
+    // ETTER HOPPET VISER VI POSTEN: siden tegnes, og det første synlige
+    // elementet som bærer postens tekst rulles fram og får en ramme i to
+    // sekunder. Finner vi den ikke innen tre sekunder (annen fane, annen
+    // skrivemåte), står hun på riktig side, og det er alt.
+    const visPost = (finn) => {
+      let forsok = 0;
+      const let_ = () => {
+        const rot = document.getElementById("hovedinnhold");
+        const funnet = rot && [...rot.querySelectorAll(
+          "h2, h3, h4, strong, td, th, p, span, a")].find((e) =>
+          !e.closest("[hidden]") && e.textContent.includes(finn)
+          && ![...e.children].some((b) => b.textContent.includes(finn)));
+        if (funnet) {
+          const boks = funnet.closest("article, li, tr, .kort") || funnet;
+          boks.scrollIntoView?.({ block: "center" });
+          boks.classList.add("sok-funnet");
+          setTimeout(() => boks.classList.remove("sok-funnet"), 2000);
+        } else if ((forsok += 1) < 15) setTimeout(let_, 200);
+      };
+      setTimeout(let_, 200);
+    };
+    const gaa = (n, finn) => {
       sokAapen?.lukk();
       window.location.hash = `#/${n}`;
+      if (finn) visPost(finn);
     };
     const merk = () => {
       [...liste.children].forEach((li, i) => {
@@ -542,7 +569,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
           MENYIKON[s.nokkel] ? ikon(MENYIKON[s.nokkel], { storrelse: 18 }) : null,
           el("span", { class: "sok-navn", text: s.navn }),
           s.hva ? el("span", { class: "sok-hva muted", text: s.hva }) : null);
-        li.addEventListener("click", () => gaa(s.nokkel));
+        li.addEventListener("click", () => gaa(s.nokkel, s.finn));
         li.addEventListener("mousemove", () => { valgt = i; merk(); });
         return li;
       }));
@@ -559,7 +586,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
         liste.children[valgt].scrollIntoView?.({ block: "nearest" });
       } else if (e.key === "Enter" && treff[valgt]) {
         e.preventDefault();
-        gaa(treff[valgt].nokkel);
+        gaa(treff[valgt].nokkel, treff[valgt].finn);
       }
     });
     tegn();

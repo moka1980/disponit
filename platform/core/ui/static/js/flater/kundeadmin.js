@@ -99,12 +99,24 @@ function invitasjonsdel(ctx) {
       sett(liste,
         el("h3", { text: t("ui.kundeadmin.invitasjoner") }),
         inv.length
-          ? el("ul", { class: "site-list" }, inv.map((i) =>
-              el("li", {},
-                el("strong", { text: i.merke }), " ",
-                (i.roller || []).join(", "), " — ",
-                i.brukt ? t("ui.kundeadmin.invitasjon_brukt")
-                        : t("ui.kundeadmin.invitasjon_apen"))))
+          // ROLLEN FØRST, MED NAVNET KUNDEN KJENNER (28/12): koden
+          // (`merke`) er bare til for å skille to like lenker, og står
+          // dempet sist. Datoen står når serveren gir den.
+          ? el("ul", { class: "site-list ka-inv" }, inv.map((i) => {
+              const roller = (i.roller || []).map((r) => {
+                const n = t(`ui.rolle.${r}`, r);
+                return `${n.charAt(0).toUpperCase()}${n.slice(1)}`;
+              }).join(", ");
+              const dato = /^\d{4}-\d{2}-\d{2}/.test(i.opprettet || "")
+                ? i.opprettet.slice(0, 10).split("-").reverse().join(".") : "";
+              return el("li", {},
+                el("strong", { text: roller }),
+                dato ? el("span", { class: "muted", text: dato }) : null,
+                el("span", { class: i.brukt ? "merke tillat" : "merke ukjent",
+                  text: i.brukt ? t("ui.kundeadmin.invitasjon_brukt")
+                    : t("ui.kundeadmin.invitasjon_apen") }),
+                el("span", { class: "muted ka-inv-kode", text: i.merke }));
+            }))
           : el("p", { class: "muted",
                       text: t("ui.kundeadmin.invitasjoner_tom") }));
     } catch {
