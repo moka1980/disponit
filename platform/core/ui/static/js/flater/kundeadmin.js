@@ -349,6 +349,7 @@ function abonnementsdel(ctx) {
     sett(boks,
       el("h2", { text: t("ui.kundeadmin.abonnement") }),
       el("p", { text: t("ui.kundeadmin.si_opp_tekst") }),
+      el("p", { class: "muted", text: t("ui.kundeadmin.si_opp_tips") }),
       el("div", { class: "knapperad" }, knapp), melding);
   };
 

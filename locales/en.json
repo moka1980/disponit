@@ -3291,6 +3291,7 @@
   "ui.kundeadmin.si_opp_ferdig": "The subscription was cancelled. You are being signed out.",
   "ui.kundeadmin.si_opp_ja": "Yes, cancel",
   "ui.kundeadmin.si_opp_tekst": "You can cancel at any time, including during the trial. Your data remains through the grace period, so you can return by getting in touch.",
+  "ui.kundeadmin.si_opp_tips": "You may want to download your data first, under “Your data”.",
   "ui.kundeadmin.si_opp_umulig": "The subscription cannot be cancelled here right now. Please get in touch.",
   "ui.kundeadmin.standard_tenant": "Disponit customer",
   "ui.kundeadmin.tittel": "Customer view",

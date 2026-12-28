@@ -624,6 +624,18 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // Navigasjonen bor INNE i toppfeltet nå, ikke i en stripe under det.
   // `<nav>` beholder sin egen `aria-label`, så landemerket er uendret for
   // en skjermleser — det er bare plasseringen som er strammet inn.
+  // FIRMANAVNET, IKKE KORTNAVNET (28/12): brikken fødes med tenantens
+  // tekniske navn («akme-ror»), og den som bygger skallet kan gi den
+  // firmaets egentlige navn når det er hentet (`settFirmanavn`).
+  const tenantBrikke = (tenant && tenant.trim().toLowerCase()
+      !== t("app.navn", "Disponit").trim().toLowerCase())
+    ? el("span", { class: "skall-tenant", text: tenant }) : null;
+  const settFirmanavn = (navn) => {
+    if (tenantBrikke && typeof navn === "string" && navn.trim()) {
+      tenantBrikke.textContent = navn.trim();
+      tenantBrikke.title = tenant;
+    }
+  };
   const topp = el("header", { class: "skall-topp" },
     el("span", { class: "skall-merke", text: t("app.navn", "Disponit") }),
     // TENANTBRIKKEN UTELATES NÅR DEN SIER DET SAMME SOM MERKET. Eier,
@@ -637,9 +649,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
     // Sammenligningen er lokalefri (`toLowerCase` uten språk) og trimmet:
     // det er en visningsheuristikk, ikke en autorisasjonsavgjørelse, og
     // ingenting går tapt om den bommer — tenanten står uansett i profilen.
-    firmavelger || ((tenant && tenant.trim().toLowerCase()
-      !== t("app.navn", "Disponit").trim().toLowerCase())
-      ? el("span", { class: "skall-tenant", text: tenant }) : null),
+    firmavelger || tenantBrikke,
     nav,
     el("div", { class: "skall-hoyre" }, brukerBrikke, velger, loggUt));
 
@@ -1324,7 +1334,7 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
   // `velger` gis ut fordi den som bygger skallet på nytt må kunne legge fokus
   // tilbake på kontrollen brukeren nettopp brukte (Codex P2) — uten å lete
   // etter den på klassenavn i et tre den selv nettopp har satt inn.
-  return { rot, hoved, settAktiv, settVarsler, velger, visKontekst };
+  return { rot, hoved, settAktiv, settVarsler, settFirmanavn, velger, visKontekst };
 }
 
 // --- Faner (WAI-ARIA tabs) -------------------------------------------------

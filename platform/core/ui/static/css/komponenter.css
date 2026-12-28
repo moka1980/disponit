@@ -2951,3 +2951,30 @@ html[data-visning="landing"][data-offentlig-side="tjenester"] #hovedinnhold {
 /* Maler: feltnavnene kommer fra malen og får stor forbokstav. */
 label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
 .bm-brev { margin-top: var(--sp-5); }
+
+/* --- FEM PUNKTER FRA GJENNOMGANGEN (28/12) -----------------------------
+   Skjemakortene er like brede som listene, så siden ikke hopper mellom
+   fanene. Feltene selv holder sin egen bredde. */
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] .kpi-kort-liste[data-faner="ja"] > section.kort:has(> form) { max-width: none; }
+}
+.skall[data-form="side"] .kpi-kort-liste[data-faner="ja"] > section.kort:not(:has(> form)):has(> .knapperad) {
+  background: var(--card); border: 1px solid var(--line); padding: var(--sp-6);
+}
+/* Vaktene: valget mellom vaktene er en bryter, ikke en fanerad til. */
+.skall[data-form="side"] .vaktfaner-liste {
+  display: inline-flex; gap: 2px; padding: 3px;
+  background: var(--flate); border-radius: var(--radius);
+}
+.skall[data-form="side"] .vaktfane {
+  min-height: 2.25rem; padding: 0 var(--sp-4); border: 0;
+  border-radius: var(--radius-sm); background: none;
+  color: var(--muted); font-size: var(--fs-sm);
+}
+.skall[data-form="side"] .vaktfane:hover { color: var(--ink); }
+.skall[data-form="side"] .vaktfane[aria-current="page"] {
+  background: var(--card); color: var(--ink); box-shadow: var(--skygge);
+}
+@media (max-width: 60rem) {
+  .skall[data-form="side"] .vaktfane { min-height: var(--touch-min); }
+}
