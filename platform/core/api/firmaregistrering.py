@@ -151,6 +151,16 @@ def registrer_firma(tjeneste, request):
         # galt — og feilmeldingen herfra er den ærlige.
         if kontekst != "_registrering":
             return _feil("firma_ikke_registrant", rid, 409)
+        # 246-BRYTEREN GJELDER HER, IKKE BARE I MENYEN (28/12). Den skjulte
+        # lenkene på forsiden, men ruten tok imot: hvem som helst med en
+        # Google- eller Microsoft-konto kunne logge inn, få
+        # registrantmedlemskapet og opprette et firma mens eieren hadde
+        # registreringen stengt. Nå svarer ruten 403 til eieren åpner i
+        # Plattform → Innstillinger. Invitasjoner går en annen vei
+        # (`blimed`) og er ikke berørt.
+        if not conn.execute(
+                "SELECT plattform_registrering_aapen()").fetchone()[0]:
+            return _feil("registrering_stengt", rid, 403)
 
         k = _kropp(request)
         navn = k.get("navn")

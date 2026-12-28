@@ -922,3 +922,38 @@ def test_doeren_loefter_bare_til_produksjon(miljo, migrator):
     finally:
         rt.close()
     assert _policyrad(migrator, tenant)[0] == "utkast"
+
+
+# ---------------------------------------------------------------------------
+# 246-bryteren gjelder RUTEN, ikke bare menyen (28/12).
+#
+# MUTASJON SOM DREPER DENNE: fjern sjekken av
+# `plattform_registrering_aapen()` i `registrer_firma`.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_stengt_registrering_nekter_et_nytt_firma(klient, migrator):
+    migrator.execute(
+        "UPDATE plattform_innstilling SET registrering_aapen = false")
+    migrator.commit()
+    try:
+        from api import sesjon as sesjonmodul
+        bid = _bruker(migrator)
+        cookie, csrf = _registrantokt(migrator, bid)
+        r = klient.post("/v1/firma/registrer",
+                        json={"navn": f"Stengt {secrets.token_hex(3)} AS",
+                              "bransje": "tjenestebedrift"},
+                        cookies={sesjonmodul.C_SESJON: cookie,
+                                 sesjonmodul.C_CSRF: csrf},
+                        headers={"X-Disponit-CSRF": csrf,
+                                 "Idempotency-Key": secrets.token_hex(16)})
+        assert r.status_code == 403, r.text
+        assert r.json()["feil"] == "registrering_stengt"
+        # Ingenting ble opprettet: hun står fortsatt bare som registrant.
+        migrator.rollback()
+        assert list(_medlemskap(migrator, bid)) == ["_registrering"]
+    finally:
+        migrator.rollback()
+        migrator.execute(
+            "UPDATE plattform_innstilling SET registrering_aapen = true")
+        migrator.commit()

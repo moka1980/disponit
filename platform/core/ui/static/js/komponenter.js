@@ -1214,12 +1214,49 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       : null;
     tallmerke(bjelle);
     const hvem = epost || brukerId || "";
-    const brikke = hvem
-      ? el("span", { class: "skall-linje-bruker", title: hvem },
-        el("span", { class: "skall-linje-bokstav", "aria-hidden": "true",
-          text: hvem.trim().charAt(0).toLocaleUpperCase() }),
-        el("span", { class: "skall-linje-navn", text: hvem }))
-      : null;
+    // BRUKERMENYEN (eier 28/12): Firma, språk og «Logg ut» ligger bak
+    // den som er logget inn, øverst til høyre — ikke som knapper nederst
+    // i venstremenyen. `<details>` gir tastatur og skjermleser åpne/lukke
+    // uten egen kode; Escape og et klikk utenfor lukker.
+    let brikke = null;
+    if (hvem) {
+      const sprak2 = el("select", { class: "sprakvelger",
+        "aria-label": t("ui.sprak") });
+      for (const s of ["nb", "en"]) {
+        const opt = el("option", { value: s, lang: s, text: t(`ui.sprak.${s}`) });
+        if (s === valgtSprak) opt.setAttribute("selected", "");
+        sprak2.append(opt);
+      }
+      if (paaSprak) sprak2.addEventListener("change", () => paaSprak(sprak2.value));
+      const ut2 = el("button", { class: "knapp", type: "button",
+        text: t("ui.logg_ut") });
+      if (paaLoggUt) ut2.addEventListener("click", paaLoggUt);
+      const firmalenke = ruter.some((r) => r.nokkel === "kundeadmin")
+        ? el("a", { class: "skall-brukermeny-lenke", href: "#/kundeadmin" },
+          ikon("firma", { storrelse: 18 }),
+          el("span", { text: t("ui.nav.firma") }))
+        : null;
+      brikke = el("details", { class: "skall-brukermeny" },
+        el("summary", { class: "skall-linje-bruker", title: hvem },
+          el("span", { class: "skall-linje-bokstav", "aria-hidden": "true",
+            text: hvem.trim().charAt(0).toLocaleUpperCase() }),
+          el("span", { class: "skall-linje-navn", text: hvem })),
+        el("div", { class: "skall-brukermeny-panel" },
+          el("p", { class: "skall-brukermeny-hvem muted", text: hvem }),
+          firmalenke, sprak2, ut2));
+      brikke.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape" || !brikke.hasAttribute("open")) return;
+        brikke.removeAttribute("open");
+        brikke.querySelector("summary").focus();
+      });
+      brikke.addEventListener("click", (e) => {
+        if (e.target.closest?.("a")) brikke.removeAttribute("open");
+      });
+      document.addEventListener("click", (e) => {
+        if (brikke.isConnected && brikke.hasAttribute("open")
+            && !brikke.contains(e.target)) brikke.removeAttribute("open");
+      });
+    }
     linje = el("div", { class: "skall-linje" }, sokKnapp,
       el("div", { class: "skall-linje-hoyre" }, bjelle, brikke));
   }

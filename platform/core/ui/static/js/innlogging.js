@@ -72,18 +72,22 @@ export let REGISTRERING_AAPEN = false;
 const OFFENTLIGE_LENKER = ["hjem", "produkt", "sikkerhet"];
 
 function offentligTopp(side) {
-  const lenker = REGISTRERING_AAPEN
-    ? [...OFFENTLIGE_LENKER, "innlogging"] : OFFENTLIGE_LENKER;
+  // «LOGG INN» STÅR ALLTID ØVERST (eier 28/12): kunden skal ikke måtte
+  // huske adressen. Den går til kundens innlogging. At registreringen er
+  // stengt, håndheves av ruten (246) — ikke ved å gjemme knappen.
+  const lenker = [...OFFENTLIGE_LENKER, "kunde"];
   const nav = el("nav", { class: "site-hovednav", "aria-label": t("site.nav.hoved") },
     el("ul", {}, lenker.map((nokkel) => {
       const attrs = {
         href: offentligUrl(nokkel),
-        text: t(`site.nav.${nokkel}`),
+        text: t(nokkel === "kunde" ? "site.nav.innlogging" : `site.nav.${nokkel}`),
       };
-      if (nokkel === side) attrs["aria-current"] = "page";
+      if (nokkel === side || (nokkel === "kunde" && side === "innlogging")) {
+        attrs["aria-current"] = "page";
+      }
       // Bare «Logg inn» er knapp i menyen — ikke den lenken som tilfeldigvis
       // står sist når innloggingen er skjult.
-      if (nokkel === "innlogging") attrs["data-cta"] = "ja";
+      if (nokkel === "kunde") attrs["data-cta"] = "ja";
       return el("li", {}, el("a", attrs));
     })));
   const topp = el("header", { class: "site-topp" },
@@ -422,6 +426,41 @@ function merSeksjon() {
               el("p", { text: t(`site.mer.${n}_tekst`) })))))));
 }
 
+// SLIK SER DET UT (eier 28/12): fire sider av produktet, ett bilde om
+// gangen. Hun velger selv — ingenting ruller av seg selv. Bildene og
+// tekstene er de samme som på Produktet (`site.vis.*`), oppdiktede data.
+function slikSerDetUt() {
+  const sider = [["frister", 960], ["kunder", 960], ["penger", 930],
+    ["trygghet", 780]];
+  const bilde = el("img", { class: "site-demo-bilde", width: "1350" });
+  const tekst = el("p", { class: "site-demo-tekst" });
+  const knapper = sider.map(([n]) => el("button", { type: "button",
+    class: "site-demo-valg", "aria-pressed": "false" },
+    el("span", { class: "site-mer-ikon", "aria-hidden": "true" },
+      ikon(GRUPPEIKON[n], { storrelse: 20 })),
+    el("span", { text: t(`site.vis.${n}.tittel`) })));
+  const vis = (i) => {
+    const [n, hoyde] = sider[i];
+    bilde.setAttribute("src", `/ui/bilder/produkt-${n}-${sprak()}.webp`);
+    bilde.setAttribute("height", String(hoyde));
+    bilde.setAttribute("alt", t(`site.vis.${n}.alt`));
+    tekst.textContent = t(`site.vis.${n}.tekst`);
+    knapper.forEach((k, j) => k.setAttribute("aria-pressed", j === i ? "true" : "false"));
+  };
+  knapper.forEach((k, i) => k.addEventListener("click", () => vis(i)));
+  vis(0);
+  return el("section", { class: "site-section site-demo",
+    "aria-labelledby": "demo-tittel" },
+    el("div", { class: "site-section-head" }, el("div", {},
+      el("p", { class: "site-eyebrow", text: t("site.demo.kicker") }),
+      el("h2", { id: "demo-tittel", text: t("site.demo.tittel") }))),
+    el("div", { class: "site-demo-rute" },
+      el("div", { class: "site-demo-valgliste" }, ...knapper, tekst),
+      el("div", { class: "site-hero-ramme site-demo-ramme" },
+        el("span", { class: "site-hero-prikker", "aria-hidden": "true" },
+          el("i"), el("i"), el("i")), bilde)));
+}
+
 function hjemSide() {
   return [
     el("section", { class: "site-home-hero" },
@@ -473,6 +512,7 @@ function hjemSide() {
               ikon(GRUPPEIKON[gruppe], { storrelse: 22 })),
             el("strong", { text: t(`site.home.pakke.${gruppe}.tittel`) }),
             el("p", { text: t(`site.home.pakke.${gruppe}.tekst`) }))))),
+    slikSerDetUt(),
     fristvaktSeksjon(),
     merSeksjon(),
     el("section", { class: "site-driftstatus", "aria-labelledby": "driftstatus-tittel" },
@@ -480,21 +520,6 @@ function hjemSide() {
       el("div", {},
         el("h2", { id: "driftstatus-tittel", text: t("site.home.status.tittel") }),
         el("p", { text: t(heroTekstNokkel()) }))),
-    fellesinnboksSeksjon(),
-    el("section", { class: "site-section site-prinsipper",
-      "aria-labelledby": "prinsipper-tittel" },
-      el("div", { class: "site-section-head" }, el("div", {},
-        el("p", { class: "site-eyebrow", text: t("site.home.prinsipper.kicker") }),
-        el("h2", { id: "prinsipper-tittel", text: t("site.home.prinsipper.tittel") }))),
-      el("div", { class: "site-prinsipp-grid" },
-        // FORSIDEN SIER DET KUNDEN FÅR I DAG. De tre påstandene her handlet
-        // om fullmakter kunden selv forvalter — sider som er stengt for
-        // kunder. Sikkerhet-siden beholder `site.argument.*`.
-        ["kontroll", "sted", "start"].map((n, indeks) =>
-          el("article", { class: "site-prinsipp" },
-            el("span", { "aria-hidden": "true", text: String(indeks + 1).padStart(2, "0") }),
-            el("h3", { text: t(`site.home.prinsipp.${n}_tittel`) }),
-            el("p", { text: t(`site.home.prinsipp.${n}_tekst`) }))))),
     tilbudseksjon(),
     el("section", { class: "site-bunn-cta" },
       el("div", {}, el("p", { class: "site-eyebrow", text: t("site.cta.kicker") }),

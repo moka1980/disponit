@@ -2978,3 +2978,60 @@ label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
 @media (max-width: 60rem) {
   .skall[data-form="side"] .vaktfane { min-height: var(--touch-min); }
 }
+
+/* --- NESTE RUNDE (eier 28/12) ------------------------------------------
+   Merket er en tegning (`bilder/merke.svg`), likt på de offentlige sidene,
+   i panelet og i fanen. */
+.site-logo > span, .skall-merke::before {
+  background: url("/ui/bilder/merke.svg") center / contain no-repeat;
+  color: transparent; border-radius: 0;
+}
+/* «Slik ser det ut»: valgene til venstre, bildet i en vindusramme. */
+.site-demo-rute { display: grid; gap: var(--sp-6); align-items: start; }
+@media (min-width: 861px) {
+  .site-demo-rute { grid-template-columns: minmax(0, 20rem) minmax(0, 1fr); }
+}
+.site-demo-valgliste { display: grid; gap: var(--sp-2); }
+.site-demo-valg {
+  display: flex; align-items: center; gap: var(--sp-3); text-align: left;
+  min-height: var(--touch-min); padding: var(--sp-2) var(--sp-3);
+  background: none; border: 1px solid transparent; border-radius: var(--radius);
+  color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+}
+.site-demo-valg:hover { background: var(--card); }
+.site-demo-valg[aria-pressed="true"] {
+  background: var(--card); border-color: var(--line); box-shadow: var(--skygge);
+}
+.site-demo-tekst { margin: var(--sp-3) var(--sp-3) 0; color: var(--muted); }
+.site-demo-ramme { box-shadow: var(--skygge); border: 1px solid var(--line); }
+.site-demo-bilde { display: block; width: 100%; height: auto; max-height: 30rem; object-fit: cover; object-position: top; }
+
+/* Brukermenyen i topplinja. */
+@media (min-width: 60.0625rem) {
+  .skall-brukermeny { position: relative; }
+  .skall-brukermeny > summary {
+    list-style: none; cursor: pointer; padding: 3px var(--sp-3) 3px 3px;
+    border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--card);
+  }
+  .skall-brukermeny > summary::-webkit-details-marker { display: none; }
+  .skall-brukermeny > summary::after { content: none; }
+  .skall-brukermeny > summary:hover,
+  .skall-brukermeny[open] > summary { border-color: var(--line-sterk); }
+  .skall-brukermeny .skall-linje-bokstav { width: 2rem; height: 2rem; font-size: var(--fs-sm); }
+  .skall-brukermeny-panel {
+    position: absolute; right: 0; top: calc(100% + var(--sp-2)); z-index: var(--z-topplinje);
+    display: grid; gap: var(--sp-3); min-width: 16rem; padding: var(--sp-4);
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); box-shadow: var(--skygge);
+  }
+  .skall-brukermeny-hvem { margin: 0; font-size: var(--fs-sm); overflow-wrap: anywhere; }
+  .skall-brukermeny-lenke {
+    display: flex; align-items: center; gap: var(--sp-2); min-height: 2.25rem;
+    padding: 0 var(--sp-2); margin: 0 calc(-1 * var(--sp-2));
+    border-radius: var(--radius-sm); color: var(--ink); font-weight: 500; text-decoration: none;
+  }
+  .skall-brukermeny-lenke:hover { background: var(--paper); }
+  .skall-brukermeny-panel .sprakvelger, .skall-brukermeny-panel .knapp { width: 100%; max-width: none; }
+  /* Språk og «Logg ut» bor i brukermenyen på bred skjerm. */
+  .skall[data-form="side"] .skall-hoyre { display: none; }
+}
