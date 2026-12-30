@@ -19,7 +19,7 @@ import { ApiFeil, UautorisertFeil, hentJobber, registrerJobb,
          settJobbmilepaeler, jobbmilepaelFerdig, forJobbarbeid, jobbFerdig }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { nokkeltall, flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, iSkuff } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -184,11 +184,22 @@ function jobbkort(j, i, ctx, handling) {
         text: t("ui.jobber.over_pris") }) : ""));
   const skriver = kan(ctx, "bestilling:opprett");
   const plass = el("div", {});
+  // UNDERSKJEMAENE ÅPNER I SKUFFEN (28/12): timer, milepæler og «ferdig»
+  // fylles ut ved siden av jobben, ikke inne i kortet. Sendes skjemaet,
+  // lukkes skuffen — svaret tegner lista på nytt.
+  let skuff = null;
+  const lukk = () => { const s = skuff; skuff = null; s?.lukk(); };
   const aapne = (skjema) => {
-    sett(plass, skjema);
-    plass.querySelector("input, textarea")?.focus();
+    lukk();
+    const tittel = skjema.querySelector("h4");
+    const navn = tittel ? tittel.textContent : j.navn;
+    tittel?.remove();
+    skuff = iSkuff(skjema, `${navn} · ${j.navn}`, () => { skuff = null; });
+    skjema.addEventListener("submit", () => {
+      // Underskjemaet slår av knappen sin bare når innholdet er gyldig.
+      if (skjema.querySelector('[type="submit"]')?.disabled) lukk();
+    });
   };
-  const lukk = () => sett(plass);
 
   // MILEPÆLENE: de som gjenstår først, med fristen i ord.
   if (j.milepaeler.length) {

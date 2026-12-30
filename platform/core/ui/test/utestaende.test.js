@@ -208,18 +208,22 @@ test("«Endre» fyller skjemaet uten adressen, og sender id-en med",
     assert.ok(await vent(() => !!kort(h, "1042")));
     [...kort(h, "1042").querySelectorAll("button")]
       .find((b) => b.textContent === "Endre").click();
-    assert.equal(h.querySelector("#ut-nr").value, "1042");
-    assert.equal(h.querySelector("#ut-belop").value, "12500,00");
-    assert.equal(h.querySelector("#ut-epost").value, "");
-    assert.equal(h.querySelector("#ut-epost").placeholder,
+    assert.equal(document.querySelector("#ut-nr").value, "1042");
+    assert.equal(document.querySelector("#ut-belop").value, "12500,00");
+    assert.equal(document.querySelector("#ut-epost").value, "");
+    assert.equal(document.querySelector("#ut-epost").placeholder,
       "k****@kunde.example");
-    assert.ok(h.textContent.includes("Du retter faktura 1042."));
+    // Skjemaet står i skuffen til høyre (28/12), med fakturaen i tittelen.
+    assert.ok(document.querySelector(".dialog.skuff").textContent
+      .includes("Du retter faktura 1042."));
     POSTER.length = 0;
-    sendInn(h, "#ut-nr");
+    sendInn(document, "#ut-nr");
     assert.ok(await vent(() => POSTER.length === 1));
     assert.deepEqual(POSTER[0].kropp, { fakturanr: "1042",
       kunde_navn: "Kari Hansen", belop_ore: 1250000, forfall: "2026-12-01",
       merknad: "Lovet fredag", faktura_id: "f-1" });
+    // Lagret: skuffen er lukket.
+    assert.ok(await vent(() => !document.querySelector(".dialog.skuff")));
   });
 
 test("uten postboks sier siden det før hun trykker; en leser kan ikke"

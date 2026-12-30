@@ -291,16 +291,18 @@ test("«Endre» henter utkastet inn i skjemaet, uten å kreve adressen på nytt"
     visKundetilbud(h, ctx());
     assert.ok(await vent(() => h.querySelector(".vakt-treff")));
     knapper(h, t("ui.kundetilbud.endre"))[0].click();
-    assert.ok(await vent(() => h.querySelector("#kt-navn").value
+    assert.ok(await vent(() => document.querySelector("#kt-navn")?.value
       === "Per Hansen"));
-    assert.equal(h.querySelector("#kt-epost").value, "");
-    assert.equal(h.querySelector("#kt-epost").placeholder,
+    assert.equal(document.querySelector("#kt-epost").value, "");
+    assert.equal(document.querySelector("#kt-epost").placeholder,
       "p****@kunde.example");
-    assert.equal(h.querySelector("#kt-innledning").value,
+    assert.equal(document.querySelector("#kt-innledning").value,
       "Takk for befaringen.");
-    assert.equal(h.querySelector(".kt-antall").value, "32,5");
-    assert.equal(h.querySelector(".kt-pris").value, "950,00");
-    knapper(h, t("ui.kundetilbud.lagre"))[0].click();
+    assert.equal(document.querySelector(".dialog.skuff .kt-antall").value, "32,5");
+    assert.equal(document.querySelector(".dialog.skuff .kt-pris").value, "950,00");
+    // Skjemaet står i skuffen til høyre (28/12).
+    knapper(document.querySelector(".dialog.skuff"),
+      t("ui.kundetilbud.lagre"))[0].click();
     assert.ok(await vent(() => POSTER.length === 1));
     assert.equal(POSTER[0].kropp.tilbud_id, "t-1");
     assert.ok(!("kunde_epost" in POSTER[0].kropp),

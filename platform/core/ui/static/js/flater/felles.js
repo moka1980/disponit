@@ -7,6 +7,25 @@ import { t } from "../i18n.js";
 import { visStatus, meldLive } from "../komponenter.js";
 import { visningsToken, erGjeldendeVisning } from "../ruter.js";
 import { UautorisertFeil, IngenTilgangFeil } from "../api.js";
+import { Detaljpanel } from "../dialog.js";
+
+// SKJEMAET I SKUFFEN TIL HØYRE (eier 28/12: samme mønster overalt, som
+// Kundeservice og E-post). «Endre» på en rad åpner skjemaet ved siden av
+// lista i stedet for å bytte fane: hun ser fortsatt hva hun retter på.
+//
+// Noden FLYTTES inn i skuffen og settes tilbake der den sto når skuffen
+// lukkes — den er ofte det samme skjemaet som «Ny …»-fanen bruker. Er
+// plassen borte i mellomtiden (siden ble tegnet på nytt), blir noden
+// liggende i den fjernede skuffen, og det er riktig: den hører til den
+// gamle tegningen. -> { lukk }.
+export function iSkuff(node, tittel, paaLukk = null) {
+  const plass = document.createComment("i skuff");
+  if (node.parentNode) node.replaceWith(plass);
+  return Detaljpanel({ tittel, innhold: node, paaLukk: () => {
+    if (plass.parentNode) plass.replaceWith(node);
+    if (typeof paaLukk === "function") paaLukk();
+  } });
+}
 
 // Rammen VOKTER SKJERMEN, ikke bare suksessveien. Alle flater rendrer i ETT
 // delt `hoved`, og et kall som er ute på nettet vet ikke at brukeren har
