@@ -219,6 +219,20 @@ test("Landing: kontaktskjemaet står på forsiden, uten noen e-postadresse", asy
     { cancelable: true, bubbles: true }));
   assert.equal(skjema.querySelector('[role="status"]').textContent,
     t("site.kontakt.feil.mangler"));
+  // BARE EN E-POSTADRESSE (eier 30/12: feltet godtok «s»).
+  const epost = skjema.querySelector("#kontakt-svar_til");
+  assert.equal(epost.getAttribute("type"), "email");
+  skjema.querySelector("#kontakt-navn").value = "Kari";
+  skjema.querySelector("#kontakt-melding").value = "Hei";
+  for (const feil of ["s", "97 12 34 56", "kari@kunde", "@kunde.no"]) {
+    epost.value = feil;
+    skjema.dispatchEvent(new window.Event("submit",
+      { cancelable: true, bubbles: true }));
+    assert.equal(skjema.querySelector('[role="status"]').textContent,
+      t("site.kontakt.feil.epost"), `«${feil}» ble godtatt`);
+    assert.equal(epost.getAttribute("aria-invalid"), "true");
+    assert.ok(skjema.isConnected, `«${feil}» ble sendt`);
+  }
 });
 
 test("Landing: tjenestesiden skiller det som er åpent fra det som bygges", async () => {

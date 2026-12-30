@@ -19,9 +19,14 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import uuid
 
 MAKS = {"navn": 120, "svar_til": 200, "firma": 160, "melding": 4000}
+#: «Hvor vi kan svare» er en E-POSTADRESSE (eier 30/12: feltet godtok «s»).
+#: Formen er den enkle: noe, krøllalfa, noe, punktum, minst to tegn — uten
+#: mellomrom. Om adressen FINNES, vet bare den som svarer.
+EPOST = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]{2,}$")
 
 
 def _avsender_mac(tjeneste, request) -> str:
@@ -65,6 +70,8 @@ def send_endepunkt(tjeneste, request):
             if v is False:
                 return _feil("request_feilformet", rid, 400, detalj=felt)
             verdier[felt] = v
+        if not EPOST.match(verdier["svar_til"]):
+            return _feil("request_feilformet", rid, 400, detalj="svar_til")
         try:
             with conn.transaction():
                 conn.execute(

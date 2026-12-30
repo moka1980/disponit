@@ -479,7 +479,8 @@ function kontaktSeksjon() {
   const navn = felt("navn", "site.kontakt.navn",
     { autocomplete: "name", maxlength: "120", required: "" });
   const svar = felt("svar_til", "site.kontakt.svar_til",
-    { autocomplete: "email", maxlength: "200", required: "" });
+    { type: "email", autocomplete: "email", inputmode: "email",
+      maxlength: "200", required: "" });
   const firma = felt("firma", "site.kontakt.firma",
     { autocomplete: "organization", maxlength: "160" });
   const melding = felt("melding", "site.kontakt.melding",
@@ -507,6 +508,15 @@ function kontaktSeksjon() {
       mangler.inn.focus();
       return;
     }
+    // BARE EN E-POSTADRESSE (eier 30/12: feltet godtok «s»). Samme form
+    // som serveren krever: noe@noe.xx, uten mellomrom.
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(svar.inn.value.trim())) {
+      si("site.kontakt.feil.epost", true);
+      svar.inn.setAttribute("aria-invalid", "true");
+      svar.inn.focus();
+      return;
+    }
+    svar.inn.removeAttribute("aria-invalid");
     knapp.disabled = true;
     sendKontakt({ navn: navn.inn.value, svar_til: svar.inn.value,
       firma: firma.inn.value, melding: melding.inn.value,
@@ -521,7 +531,8 @@ function kontaktSeksjon() {
       .catch((feil) => {
         knapp.disabled = false;
         si(feil && feil.status === 429 ? "site.kontakt.feil.for_mange"
-          : "site.kontakt.feil.sending", true);
+          : feil && feil.status === 400 ? "site.kontakt.feil.epost"
+            : "site.kontakt.feil.sending", true);
       });
   });
   return el("section", { class: "site-section site-kontakt", id: "kontakt",
