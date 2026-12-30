@@ -20,7 +20,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentKontosjekk, forKontosjekk,
          kontosjekkKontrollert } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, tomListe } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -229,7 +229,8 @@ export function visKontosjekk(hoved, ctx) {
             .replace("{n}", String(s.ikke_kontrollert || 0)) }) : null,
         alle.length ? el("div", { class: "vakt-liste" },
           ...alle.map((l, i) => leverandorkort(l, i, ctx, handling)))
-          : el("p", { text: t("ui.kontosjekk.ingen") })),
+          : tomListe(t("ui.kontosjekk.ingen"), "kontosjekk",
+            t("ui.kontosjekk.fane.ny"))),
       seksjon("ny", t("ui.kontosjekk.fane.ny"), nyttskjema(d, ctx,
         (ny, ok) => tegn(ny, ok, t("ui.kontosjekk.fane.liste")))),
       seksjon("slik", t("ui.kontosjekk.fane.slik"),

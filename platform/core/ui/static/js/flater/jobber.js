@@ -19,7 +19,7 @@ import { ApiFeil, UautorisertFeil, hentJobber, registrerJobb,
          settJobbmilepaeler, jobbmilepaelFerdig, forJobbarbeid, jobbFerdig }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { nokkeltall, flateHode, medStatus, iSkuff } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, iSkuff, tomListe } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -404,8 +404,9 @@ export function visJobber(hoved, ctx) {
             .replace("{over_pris}", String(s.over_pris || 0)) }) : null,
         aktive.length ? el("div", { class: "vakt-liste" },
           ...aktive.map((j, i) => jobbkort(j, i, ctx, handling)))
-          : el("p", { text: t(alle.length ? "ui.jobber.ingen_aktive"
-            : "ui.jobber.ingen") })),
+          : alle.length ? el("p", { text: t("ui.jobber.ingen_aktive") })
+            : tomListe(t("ui.jobber.ingen"), "jobber",
+              t("ui.jobber.fane.ny"))),
       seksjon("ny", t("ui.jobber.fane.ny"), nyttskjema(ctx,
         (ny, ok) => tegn(ny, ok, t("ui.jobber.fane.liste")))),
       seksjon("ferdige", t("ui.jobber.fane.ferdige"),

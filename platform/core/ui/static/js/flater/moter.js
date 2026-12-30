@@ -18,7 +18,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentMoter, nyttMote, moteoppgave }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { nokkeltall, flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, tomListe } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -237,8 +237,9 @@ export function visMoter(hoved, ctx) {
             .replace("{over}", String(s.over_fristen || 0)) }) : null,
         apne.length ? el("ul", { class: "kvakt-liste" },
           ...apne.map((o) => oppgaverad(o, o.mote_id, ctx, handling, true)))
-          : el("p", { text: t(moter.length ? "ui.moter.ingen_apne"
-            : "ui.moter.ingen") })),
+          : moter.length ? el("p", { text: t("ui.moter.ingen_apne") })
+            : tomListe(t("ui.moter.ingen"), "moter",
+              t("ui.moter.fane.ny"))),
       seksjon("ny", t("ui.moter.fane.ny"), nyttskjema(ctx,
         (ny, ok) => tegn(ny, ok, t("ui.moter.fane.oppgaver")))),
       seksjon("referater", t("ui.moter.fane.referater"),

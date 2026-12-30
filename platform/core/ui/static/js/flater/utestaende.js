@@ -21,7 +21,7 @@ import { ApiFeil, UautorisertFeil, hentUtestaende, lagreUtestaende,
          purrUtestaende, settUtestaendeStatus, slettUtestaende,
          settUtestaendeOppsett } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { nokkeltall, flateHode, medStatus, toTrinn, iSkuff } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, toTrinn, iSkuff, tomListe } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -331,8 +331,9 @@ export function visUtestaende(hoved, ctx) {
             .replace("{sum_forfalt}", kr(s.sum_forfalt_ore || 0)) }) : null,
         apne.length ? el("div", { class: "vakt-liste" },
           ...apne.map((f) => fakturakort(f, ctx, handling)))
-          : el("p", { text: t(alle.length ? "ui.utestaende.ingen_apne"
-            : "ui.utestaende.ingen") }),
+          : alle.length ? el("p", { text: t("ui.utestaende.ingen_apne") })
+            : tomListe(t("ui.utestaende.ingen"), "utestaende",
+              t("ui.utestaende.fane.ny")),
         lukket.length ? el("h3", { text: t("ui.utestaende.gjort_opp") })
           : null,
         lukket.length ? el("div", { class: "vakt-liste" },

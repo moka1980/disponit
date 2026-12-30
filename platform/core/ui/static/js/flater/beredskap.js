@@ -19,7 +19,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentBeredskap, lagreBeredskap,
          slettBeredskap, beredskapSettOver } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus, toTrinn } from "./felles.js";
+import { flateHode, medStatus, toTrinn, tomListe } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -310,7 +310,8 @@ export function visBeredskap(hoved, ctx) {
           : null,
         punkter.length ? el("div", { class: "vakt-liste" },
           ...punkter.map((p) => punktkort(p, ctx, handling)))
-          : el("p", { text: t("ui.beredskap.ingen") }),
+          : tomListe(t("ui.beredskap.ingen"), "beredskap",
+            t("ui.beredskap.fane.ny")),
         punkter.length ? el("div", { class: "knapperad" }, skrivUt) : null),
       seksjon("ny", t("ui.beredskap.fane.ny"), skjemaet.skjema),
       seksjon("gjennomgang", t("ui.beredskap.fane.gjennomgang"),
