@@ -71,15 +71,20 @@ function offentligUrl(side, ekstra = {}) {
 export let REGISTRERING_AAPEN = false;
 const OFFENTLIGE_LENKER = ["hjem", "produkt", "sikkerhet"];
 
+// Skjemaet står på forsiden; lenka bærer språket som alle andre.
+export const kontaktUrl = () => `${offentligUrl("hjem")}#kontakt`;
+
 function offentligTopp(side) {
   // «LOGG INN» STÅR ALLTID ØVERST (eier 28/12): kunden skal ikke måtte
   // huske adressen. Den går til kundens innlogging. At registreringen er
   // stengt, håndheves av ruten (246) — ikke ved å gjemme knappen.
-  const lenker = [...OFFENTLIGE_LENKER, "kunde"];
+  // «KONTAKT» HOPPER TIL SKJEMAET nederst på forsiden (eier 30/12): det
+  // lå der ingen lette.
+  const lenker = [...OFFENTLIGE_LENKER, "kontakt", "kunde"];
   const nav = el("nav", { class: "site-hovednav", "aria-label": t("site.nav.hoved") },
     el("ul", {}, lenker.map((nokkel) => {
       const attrs = {
-        href: offentligUrl(nokkel),
+        href: nokkel === "kontakt" ? kontaktUrl() : offentligUrl(nokkel),
         text: t(nokkel === "kunde" ? "site.nav.innlogging" : `site.nav.${nokkel}`),
       };
       if (nokkel === side || (nokkel === "kunde" && side === "innlogging")) {
@@ -469,7 +474,7 @@ function slikSerDetUt() {
 // `nettside` er feltet ingen ser: et menneske lar det stå tomt, en robot
 // fyller det ut, og serveren lagrer da ingenting. Det er skjult for
 // skjermlesere og tatt ut av tabulatorrekkefølgen.
-function kontaktSeksjon() {
+export function kontaktSeksjon() {
   const felt = (id, nokkel, attrs = {}, tag = "input") => {
     const inn = el(tag, { id: `kontakt-${id}`, name: id, class: "felt-inp",
       ...attrs });
@@ -786,6 +791,9 @@ function innloggingSide(provider, hvem = "kunde") {
     el("section", { class: "site-grid site-login-en" },
       loginKort(provider, "kundeadmin", t("site.login.kunde_tittel"),
         t("site.login.kunde_tekst"), t("site.login.kunde_knapp"))),
+    // Den som ikke er kunde ennå, har en vei videre herfra.
+    el("p", { class: "site-login-uten" }, `${t("site.login.uten_konto")} `,
+      el("a", { href: kontaktUrl(), text: t("site.login.uten_konto_lenke") })),
   ];
 }
 
@@ -815,8 +823,9 @@ function offentligBunn() {
       el("strong", { text: t("app.navn", "Disponit") }),
       el("p", { text: t("site.footer.tekst") })),
     el("nav", { class: "site-footer-nav", "aria-label": t("site.footer.nav") },
-      OFFENTLIGE_LENKER.map((n) => el("a", { href: offentligUrl(n),
-        text: t(`site.nav.${n}`) }))),
+      [...OFFENTLIGE_LENKER.map((n) => el("a", { href: offentligUrl(n),
+        text: t(`site.nav.${n}`) })),
+      el("a", { href: kontaktUrl(), text: t("site.nav.kontakt") })]),
     el("p", { class: "site-footer-aar",
       text: `© ${new Date().getFullYear()} ${t("app.navn", "Disponit")}` }));
 }
@@ -897,6 +906,11 @@ export async function visInnlogging(opsjoner = {}) {
     tabindex: "-1" }, ...sideinnhold);
 
   sett(app, offentligTopp(side), hoved, offentligBunn());
+  // «Kontakt» fra en annen side laster forsiden på nytt; skjemaet finnes
+  // først nå, så hoppet må gjøres her.
+  if (window.location.hash === "#kontakt") {
+    document.getElementById("kontakt")?.scrollIntoView?.();
+  }
   app.setAttribute("aria-busy", "false");
   document.documentElement.setAttribute("data-visning", "landing");
 

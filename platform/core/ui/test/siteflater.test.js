@@ -99,9 +99,13 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   // Eiers vedtak 17/9 (testperiode): innlogging står IKKE i den offentlige
   // menyen — tre lenker (Tjenester er slått inn i Produktet 27/12), ingen
   // av dem til innlogging.
-  // Fire lenker fra 28/12: de tre sidene og «Logg inn» til kundens
-  // innlogging (eier: kunden skal ikke måtte huske adressen).
-  assert.equal(app.querySelectorAll(".site-hovednav a").length, 4);
+  // Fem lenker: de tre sidene, «Kontakt» til skjemaet (30/12) og «Logg
+  // inn» til kundens innlogging (eier: kunden skal ikke måtte huske
+  // adressen).
+  assert.equal(app.querySelectorAll(".site-hovednav a").length, 5);
+  assert.match([...app.querySelectorAll(".site-hovednav a")]
+    .find((a) => a.textContent === t("site.nav.kontakt"))
+    .getAttribute("href"), /#kontakt$/);
   assert.match(app.querySelector(".site-hovednav a[data-cta]")
     .getAttribute("href"), /side=kunde/);
   assert.ok(![...app.querySelectorAll(".site-hovednav a")]
