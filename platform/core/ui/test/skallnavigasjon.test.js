@@ -799,6 +799,30 @@ test("søk: finner en faktura og et tilbud, og går til siden de står på", asy
   s.rot.remove();
 });
 
+// NAVNET I TOPPLINJA (eier 28/12): navn og initialer når innloggingen ga
+// et navn; ellers e-posten og første bokstav, som før. Adressen står
+// uansett i menyen.
+test("topplinja viser navnet og initialene, og faller tilbake til e-posten", () => {
+  nyttBrett();
+  const lag = (navn) => AppShell({ tenant: "Bjørkli", sprak: "nb",
+    aktiv: "oversikt", ruter: [{ nokkel: "oversikt" }], renMeny: true,
+    epost: "kari@akmeror.example", navn });
+  let s = lag("Kari Marie Nordmann");
+  assert.equal(s.rot.querySelector(".skall-linje-navn").textContent,
+    "Kari Marie Nordmann");
+  assert.equal(s.rot.querySelector(".skall-linje-bokstav").textContent, "KN");
+  assert.equal(s.rot.querySelector(".skall-brukermeny-hvem").textContent,
+    "kari@akmeror.example");
+  s = lag("Kari");
+  assert.equal(s.rot.querySelector(".skall-linje-bokstav").textContent, "K");
+  for (const tomt of [null, undefined, "   "]) {
+    s = lag(tomt);
+    assert.equal(s.rot.querySelector(".skall-linje-navn").textContent,
+      "kari@akmeror.example");
+    assert.equal(s.rot.querySelector(".skall-linje-bokstav").textContent, "K");
+  }
+});
+
 test("søk: uten kundens meny finnes verken knapp eller snarvei", () => {
   nyttBrett();
   const s = AppShell({ tenant: "Bjørkli", sprak: "nb", aktiv: "oversikt",

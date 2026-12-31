@@ -146,7 +146,7 @@
   "site.kontakt.feil.for_mange": "Vi har fått flere meldinger herfra på kort tid. Prøv igjen om en time.",
   "site.kontakt.feil.sending": "Meldingen kunne ikke sendes akkurat nå. Prøv igjen om litt.",
   "ui.kontakt.tittel": "Henvendelser ({n})",
-  "ui.kontakt.tekst": "Meldinger fra skjemaet på de offentlige sidene. Du svarer selv, der avsenderen ba om det.",
+  "ui.kontakt.tekst": "Meldinger fra skjemaet på de offentlige sidene. Du svarer selv, der avsenderen ba om det. Behandlede meldinger slettes av seg selv etter 90 dager, ubehandlede etter ett år.",
   "ui.kontakt.tom": "Ingen har skrevet ennå.",
   "ui.kontakt.ny": "Ny",
   "ui.kontakt.er_behandlet": "Behandlet",

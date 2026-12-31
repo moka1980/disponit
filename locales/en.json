@@ -146,7 +146,7 @@
   "site.kontakt.feil.for_mange": "We have received several messages from here in a short time. Try again in an hour.",
   "site.kontakt.feil.sending": "The message could not be sent right now. Try again in a moment.",
   "ui.kontakt.tittel": "Enquiries ({n})",
-  "ui.kontakt.tekst": "Messages from the form on the public pages. You answer them yourself, where the sender asked.",
+  "ui.kontakt.tekst": "Messages from the form on the public pages. You answer them yourself, where the sender asked. Handled messages are deleted automatically after 90 days, unhandled ones after a year.",
   "ui.kontakt.tom": "No one has written yet.",
   "ui.kontakt.ny": "New",
   "ui.kontakt.er_behandlet": "Handled",

@@ -114,6 +114,9 @@ class Reapresultat:
     #: Antall varsler til plattformeierne om nye henvendelser (290).
     kontaktvarsel: int = 0
     kontaktvarsel_feilet: bool = False
+    #: Antall henvendelser som ble slettet fordi de er gamle (291).
+    kontaktrydd: int = 0
+    kontaktrydd_feilet: bool = False
     regelvarsel: int = 0
     regelvarsel_feilet: bool = False
     #: Antall varsler om risikotiltak som er gått over fristen (277).
@@ -317,6 +320,18 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.kontaktvarsel_feilet = True
+    # 291: GAMLE HENVENDELSER SLETTES. Behandlede etter 90 døgn, ubehandlede
+    # etter ett år — navn og adresser vi ikke trenger lenger.
+    try:
+        n = conn.execute("SELECT plattform_kontakt_rydd()").fetchone()[0]
+        conn.commit()
+        r.kontaktrydd = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.kontaktrydd_feilet = True
     # 254: REGELVAKTEN. Nylig publiserte regelendringer ut til firmaene
     # de gjelder, én gang per firma.
     try:

@@ -2049,6 +2049,8 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'plattform_kontaktmeldinger(text)',                         'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_kontakt_behandlet(text,uuid,boolean)',           'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_kontakt_slett(text,uuid)',                       'disponit_plattform_eier'),
+    -- 291: henvendelsene slettes av seg selv.
+    ('FUNCTION', 'plattform_kontakt_rydd(timestamp with time zone)',         'disponit_plattform_eier'),
     -- 247: firma under oppstart.
     ('FUNCTION', 'plattform_oppstartssteg_les()',                            'disponit_plattform_eier'),
     ('FUNCTION', 'plattform_oppstartssteg_sett(text,text,text,text,text[],integer,text[],text,text,boolean)', 'disponit_plattform_eier'),
