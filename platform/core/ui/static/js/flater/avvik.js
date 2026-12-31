@@ -22,7 +22,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentJson, sendAvvik, settOppAvvik,
          registrerTiltak, settHmskrav } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus, nokkeltall } from "./felles.js";
+import { flateHode, medStatus, nokkeltall, tomListe } from "./felles.js";
 import { leggIgjenRisikoforslag } from "./risiko.js";
 import { harTjeneste } from "../sitekart.js";
 
@@ -469,7 +469,8 @@ export function visAvvik(hoved, ctx) {
               .replace("{frist}", String(d.sammendrag.tiltaksfrist_dogn))
               : null].filter(Boolean).join(" ") }) : null,
           apne.length ? el("div", { class: "vakt-liste" }, ...apne.map(kort))
-            : el("p", { text: t("ui.avvik.ingen_apne") }),
+            : tomListe(t("ui.avvik.ingen_apne"), "avvik",
+              t("ui.avvik.fane.meld")),
           alle.length ? skrivUt() : null),
         seksjon("meld", t("ui.avvik.fane.meld"), meld()),
         seksjon("behandlet", t("ui.avvik.fane.behandlet"),

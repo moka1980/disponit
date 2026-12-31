@@ -21,7 +21,7 @@ import { ApiFeil, UautorisertFeil, hentUtestaende, lagreUtestaende,
          purrUtestaende, settUtestaendeStatus, slettUtestaende,
          settUtestaendeOppsett } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { nokkeltall, flateHode, medStatus, toTrinn } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, toTrinn, iSkuff, tomListe } from "./felles.js";
 import { kr, tilOre } from "./kundetilbud.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
@@ -220,7 +220,7 @@ function fakturaskjema(ctx, ferdig) {
   if (!kan(ctx, "bestilling:opprett")) {
     for (const x of skjema.querySelectorAll("input, button")) x.disabled = true;
   }
-  return { skjema, fyll };
+  return { skjema, fyll, avbryt };
 }
 
 function innstillinger(d, ctx, handling) {
@@ -295,12 +295,22 @@ export function visUtestaende(hoved, ctx) {
     };
     const handling = (lofte, ok) => lofte.then((ny) => tegn(ny, ok))
       .catch(feil);
-    const skjemaet = fakturaskjema(ctx,
-      (ny, ok) => tegn(ny, ok, t("ui.utestaende.fane.liste")));
+    // «ENDRE» ÅPNER SKJEMAET I SKUFFEN (28/12), ved siden av lista. Lukkes
+    // skuffen uten lagring, tømmes skjemaet igjen — ellers sto «Ny faktura»
+    // igjen med den gamle fakturaen i.
+    let skuff = null;
+    const lukkSkuff = () => { const s = skuff; skuff = null; s?.lukk(); };
+    const skjemaet = fakturaskjema(ctx, (ny, ok) => {
+      lukkSkuff();
+      tegn(ny, ok, t("ui.utestaende.fane.liste"));
+    });
     handling.endre = (f) => {
       skjemaet.fyll(f);
-      visFane(t("ui.utestaende.fane.ny"));
-      skjemaet.skjema.querySelector("input")?.focus();
+      skuff = iSkuff(skjemaet.skjema,
+        t("ui.sok.faktura").replace("{nr}", f.fakturanr || ""),
+        () => { if (skuff) { skuff = null; skjemaet.fyll({}); } });
+      // «Avbryt» i skjemaet lukker skuffen (og tømmer skjemaet selv).
+      skjemaet.avbryt.addEventListener("click", lukkSkuff, { once: true });
     };
     const seksjon = (navn, tittel, ...barn) =>
       el("section", { class: "kort", "aria-labelledby": `ut-${navn}-t` },
@@ -321,8 +331,9 @@ export function visUtestaende(hoved, ctx) {
             .replace("{sum_forfalt}", kr(s.sum_forfalt_ore || 0)) }) : null,
         apne.length ? el("div", { class: "vakt-liste" },
           ...apne.map((f) => fakturakort(f, ctx, handling)))
-          : el("p", { text: t(alle.length ? "ui.utestaende.ingen_apne"
-            : "ui.utestaende.ingen") }),
+          : alle.length ? el("p", { text: t("ui.utestaende.ingen_apne") })
+            : tomListe(t("ui.utestaende.ingen"), "utestaende",
+              t("ui.utestaende.fane.ny")),
         lukket.length ? el("h3", { text: t("ui.utestaende.gjort_opp") })
           : null,
         lukket.length ? el("div", { class: "vakt-liste" },

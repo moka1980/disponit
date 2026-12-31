@@ -130,10 +130,10 @@ test("milepæl ferdig krever tekst; timer føres som minutter og øre",
     assert.ok(await vent(() => !!kort(h, "Nytt bad")));
     const a = kort(h, "Nytt bad");
     a.querySelector("li button").click();
-    let skjema = a.querySelector("form");
+    let skjema = document.querySelector(".dialog.skuff form");
     POSTER.length = 0;
     sendInn(skjema);
-    assert.ok(a.textContent.includes(t("ui.jobber.feil.hva")));
+    assert.ok(skjema.textContent.includes(t("ui.jobber.feil.hva")));
     assert.equal(POSTER.length, 0);
     skjema.querySelector("textarea").value = " Rørene er lagt. ";
     sendInn(skjema);
@@ -145,17 +145,17 @@ test("milepæl ferdig krever tekst; timer føres som minutter og øre",
 
     const k = kort(h, "Nytt bad");
     trykk(k, "Før timer");
-    skjema = k.querySelector("form");
+    skjema = document.querySelector(".dialog.skuff form");
     const felt = (slutt) => skjema.querySelector(`[id$="${slutt}"]`);
     const idag = felt("-dato").value;
     POSTER.length = 0;
     felt("-timer").value = "mange";
     sendInn(skjema);
-    assert.ok(k.textContent.includes(t("ui.jobber.feil.timer")));
+    assert.ok(skjema.textContent.includes(t("ui.jobber.feil.timer")));
     felt("-timer").value = "7,5";
     felt("-kost").value = "4 500,50";
     sendInn(skjema);
-    assert.ok(k.textContent.includes(t("ui.jobber.feil.hva_arbeid")));
+    assert.ok(skjema.textContent.includes(t("ui.jobber.feil.hva_arbeid")));
     assert.equal(POSTER.length, 0);
     felt("-arb").value = "Riving";
     sendInn(skjema);
@@ -172,7 +172,7 @@ test("endre milepæler sender bare de som gjenstår; jobben avsluttes med"
   assert.ok(await vent(() => !!kort(h, "Nytt bad")));
   let k = kort(h, "Nytt bad");
   trykk(k, "Endre milepæler");
-  let skjema = k.querySelector("form");
+  let skjema = document.querySelector(".dialog.skuff form");
   // Den ferdige er ikke med i skjemaet.
   assert.deepEqual([...skjema.querySelectorAll(".jb-m-navn")]
     .map((x) => x.value), ["Rørlegger ferdig"]);
@@ -182,7 +182,7 @@ test("endre milepæler sender bare de som gjenstår; jobben avsluttes med"
   navn[1].value = "Flislegging ferdig";
   POSTER.length = 0;
   sendInn(skjema);
-  assert.ok(k.textContent.includes(t("ui.jobber.feil.milepael")));
+  assert.ok(skjema.textContent.includes(t("ui.jobber.feil.milepael")));
   assert.equal(POSTER.length, 0);
   frister[1].value = "2027-01-15";
   sendInn(skjema);
@@ -195,10 +195,10 @@ test("endre milepæler sender bare de som gjenstår; jobben avsluttes med"
 
   k = kort(h, "Nytt bad");
   trykk(k, "Jobben er ferdig");
-  skjema = k.querySelector("form");
+  skjema = document.querySelector(".dialog.skuff form");
   POSTER.length = 0;
   sendInn(skjema);
-  assert.ok(k.textContent.includes(t("ui.jobber.feil.merknad")));
+  assert.ok(skjema.textContent.includes(t("ui.jobber.feil.merknad")));
   skjema.querySelector("textarea").value = "Overlevert.";
   NESTE_FEIL = 409;
   sendInn(skjema);

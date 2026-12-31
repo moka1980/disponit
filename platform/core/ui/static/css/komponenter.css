@@ -3062,3 +3062,18 @@ label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
 .site-login-uten { margin: 0 auto; text-align: center; color: var(--site-muted); }
 /* Skjemaet inne i panelet (stengt registrering): samme kort, hele bredden. */
 .firmareg-stengt { display: grid; gap: var(--sp-5); }
+
+/* Skjemaet i skuffen: feltene bruker hele bredden, og skuffen er bred nok
+   til et tilbud med linjer. */
+.dialog.skuff .kv-skjema { max-width: none; }
+.dialog.skuff .felt-inp { max-width: none; }
+@media (min-width: 60.0625rem) { .dialog.skuff:has(.kt-linjer) { width: min(44rem, 100%); } }
+
+/* En tom side som hjelper: ikon, én setning, én knapp. */
+.tom-liste {
+  display: grid; justify-items: center; gap: var(--sp-3); text-align: center;
+  padding: var(--sp-10) var(--sp-5); background: var(--card);
+  border: 1px dashed var(--line-sterk); border-radius: var(--radius-lg);
+}
+.tom-liste p { margin: 0; max-width: 34rem; color: var(--muted); }
+.tom-liste .start-ikon { width: 3rem; height: 3rem; }

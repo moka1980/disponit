@@ -20,7 +20,7 @@ import { ApiFeil, UautorisertFeil, hentGdpr, registrerGdpr, svarGdpr,
          avslaaGdpr, forlengGdpr, meldGdprbrudd, avgjorGdprbrudd }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, tomListe } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -366,8 +366,9 @@ export function visGdpr(hoved, ctx) {
         el("p", { class: "muted", text: t("ui.gdpr.slik") }),
         apne.length ? el("div", { class: "vakt-liste" },
           ...apne.map((s, i) => sakskort(s, i, ctx, handling)))
-          : el("p", { text: t(alle.length ? "ui.gdpr.ingen_apne"
-            : "ui.gdpr.ingen") })),
+          : alle.length ? el("p", { text: t("ui.gdpr.ingen_apne") })
+            : tomListe(t("ui.gdpr.ingen"), "gdpr",
+              t("ui.gdpr.fane.ny"))),
       seksjon("ny", t("ui.gdpr.fane.ny"), nyttskjema(ctx,
         (ny, ok) => tegn(ny, ok, t("ui.gdpr.fane.liste")))),
       // Egen fane: tre seksjoner er det som gir faner (seksjonsfaner.js),

@@ -24,7 +24,7 @@ import { ApiFeil, UautorisertFeil, hentKundetilbud, hentKundetilbudDetalj,
          slettKundetilbud, settPrislistevare, settKundetilbudOppsett }
   from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { nokkeltall, flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, iSkuff, tomListe } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -509,14 +509,20 @@ export function visKundetilbud(hoved, ctx) {
     const handling = (lofte, ok) => lofte.then((ny) => tegn(ny, ok))
       .catch(feil);
     let skjemaet = null;
+    // «ENDRE» ÅPNER SKJEMAET I SKUFFEN (28/12), som Utestående.
+    let skuff = null;
+    const lukkSkuff = () => { const s = skuff; skuff = null; s?.lukk(); };
     handling.endre = (x) => hentKundetilbudDetalj(x.tilbud_id)
       .then((detalj) => {
         skjemaet.fyll(detalj);
-        visFane(t("ui.kundetilbud.fane.nytt"));
-        skjemaet.skjema.querySelector("input")?.focus();
+        skuff = iSkuff(skjemaet.skjema,
+          t("ui.sok.tilbud").replace("{nr}", String(detalj.nummer ?? x.nummer)),
+          () => { if (skuff) { skuff = null; skjemaet.fyll({}); } });
       }).catch(feil);
-    skjemaet = tilbudsskjema(d, ctx, utkast,
-      (ny, ok) => tegn(ny, ok, t("ui.kundetilbud.fane.tilbud")));
+    skjemaet = tilbudsskjema(d, ctx, utkast, (ny, ok) => {
+      lukkSkuff();
+      tegn(ny, ok, t("ui.kundetilbud.fane.tilbud"));
+    });
     const haddeUtkast = !!utkast;
     utkast = null;
     const seksjon = (navn, tittel, ...barn) =>
@@ -538,7 +544,8 @@ export function visKundetilbud(hoved, ctx) {
             .replace("{sum_vunnet}", kr(s.sum_vunnet_ore || 0)) }) : null,
         tilbud.length ? el("div", { class: "vakt-liste" },
           ...tilbud.map((x) => tilbudskort(x, ctx, handling)))
-          : el("p", { text: t("ui.kundetilbud.ingen") })),
+          : tomListe(t("ui.kundetilbud.ingen"), "kundetilbud",
+            t("ui.kundetilbud.fane.nytt"))),
       seksjon("nytt", t("ui.kundetilbud.fane.nytt"), skjemaet.skjema),
       seksjon("prisliste", t("ui.kundetilbud.fane.prisliste"),
         ...prisliste(d, ctx, handling)),

@@ -2,11 +2,30 @@
 // 401 og 403 er ULIKE (V2): 401 → global innloggingsflate (ctx.paaUautorisert),
 // 403 → ingen-tilgang-tilstand PÅ flaten. Andre feil → feiltilstand med
 // «Prøv igjen».
-import { el, sett } from "../dom.js";
+import { el, sett, ikon, MENYIKON } from "../dom.js";
 import { t } from "../i18n.js";
 import { visStatus, meldLive } from "../komponenter.js";
 import { visningsToken, erGjeldendeVisning } from "../ruter.js";
 import { UautorisertFeil, IngenTilgangFeil } from "../api.js";
+import { Detaljpanel } from "../dialog.js";
+
+// SKJEMAET I SKUFFEN TIL HØYRE (eier 28/12: samme mønster overalt, som
+// Kundeservice og E-post). «Endre» på en rad åpner skjemaet ved siden av
+// lista i stedet for å bytte fane: hun ser fortsatt hva hun retter på.
+//
+// Noden FLYTTES inn i skuffen og settes tilbake der den sto når skuffen
+// lukkes — den er ofte det samme skjemaet som «Ny …»-fanen bruker. Er
+// plassen borte i mellomtiden (siden ble tegnet på nytt), blir noden
+// liggende i den fjernede skuffen, og det er riktig: den hører til den
+// gamle tegningen. -> { lukk }.
+export function iSkuff(node, tittel, paaLukk = null) {
+  const plass = document.createComment("i skuff");
+  if (node.parentNode) node.replaceWith(plass);
+  return Detaljpanel({ tittel, innhold: node, paaLukk: () => {
+    if (plass.parentNode) plass.replaceWith(node);
+    if (typeof paaLukk === "function") paaLukk();
+  } });
+}
 
 // Rammen VOKTER SKJERMEN, ikke bare suksessveien. Alle flater rendrer i ETT
 // delt `hoved`, og et kall som er ute på nettet vet ikke at brukeren har
@@ -173,4 +192,30 @@ export function toTrinn(knapp, fn, jaNokkel = "ui.felles.ja_slett") {
     fn(knapp);
   });
   knapp.addEventListener("blur", () => { if (spurt) tilbake(); });
+}
+
+// EN TOM SIDE SOM HJELPER (eier 28/12). En ny kunde møter mange tomme
+// lister; én grå tekstlinje sier ikke hva hun skal gjøre. Kortet har sidens
+// ikon, setningen som forklarer, og ÉN knapp som åpner «Ny …» — den samme
+// handlingen som hovedknappen øverst. Finnes ikke den handlingen for henne
+// (en leser), tas knappen bort igjen: en knapp som ikke gjør noe, er verre
+// enn ingen.
+export function tomListe(tekst, side, knappetekst) {
+  const finn = (rot) => [...rot.querySelectorAll(
+    '.side-handling button, [role="tab"]')]
+    .find((b) => !b.disabled && b.textContent.trim() === knappetekst);
+  const knapp = knappetekst ? el("button", { type: "button",
+    class: "knapp primar", text: knappetekst }) : null;
+  const boks = el("div", { class: "tom-liste" },
+    MENYIKON[side] ? el("span", { class: "start-ikon", "aria-hidden": "true" },
+      ikon(MENYIKON[side], { storrelse: 22 })) : null,
+    el("p", { text: tekst }), knapp);
+  if (knapp) {
+    const rot = () => boks.closest("main") || document;
+    knapp.addEventListener("click", () => finn(rot())?.click());
+    setTimeout(() => {
+      if (boks.isConnected && !finn(rot())) knapp.remove();
+    }, 300);
+  }
+  return boks;
 }

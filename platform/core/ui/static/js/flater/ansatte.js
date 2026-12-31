@@ -19,7 +19,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentAnsatte, nyAnsatt, ansattSteg,
          arkiverAnsatt } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { nokkeltall, flateHode, medStatus } from "./felles.js";
+import { nokkeltall, flateHode, medStatus, tomListe } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -236,8 +236,9 @@ export function visAnsatte(hoved, ctx) {
             .replace("{over}", String(s.over_fristen || 0)) }) : null,
         aktive.length ? el("div", { class: "vakt-liste" },
           ...aktive.map((a) => ansattkort(a, ctx, handling)))
-          : el("p", { text: t(alle.length ? "ui.ansatte.ingen_aktive"
-            : "ui.ansatte.ingen") })),
+          : alle.length ? el("p", { text: t("ui.ansatte.ingen_aktive") })
+            : tomListe(t("ui.ansatte.ingen"), "ansatte",
+              t("ui.ansatte.fane.ny"))),
       seksjon("ny", t("ui.ansatte.fane.ny"), nyttskjema(ctx,
         (ny, ok) => tegn(ny, ok, t("ui.ansatte.fane.liste")))),
       seksjon("arkiv", t("ui.ansatte.fane.arkiv"),
