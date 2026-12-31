@@ -871,8 +871,14 @@ export function kontaktseksjon(ctx) {
             text: t(m.behandlet ? "ui.kontakt.er_behandlet"
               : "ui.kontakt.ny") })),
         el("p", { class: "km-tekst", text: m.melding }),
-        el("p", { class: "muted pk-hjemmel",
-          text: `${t("ui.kontakt.svar_til")}: ${m.svar_til} · ${dato(m.mottatt)}` }),
+        el("p", { class: "muted pk-hjemmel" },
+          `${t("ui.kontakt.svar_til")}: `,
+          // Bare en adresse blir en lenke; eldre meldinger kan ha et
+          // telefonnummer eller fri tekst her.
+          /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m.svar_til)
+            ? el("a", { href: `mailto:${m.svar_til}`, text: m.svar_til })
+            : m.svar_til,
+          ` · ${dato(m.mottatt)}`),
         el("div", { class: "knapperad" }, merk, slett));
     });
     sett(boks,

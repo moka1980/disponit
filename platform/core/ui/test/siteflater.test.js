@@ -99,9 +99,13 @@ test("Landing: forsiden har hovednavigasjon og er ikke en lang katalog", async (
   // Eiers vedtak 17/9 (testperiode): innlogging står IKKE i den offentlige
   // menyen — tre lenker (Tjenester er slått inn i Produktet 27/12), ingen
   // av dem til innlogging.
-  // Fire lenker fra 28/12: de tre sidene og «Logg inn» til kundens
-  // innlogging (eier: kunden skal ikke måtte huske adressen).
-  assert.equal(app.querySelectorAll(".site-hovednav a").length, 4);
+  // Fem lenker: de tre sidene, «Kontakt» til skjemaet (30/12) og «Logg
+  // inn» til kundens innlogging (eier: kunden skal ikke måtte huske
+  // adressen).
+  assert.equal(app.querySelectorAll(".site-hovednav a").length, 5);
+  assert.match([...app.querySelectorAll(".site-hovednav a")]
+    .find((a) => a.textContent === t("site.nav.kontakt"))
+    .getAttribute("href"), /#kontakt$/);
   assert.match(app.querySelector(".site-hovednav a[data-cta]")
     .getAttribute("href"), /side=kunde/);
   assert.ok(![...app.querySelectorAll(".site-hovednav a")]
@@ -219,6 +223,20 @@ test("Landing: kontaktskjemaet står på forsiden, uten noen e-postadresse", asy
     { cancelable: true, bubbles: true }));
   assert.equal(skjema.querySelector('[role="status"]').textContent,
     t("site.kontakt.feil.mangler"));
+  // BARE EN E-POSTADRESSE (eier 30/12: feltet godtok «s»).
+  const epost = skjema.querySelector("#kontakt-svar_til");
+  assert.equal(epost.getAttribute("type"), "email");
+  skjema.querySelector("#kontakt-navn").value = "Kari";
+  skjema.querySelector("#kontakt-melding").value = "Hei";
+  for (const feil of ["s", "97 12 34 56", "kari@kunde", "@kunde.no"]) {
+    epost.value = feil;
+    skjema.dispatchEvent(new window.Event("submit",
+      { cancelable: true, bubbles: true }));
+    assert.equal(skjema.querySelector('[role="status"]').textContent,
+      t("site.kontakt.feil.epost"), `«${feil}» ble godtatt`);
+    assert.equal(epost.getAttribute("aria-invalid"), "true");
+    assert.ok(skjema.isConnected, `«${feil}» ble sendt`);
+  }
 });
 
 test("Landing: tjenestesiden skiller det som er åpent fra det som bygges", async () => {

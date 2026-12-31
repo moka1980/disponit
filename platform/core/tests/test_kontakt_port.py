@@ -110,6 +110,10 @@ def test_uten_plattformfullmakt_er_det_403(klient, ren_kontakt):
 def test_formen_holdes_og_roboten_faar_ingenting_lagret(klient, ren_kontakt):
     for felt, verdi in (("navn", ""), ("navn", "x" * 121),
                         ("svar_til", "   "), ("svar_til", "x" * 201),
+                        # Bare en e-postadresse (eier 30/12: «s» ble godtatt).
+                        ("svar_til", "s"), ("svar_til", "97 12 34 56"),
+                        ("svar_til", "kari@kunde"), ("svar_til", "@kunde.no"),
+                        ("svar_til", "kari nordmann@kunde.no"),
                         ("firma", "x" * 161), ("melding", ""),
                         ("melding", "x" * 4001), ("melding", 7)):
         r = _send(klient, **{felt: verdi})
@@ -136,3 +140,78 @@ def test_fjerde_melding_i_timen_fra_samme_avsender_nektes(klient,
     assert r.json()["feil"] == "kontakt_for_mange"
     # En annen avsender slipper fortsatt til.
     assert _send(klient, ip="198.51.100.5").status_code == 200
+
+
+# ---------------------------------------------------------------------------
+# 290: plattformeieren varsles om en ny henvendelse — én gang per melding.
+#
+# MUTASJONER SOM DREPER DENNE: varsle om behandlede meldinger, varsle på
+# nytt ved hver sveip, varsle en som ikke er plattformeier.
+# ---------------------------------------------------------------------------
+
+def _kontaktvarsler():
+    from db.pg import koble, sett_kontekst
+
+    from .test_plattform_http import TEN
+    m = koble(MIGRATOR_DSN)
+    try:
+        sett_kontekst(m, TEN, "sys", "kontakttest")
+        return m.execute(
+            "SELECT b.sub, v.parametre, v.epost_status FROM varsel v"
+            " JOIN brukeridentitet b ON b.bruker_id = v.bruker_id"
+            " WHERE v.tekstnokkel = 'varsel.kontakt' ORDER BY v.id"
+        ).fetchall()
+    finally:
+        m.rollback()
+        m.close()
+
+
+@pg
+def test_plattformeieren_varsles_om_en_ny_henvendelse(klient, ren_kontakt):
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    c, h = _okt("kontakt-varsel-eier", True)
+    _okt("kontakt-varsel-uten", False)
+
+    def mine():
+        return [v for v in _kontaktvarsler()
+                if v[0].endswith("kontakt-varsel-eier")]
+
+    def andres():
+        return [v for v in _kontaktvarsler()
+                if v[0].endswith("kontakt-varsel-uten")]
+    foer = len(mine())
+    rp, _rolle = _reaperkobling()
+    try:
+        # Ingen meldinger: ingenting å varsle om.
+        res = evidensreaper.kjor(rp)
+        assert not res.kontaktvarsel_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert len(mine()) == foer
+        assert _send(klient, navn="Ola Hansen", firma=None).status_code == 200
+        res = evidensreaper.kjor(rp)
+        assert res.kontaktvarsel >= 1 and not res.kontaktvarsel_feilet
+        nye = mine()
+        assert len(nye) == foer + 1
+        assert nye[-1][1]["navn"] == "Ola Hansen"
+        assert nye[-1][2] == "koet"
+        # Meldingens tekst står IKKE i varselet.
+        assert "Passer dette for oss?" not in str(nye[-1][1])
+        # Neste sveip: samme melding varsles ikke på nytt.
+        evidensreaper.kjor(rp)
+        assert len(mine()) == foer + 1, "én gang per melding"
+        # En behandlet melding varsles ikke, heller ikke en ny eier senere.
+        mid = klient.get("/v1/plattform/kontakt", cookies=c).json()[
+            "meldinger"][0]["melding_id"]
+        assert klient.post("/v1/plattform/kontakt/behandlet", cookies=c,
+                           headers=h, json={"melding_id": mid,
+                                            "behandlet": True}
+                           ).status_code == 200
+        assert _send(klient, ip="203.0.113.50",
+                     navn="Per Berg").status_code == 200
+        evidensreaper.kjor(rp)
+        assert len(mine()) == foer + 2
+        assert andres() == [], "en som ikke er plattformeier ble varslet"
+    finally:
+        rp.close()

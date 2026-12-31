@@ -29,6 +29,7 @@ import { registrerFirma, hentGjeldendeVilkar, hentRegistreringsvalg,
   from "../api.js";
 import { firmabytteSkjema, meldLive } from "../komponenter.js";
 import { flateHode } from "./felles.js";
+import { kontaktSeksjon } from "../innlogging.js";
 
 //: Malene som følger med appen. HVILKE av dem som tilbys, og hvor lang
 //: prøveperioden er, velger plattformeieren i plattformadmin (236) — flaten
@@ -201,8 +202,14 @@ export function visFirmaregistrering(hoved, ctx) {
     // STENGT REGISTRERING (246, håndhevet av ruten fra 28/12): skjemaet
     // byttes mot én setning. Den som er invitert, bruker lenken hun fikk.
     if (d && d.registrering_aapen === false) {
-      sett(skjema, el("p", { class: "banner info", role: "status",
-        text: t("ui.firmareg.stengt") }));
+      const stengt = el("p", { class: "banner info", role: "status",
+        text: t("ui.firmareg.stengt") });
+      // Kontaktskjemaet er et eget skjema og kan ikke stå INNE i dette:
+      // registreringsskjemaet byttes ut med beskjeden og skjemaet til oss.
+      if (skjema.isConnected) {
+        skjema.replaceWith(el("div", { class: "firmareg-stengt" },
+          stengt, kontaktSeksjon()));
+      } else sett(skjema, stengt);
       return;
     }
     const tilbys = Array.isArray(d && d.bransjer) ? d.bransjer : null;

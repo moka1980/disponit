@@ -111,6 +111,9 @@ class Reapresultat:
     #: Antall varsler til plattformeierne om at katalogen går tom (252).
     katalogvarsel: int = 0
     katalogvarsel_feilet: bool = False
+    #: Antall varsler til plattformeierne om nye henvendelser (290).
+    kontaktvarsel: int = 0
+    kontaktvarsel_feilet: bool = False
     regelvarsel: int = 0
     regelvarsel_feilet: bool = False
     #: Antall varsler om risikotiltak som er gått over fristen (277).
@@ -301,6 +304,19 @@ def kjor(conn, *, grense: int = BATCHGRENSE,
         except Exception:
             pass
         r.katalogvarsel_feilet = True
+    # 290: EN NY HENVENDELSE fra skjemaet på de offentlige sidene.
+    # Plattformeierne får ett varsel per melding som ikke er behandlet.
+    try:
+        n = conn.execute(
+            "SELECT plattform_koe_kontaktvarsel()").fetchone()[0]
+        conn.commit()
+        r.kontaktvarsel = int(n)
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        r.kontaktvarsel_feilet = True
     # 254: REGELVAKTEN. Nylig publiserte regelendringer ut til firmaene
     # de gjelder, én gang per firma.
     try:

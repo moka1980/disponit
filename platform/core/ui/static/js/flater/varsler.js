@@ -63,6 +63,9 @@ export function ruteFor(v) {
     const r = VAKTRUTE[v.ressurs_id];
     return r ? { rute: r, side: true } : null;
   }
+  // 290: en ny henvendelse leses i plattformadmin, ikke under Frister
+  // (varselet låner arten `fristoversikt`, som katalogvarselet).
+  if (v.tekstnokkel === "varsel.kontakt") return { rute: "admin", side: true };
   if (SIDE_FOR_ART[v.art]) return { rute: SIDE_FOR_ART[v.art], side: true };
   return RUTE_FOR_ART[v.art] ? { rute: RUTE_FOR_ART[v.art], side: false }
     : null;

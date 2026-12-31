@@ -3057,3 +3057,8 @@ label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
 .site-kontakt-felle { position: absolute; left: -999rem; width: 1px; height: 1px; opacity: 0; }
 .km-tekst { white-space: pre-wrap; overflow-wrap: anywhere; }
 @media (max-width: 860px) { .site-kontakt { padding: var(--sp-5); } }
+
+/* Innloggingen: veien videre for den som ikke er kunde ennå. */
+.site-login-uten { margin: 0 auto; text-align: center; color: var(--site-muted); }
+/* Skjemaet inne i panelet (stengt registrering): samme kort, hele bredden. */
+.firmareg-stengt { display: grid; gap: var(--sp-5); }

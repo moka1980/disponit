@@ -107,6 +107,8 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'firma_koe_velkomst(integer,timestamp with time zone)', 'disponit_m37_claimer'),
     ('FUNCTION', 'plattform_katalog_snart_tom(date,integer)',          'disponit_m37_claimer'),
     ('FUNCTION', 'plattform_koe_katalogvarsel(timestamp with time zone)', 'disponit_m37_claimer'),
+    -- 290: varsel til plattformeieren om en ny henvendelse.
+    ('FUNCTION', 'plattform_koe_kontaktvarsel()',                         'disponit_m37_claimer'),
     ('FUNCTION', 'kundevakt_sett(text,uuid,text,text,boolean,text)',  'disponit_m37_claimer'),
     ('FUNCTION', 'kundevakt_liste(text)',                              'disponit_m37_claimer'),
     ('FUNCTION', 'kundevakt_hendelser(text,integer)',                  'disponit_m37_claimer'),
