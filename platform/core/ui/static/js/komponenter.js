@@ -240,7 +240,7 @@ export function byttFirma(firma, providerId, retursti = "/") {
 
 // --- AppShell (topplinje + global nav + main-landemerke) -------------------
 export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
-                          brukerId, epost, roller, moduler, varsler, oppdatert,
+                          brukerId, epost, navn, roller, moduler, varsler, oppdatert,
                           firmaer, providerId, paaFirma, renMeny = false,
                           paaSprak, paaLoggUt, hent = null } = {}) {
   // FIRMAVELGEREN vises bare for den som HAR mer enn ett firma, og bare når
@@ -1213,7 +1213,15 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
         el("span", { class: "sr-only", text: t("ui.nav.varsler") }))
       : null;
     tallmerke(bjelle);
-    const hvem = epost || brukerId || "";
+    // NAVNET, IKKE E-POSTEN (eier 28/12): «Kari Nordmann» og initialene
+    // hennes. Ga ikke innloggingen noe navn, står e-posten som før.
+    const hvem = (typeof navn === "string" && navn.trim()) || epost
+      || brukerId || "";
+    const initialer = (typeof navn === "string" && navn.trim())
+      ? navn.trim().split(/\s+/).filter(Boolean)
+        .filter((_, i, alle) => i === 0 || i === alle.length - 1)
+        .map((d) => d.charAt(0).toLocaleUpperCase()).join("")
+      : hvem.trim().charAt(0).toLocaleUpperCase();
     // BRUKERMENYEN (eier 28/12): Firma, språk og «Logg ut» ligger bak
     // den som er logget inn, øverst til høyre — ikke som knapper nederst
     // i venstremenyen. `<details>` gir tastatur og skjermleser åpne/lukke
@@ -1237,12 +1245,13 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
           el("span", { text: t("ui.nav.firma") }))
         : null;
       brikke = el("details", { class: "skall-brukermeny" },
-        el("summary", { class: "skall-linje-bruker", title: hvem },
+        el("summary", { class: "skall-linje-bruker", title: epost || hvem },
           el("span", { class: "skall-linje-bokstav", "aria-hidden": "true",
-            text: hvem.trim().charAt(0).toLocaleUpperCase() }),
+            text: initialer }),
           el("span", { class: "skall-linje-navn", text: hvem })),
         el("div", { class: "skall-brukermeny-panel" },
-          el("p", { class: "skall-brukermeny-hvem muted", text: hvem }),
+          // I menyen står adressen hun er logget inn med.
+          el("p", { class: "skall-brukermeny-hvem muted", text: epost || hvem }),
           firmalenke, sprak2, ut2));
       brikke.addEventListener("keydown", (e) => {
         if (e.key !== "Escape" || !brikke.hasAttribute("open")) return;

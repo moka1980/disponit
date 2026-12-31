@@ -337,7 +337,8 @@ function visApp(sesjon, utrulling = {}, opsjoner = {}) {
     ? utrulling.moduler : null;
   const skall = AppShell({
     tenant: sesjon.tenant, sprak: sprak(), aktiv: "oversikt", ruter: tilgjengeligeRuter,
-    brukerId: sesjon.bruker_id, epost: sesjon.epost, roller: sesjon.roller,
+    brukerId: sesjon.bruker_id, epost: sesjon.epost, navn: sesjon.navn,
+    roller: sesjon.roller,
     moduler: tildelteModuler,
     firmaer: sesjon.firmaer, providerId: sesjon.provider_id,
     renMeny: harRenMeny(sesjon),

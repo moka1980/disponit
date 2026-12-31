@@ -726,6 +726,10 @@ def sesjon_hvem(tjeneste, request: Request) -> Response:
         return kanonisk_json(
             {"tenant": tenant, "bruker_id": bid, "scopes": sorted(scopes),
              "roller": sorted(roller), "epost": epost,
+             # Navnet hun logget inn med (eier 28/12: «navn i stedet for
+             # e-post» i panelet). Visningsdata, som e-posten; None hvis
+             # leverandøren ikke ga noe navn.
+             "navn": _navnet_hennes(conn, bid),
              # 256: tjenestene firmaet har. Skallet bygger menyen av
              # dem; sperren selv står i `_autentiser`.
              "tjenester": _tjenester(conn, tenant, bid),
@@ -767,6 +771,26 @@ def _loft_malen(tjeneste, conn, tenant: str, bid: str, rid: str) -> None:
             conn.rollback()
     except psycopg.Error:
         conn.rollback()
+
+
+def _navnet_hennes(conn, bid: str) -> str | None:
+    """Navnet fra innloggingen (`profil.visningsnavn`, lagret av
+    `oidc.py` ved hver innlogging), eller None. Feiler oppslaget, står
+    e-posten i skallet som før — navnet er pynt, aldri en forutsetning."""
+    import psycopg
+
+    try:
+        rad = conn.execute(
+            "SELECT profil->>'visningsnavn' FROM brukeridentitet"
+            " WHERE bruker_id=%s", (bid,)).fetchone()
+    except psycopg.Error:
+        try:
+            conn.rollback()
+        except psycopg.Error:
+            pass
+        return None
+    navn = (rad[0] or "").strip() if rad else ""
+    return navn[:128] or None
 
 
 def _leverandoren_hennes(conn, bid: str) -> str | None:
