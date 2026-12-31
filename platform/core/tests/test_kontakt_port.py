@@ -215,3 +215,58 @@ def test_plattformeieren_varsles_om_en_ny_henvendelse(klient, ren_kontakt):
         assert andres() == [], "en som ikke er plattformeier ble varslet"
     finally:
         rp.close()
+
+
+# ---------------------------------------------------------------------------
+# 291: henvendelsene slettes av seg selv — behandlede etter 90 døgn,
+# ubehandlede etter ett år.
+#
+# MUTASJONER SOM DREPER DENNE: slett ubehandlede etter 90 døgn, slett
+# ingenting, la runtime-rollen slippe til når timerrollen finnes.
+# ---------------------------------------------------------------------------
+
+@pg
+def test_gamle_henvendelser_slettes_av_sveipen(klient, ren_kontakt):
+    import datetime
+
+    from drift import evidensreaper
+
+    from .test_outbox_bestilling import _reaperkobling
+    c, h = _okt("kontakt-rydd-eier", True)
+    assert _send(klient, navn="Behandlet Berg").status_code == 200
+    assert _send(klient, ip="203.0.113.60",
+                 navn="Ubehandlet Dahl").status_code == 200
+    alle = klient.get("/v1/plattform/kontakt", cookies=c).json()["meldinger"]
+    behandlet = next(m for m in alle if m["navn"] == "Behandlet Berg")
+    assert klient.post("/v1/plattform/kontakt/behandlet", cookies=c,
+                       headers=h, json={"melding_id": behandlet["melding_id"],
+                                        "behandlet": True}).status_code == 200
+
+    def navn():
+        return sorted(m["navn"] for m in klient.get(
+            "/v1/plattform/kontakt", cookies=c).json()["meldinger"])
+    naa = datetime.datetime.now(datetime.timezone.utc)
+    rp, _rolle = _reaperkobling()
+    try:
+        # Sveipen i dag: ingenting er gammelt nok.
+        res = evidensreaper.kjor(rp)
+        assert not res.kontaktrydd_feilet, (
+            "timerrollen har EXECUTE — en nekt her er et rettighetshull")
+        assert navn() == ["Behandlet Berg", "Ubehandlet Dahl"]
+
+        def rydd(dager):
+            n = rp.execute("SELECT plattform_kontakt_rydd(%s)",
+                           (naa + datetime.timedelta(days=dager),)
+                           ).fetchone()[0]
+            rp.commit()
+            return n
+        # 89 døgn: den behandlede står ennå.
+        assert rydd(89) == 0
+        # 91 døgn: den behandlede er borte, den ubehandlede står.
+        assert rydd(91) == 1
+        assert navn() == ["Ubehandlet Dahl"]
+        # Ett år: også den ubehandlede er borte.
+        assert rydd(366) == 1
+        assert navn() == []
+    finally:
+        rp.close()
