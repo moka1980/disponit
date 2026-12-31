@@ -51,6 +51,17 @@ FRISTKILDE = "Jobber i Disponit"
 MAKS_MED_MILEPAELER = 100
 
 
+
+def _dogn_til(frist) -> int | None:
+    """Dager til fristen, regnet fra dagen i OSLO. Basens `current_date`
+    er UTC-dagen: i timen etter midnatt norsk tid lå tallet derfra én dag
+    feil (målt 31/12: fem porter falt da CI gikk over midnatt)."""
+    if frist is None:
+        return None
+    if not isinstance(frist, datetime.date):
+        frist = datetime.date.fromisoformat(str(frist)[:10])
+    return (frist - datetime.datetime.now(OSLO).date()).days
+
 def _milepaeler(conn, tenant: str, jobb_id) -> list[dict]:
     return [{"nr": r[0], "navn": r[1], "frist": r[2].isoformat(),
              "ferdig": r[4].date().isoformat() if r[4] else None,
@@ -69,7 +80,7 @@ def svar_for(conn, tenant: str) -> dict:
              "navn": p["navn"], "avtalt_ore": p["budsjett_ore"],
              "brukt_ore": p["forbruk_ore"], "minutter": p["minutter"],
              "start": p["start"], "frist": p["planlagt_slutt"],
-             "dogn_til_frist": p["dogn_til_slutt"], "aktiv": aktiv,
+             "dogn_til_frist": _dogn_til(p["planlagt_slutt"]), "aktiv": aktiv,
              "milepaeler": []}
         if aktiv and med < MAKS_MED_MILEPAELER:
             med += 1

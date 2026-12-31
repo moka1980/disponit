@@ -4002,6 +4002,19 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         return kimodul.test_endepunkt(tjeneste, request)
 
     # Firmaets navn og organisasjonsnummer, rettet av firmaet selv.
+    # 292: firmaets egen logo i panelet.
+    def firma_logo(request: Request) -> Response:
+        from . import firmalogo
+        return firmalogo.les_endepunkt(tjeneste, request)
+
+    def firma_logo_sett(request: Request) -> Response:
+        from . import firmalogo
+        return firmalogo.sett_endepunkt(tjeneste, request)
+
+    def firma_logo_slett(request: Request) -> Response:
+        from . import firmalogo
+        return firmalogo.slett_endepunkt(tjeneste, request)
+
     def firma_identitet(request: Request) -> Response:
         from . import firmaidentitet
         return firmaidentitet.les_endepunkt(tjeneste, request)
@@ -5343,6 +5356,9 @@ def lag_app(dsn: str | None = None, **kwargs) -> Starlette:
         Route("/v1/plattform/ki", pa_ki_sett, methods=["POST"]),
         Route("/v1/plattform/ki/test", pa_ki_test, methods=["POST"]),
         Route("/v1/firma/identitet", firma_identitet, methods=["GET"]),
+        Route("/v1/firma/logo", firma_logo, methods=["GET"]),
+        Route("/v1/firma/logo", firma_logo_sett, methods=["POST"]),
+        Route("/v1/firma/logo/slett", firma_logo_slett, methods=["POST"]),
         Route("/v1/firma/identitet", firma_identitet_sett,
               methods=["POST"]),
         Route("/v1/firma/ki", firma_ki, methods=["GET"]),
@@ -7155,6 +7171,10 @@ RUTESCOPE: dict[tuple[str, str], str | None] = {
     ("POST", "/v1/plattform/ki/test"): "policy:read",
     ("GET",  "/v1/firma/identitet"): "decisions:read",
     ("POST", "/v1/firma/identitet"): "firma:avslutt",
+    # 292: firmaets logo — alle i firmaet ser den, administratoren bytter.
+    ("GET",  "/v1/firma/logo"): "decisions:read",
+    ("POST", "/v1/firma/logo"): "firma:avslutt",
+    ("POST", "/v1/firma/logo/slett"): "firma:avslutt",
     ("GET",  "/v1/firma/ki"): "policy:read",
     ("POST", "/v1/firma/ki"): "firma:avslutt",
     ("POST", "/v1/ki/svarutkast/{henvendelse_id:uuid}"):

@@ -120,3 +120,50 @@ test("delen finnes ikke for en ansatt, eller uten rad i firmaregisteret", async 
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(gammel.hidden, true);
 });
+
+// FIRMAETS LOGO (292). Feil type og for stort bilde stoppes før noe sendes;
+// et godkjent bilde sendes base64-kodet, og skallet får beskjed.
+test("logoen: feil type og for stort bilde sendes ikke; et godt bilde lastes opp", async () => {
+  const { logodel, LOGO_MAKS_BYTE } =
+    await import("../static/js/flater/kundeadmin.js");
+  const sendt = [];
+  const forrige = globalThis.fetch;
+  globalThis.fetch = async (url, opts = {}) => {
+    if (String(url).split("?")[0] === "/v1/firma/logo"
+        && (opts.method || "GET") === "POST") {
+      sendt.push(JSON.parse(opts.body));
+      return ok({ logo: true });
+    }
+    return { ok: false, status: 404, json: async () => ({ feil: "x" }) };
+  };
+  let varslet = 0;
+  const paa = () => { varslet += 1; };
+  document.addEventListener("disponit:firmalogo", paa);
+  try {
+    const del = logodel(ctx());
+    nyttBrett().append(del);
+    const fil = del.querySelector("#fid-logo-fil");
+    assert.equal(fil.getAttribute("accept"), "image/png,image/jpeg");
+    assert.ok(del.querySelector('label[for="fid-logo-fil"]').textContent);
+    const velg = (f) => {
+      Object.defineProperty(fil, "files", { configurable: true, value: [f] });
+      fil.dispatchEvent(new window.Event("change", { bubbles: true }));
+    };
+    const status = () => del.querySelector('[role="status"]').textContent;
+    velg(new window.File(["<svg/>"], "logo.svg", { type: "image/svg+xml" }));
+    assert.equal(status(), t("ui.firma.logo.feil.type"));
+    velg(new window.File([new Uint8Array(LOGO_MAKS_BYTE + 1)], "stor.png",
+      { type: "image/png" }));
+    assert.equal(status(), t("ui.firma.logo.feil.stor"));
+    assert.equal(sendt.length, 0, "et avvist bilde ble sendt");
+    velg(new window.File([new Uint8Array([137, 80, 78, 71])], "logo.png",
+      { type: "image/png" }));
+    assert.ok(await vent(() => sendt.length === 1));
+    assert.equal(sendt[0].data, "iVBORw==");
+    assert.ok(await vent(() => status() === t("ui.firma.logo.lagret")));
+    assert.equal(varslet, 1, "skallet fikk ikke beskjed om ny logo");
+  } finally {
+    document.removeEventListener("disponit:firmalogo", paa);
+    globalThis.fetch = forrige;
+  }
+});

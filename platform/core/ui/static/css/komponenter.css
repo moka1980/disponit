@@ -3077,3 +3077,18 @@ label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
 }
 .tom-liste p { margin: 0; max-width: 34rem; color: var(--muted); }
 .tom-liste .start-ikon { width: 3rem; height: 3rem; }
+
+/* Firmaets egen logo (292): i menyen over firmanavnet, og på Firma-siden. */
+.skall-firmalogo { display: none; }
+@media (min-width: 60.0625rem) {
+  .skall[data-form="side"] .skall-firmalogo:not([hidden]) {
+    display: block; max-width: calc(100% - var(--sp-6)); max-height: 3rem;
+    margin: var(--sp-4) var(--sp-3) 0; object-fit: contain; object-position: left;
+  }
+}
+.fid-logodel { display: grid; gap: var(--sp-3); margin-top: var(--sp-6);
+  padding-top: var(--sp-5); border-top: 1px solid var(--line); }
+.fid-logodel h3 { margin: 0; font-size: var(--fs-lg); }
+.fid-logo { max-width: 14rem; max-height: 5rem; object-fit: contain; object-position: left;
+  padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
+.fid-logo[hidden] { display: none; }

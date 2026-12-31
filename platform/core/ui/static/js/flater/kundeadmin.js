@@ -3,7 +3,8 @@ import { t } from "../i18n.js";
 import { flateHode } from "./felles.js";
 import { KUNDEROLLER, modulerFraIder, tenantTelling } from "../plattformdata.js";
 import { hentFirmaidentitet, hentGodkjenningsregel, settFirmaidentitet,
-         settGodkjenningsregel } from "../api.js";
+         settGodkjenningsregel, lastOppFirmalogo,
+         slettFirmalogo } from "../api.js";
 import { ApiFeil, UautorisertFeil, loggUt, opprettInvitasjon,
          hentInvitasjoner, siOppAbonnement, hentEksport,
          hentFirmaKi, settFirmaKi,
@@ -454,6 +455,79 @@ export function kidel(ctx) {
 // kunden etterpå — utskriftene (frister, avvik, risiko) sto uten nummer.
 // Bare administratoren (`firma:avslutt`); en tenant uten rad i
 // firmaregisteret ser ikke delen.
+// FIRMAETS LOGO (292, eier 28/12: «kundens egen logo»). Ett bilde, PNG
+// eller JPEG, høyst 190 kB — vist øverst i menyen for alle i firmaet.
+// Typen og størrelsen sjekkes her for å gi beskjed med en gang; serveren
+// leser typen av fila selv og er den som sier nei.
+export const LOGO_MAKS_BYTE = 190000;
+export function logodel(ctx) {
+  const bilde = el("img", { class: "fid-logo", alt: t("ui.firma.logo.alt"),
+    hidden: "" });
+  const fil = el("input", { id: "fid-logo-fil", type: "file",
+    accept: "image/png,image/jpeg", "aria-describedby": "fid-logo-h" });
+  const fjern = el("button", { type: "button", class: "knapp liten",
+    text: t("ui.firma.logo.fjern"), hidden: "" });
+  const melding = el("p", { class: "melding", role: "status" });
+  const si = (nokkel) => {
+    melding.textContent = t(nokkel);
+    meldLive(melding.textContent);
+  };
+  const vis = () => {
+    bilde.setAttribute("src", `/v1/firma/logo?v=${Date.now()}`);
+  };
+  bilde.addEventListener("load", () => { bilde.hidden = false; fjern.hidden = false; });
+  bilde.addEventListener("error", () => { bilde.hidden = true; fjern.hidden = true; });
+  const meldSkallet = () => document.dispatchEvent(
+    new window.CustomEvent("disponit:firmalogo"));
+  const feil = (e) => {
+    if (e instanceof UautorisertFeil) { ctx.paaUautorisert?.(); return; }
+    si(e && e.status === 400 ? "ui.firma.logo.feil.fil"
+      : "ui.firma.logo.feil.generell");
+  };
+  fil.addEventListener("change", () => {
+    const f = fil.files && fil.files[0];
+    if (!f) return;
+    if (!["image/png", "image/jpeg"].includes(f.type)) {
+      fil.value = ""; return si("ui.firma.logo.feil.type");
+    }
+    if (f.size > LOGO_MAKS_BYTE) {
+      fil.value = ""; return si("ui.firma.logo.feil.stor");
+    }
+    const leser = new window.FileReader();
+    leser.onload = () => {
+      const data = String(leser.result).split(",")[1] || "";
+      lastOppFirmalogo(data).then(() => {
+        fil.value = "";
+        si("ui.firma.logo.lagret");
+        vis();
+        meldSkallet();
+      }).catch(feil);
+    };
+    leser.onerror = () => si("ui.firma.logo.feil.generell");
+    leser.readAsDataURL(f);
+    return undefined;
+  });
+  fjern.addEventListener("click", () => {
+    fjern.disabled = true;
+    slettFirmalogo().then(() => {
+      fjern.disabled = false;
+      bilde.hidden = true; fjern.hidden = true;
+      bilde.removeAttribute("src");
+      si("ui.firma.logo.fjernet");
+      meldSkallet();
+    }).catch((e) => { fjern.disabled = false; feil(e); });
+  });
+  vis();
+  return el("div", { class: "fid-logodel" },
+    el("h3", { text: t("ui.firma.logo.tittel") }),
+    el("p", { id: "fid-logo-h", class: "hjelpetekst",
+      text: t("ui.firma.logo.hjelp") }),
+    bilde,
+    el("div", { class: "felt" },
+      el("label", { for: "fid-logo-fil", text: t("ui.firma.logo.velg") }), fil),
+    el("div", { class: "knapperad" }, fjern), melding);
+}
+
 export function identitetsdel(ctx) {
   const boks = el("section", { class: "kort", "aria-labelledby": "fid-t" });
   boks.hidden = true;
@@ -515,7 +589,8 @@ export function identitetsdel(ctx) {
     });
     sett(boks,
       el("h2", { id: "fid-t", text: t("ui.firma.identitet.tittel") }),
-      el("p", { class: "muted", text: t("ui.firma.identitet.tekst") }), f);
+      el("p", { class: "muted", text: t("ui.firma.identitet.tekst") }), f,
+      logodel(ctx));
     boks.hidden = false;
   };
   hentFirmaidentitet().then((d) => tegn(d)).catch((e) => {

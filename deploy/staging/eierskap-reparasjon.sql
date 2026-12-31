@@ -135,6 +135,10 @@ INSERT INTO _design VALUES
     ('FUNCTION', 'pengeflyt_poster(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'pengeflyt_ny(text,uuid,text,text,bigint,date,text,date,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'pengeflyt_slett(text,uuid)', 'disponit_m37_claimer'),
+    -- 292: firmaets egen logo.
+    ('FUNCTION', 'firma_logo_les(text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'firma_logo_sett(text,text,bytea,text)', 'disponit_m37_claimer'),
+    ('FUNCTION', 'firma_logo_slett(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'brevmaler_liste(text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'brevmaler_lagre(text,uuid,text,text,text)', 'disponit_m37_claimer'),
     ('FUNCTION', 'brevmaler_arkiver(text,uuid,boolean,text)', 'disponit_m37_claimer'),

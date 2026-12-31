@@ -28,7 +28,10 @@ ROT = pathlib.Path(__file__).resolve().parents[3]
 pg = pytest.mark.skipif(not (DSN and MIGRATOR_DSN),
                         reason="krever DSN og MIGRATOR_DSN")
 
-I_DAG = datetime.date.today()
+# Dagen i OSLO — den API-et regner «dager til frist» fra (31/12: UTC-dagen
+# her felte porten da CI gikk over midnatt).
+from zoneinfo import ZoneInfo  # noqa: E402
+I_DAG = datetime.datetime.now(ZoneInfo("Europe/Oslo")).date()
 RISIKO = {"fare": "Fall fra høyde", "omrade": "Arbeid på tak",
           "sannsynlighet": 2, "konsekvens": 3}
 
