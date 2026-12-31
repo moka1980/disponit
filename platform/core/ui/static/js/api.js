@@ -503,6 +503,12 @@ export const settKi = (kropp, idem = nyIdempotensnokkel()) =>
 export const testKi = (leverandor, idem = nyIdempotensnokkel()) =>
   _muter("/v1/plattform/ki/test", "POST", { leverandor }, idem);
 export const hentFirmaidentitet = () => hentJson("/v1/firma/identitet");
+// 292: firmaets logo. Bildet sendes base64-kodet; serveren leser typen av
+// fila selv.
+export const lastOppFirmalogo = (data, idem = nyIdempotensnokkel()) =>
+  _muter("/v1/firma/logo", "POST", { data }, idem);
+export const slettFirmalogo = (idem = nyIdempotensnokkel()) =>
+  _muter("/v1/firma/logo/slett", "POST", {}, idem);
 export const settFirmaidentitet = (kropp, idem = nyIdempotensnokkel()) =>
   _muter("/v1/firma/identitet", "POST", kropp, idem);
 export const hentFirmaKi = () => hentJson("/v1/firma/ki");

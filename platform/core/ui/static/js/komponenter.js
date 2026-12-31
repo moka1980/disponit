@@ -636,8 +636,29 @@ export function AppShell({ tenant, ruter, aktiv, sprak: valgtSprak,
       tenantBrikke.title = tenant;
     }
   };
+  // FIRMAETS EGEN LOGO (292) over firmanavnet i kundens meny. Bildet
+  // vises først når det er lastet; har firmaet ingen logo (404), står
+  // det skjult. Firma-siden sier fra når logoen byttes.
+  let firmalogo = null;
+  if (renMeny) {
+    firmalogo = el("img", { class: "skall-firmalogo", alt: "", hidden: "" });
+    const last = () => firmalogo.setAttribute("src",
+      `/v1/firma/logo?v=${Date.now()}`);
+    firmalogo.addEventListener("load", () => { firmalogo.hidden = false; });
+    firmalogo.addEventListener("error", () => { firmalogo.hidden = true; });
+    const paaBytte = () => {
+      if (!firmalogo.isConnected) {
+        document.removeEventListener("disponit:firmalogo", paaBytte);
+        return;
+      }
+      last();
+    };
+    document.addEventListener("disponit:firmalogo", paaBytte);
+    last();
+  }
   const topp = el("header", { class: "skall-topp" },
     el("span", { class: "skall-merke", text: t("app.navn", "Disponit") }),
+    firmalogo,
     // TENANTBRIKKEN UTELATES NÅR DEN SIER DET SAMME SOM MERKET. Eier,
     // to ganger: «disponit står 2 ganger». Det er ikke en feil i koden —
     // det ene er PRODUKTNAVNET og det andre er TENANTEN, og for en kunde
