@@ -34,6 +34,17 @@ FRISTTITTEL = "Gå gjennom risikovurderingen"
 FRISTKILDE = "Risikovurdering i Disponit"
 
 
+
+def _dogn_til(frist) -> int | None:
+    """Dager til fristen, regnet fra dagen i OSLO. Basens `current_date`
+    er UTC-dagen: i timen etter midnatt norsk tid lå tallet derfra én dag
+    feil (målt 31/12: fem porter falt da CI gikk over midnatt)."""
+    if frist is None:
+        return None
+    if not isinstance(frist, datetime.date):
+        frist = datetime.date.fromisoformat(str(frist)[:10])
+    return (frist - datetime.datetime.now(OSLO).date()).days
+
 def _risikorad(r) -> dict:
     return {"risiko_id": str(r[0]), "omrade": r[1], "fare": r[2],
             "sannsynlighet": r[3], "konsekvens": r[4], "tiltak": r[5],
@@ -41,7 +52,7 @@ def _risikorad(r) -> dict:
             "frist": r[7].isoformat() if r[7] else None,
             "status": r[8],
             "utfort_dato": r[9].isoformat() if r[9] else None,
-            "dogn_til_frist": r[10]}
+            "dogn_til_frist": _dogn_til(r[7])}
 
 
 def svar_for(conn, tenant: str) -> dict:

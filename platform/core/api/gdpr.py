@@ -62,6 +62,17 @@ FRISTTITTEL = {
 }
 
 
+
+def _dogn_til(frist) -> int | None:
+    """Dager til fristen, regnet fra dagen i OSLO. Basens `current_date`
+    er UTC-dagen: i timen etter midnatt norsk tid lå tallet derfra én dag
+    feil (målt 31/12: fem porter falt da CI gikk over midnatt)."""
+    if frist is None:
+        return None
+    if not isinstance(frist, datetime.date):
+        frist = datetime.date.fromisoformat(str(frist)[:10])
+    return (frist - datetime.datetime.now(OSLO).date()).days
+
 def _pid(tenant: str, sak_id, forlenget: bool) -> uuidlib.UUID:
     """Fristens id i Frister. En forlenget frist er en NY frist: M-21
     flytter ikke en engangsfrist, og den gamle skal stå som bortfalt."""
@@ -76,7 +87,7 @@ def svar_for(conn, tenant: str) -> dict:
             "sak_id": s["sak_id"], "type": s["type"],
             "hvem": s["subjekt_ref"], "mottatt": s["mottatt"],
             "frist": s["gjeldende_frist"],
-            "dogn_til_frist": s["dogn_til_frist"],
+            "dogn_til_frist": _dogn_til(s["gjeldende_frist"]),
             "forlenget": s["forlenget_til"] is not None,
             "forlengelse_begrunnelse": s["forlengelse_begrunnelse"],
             "status": s["status"],
