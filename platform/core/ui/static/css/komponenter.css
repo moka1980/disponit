@@ -3092,3 +3092,408 @@ label[for^="bm-f-"]::first-letter { text-transform: uppercase; }
 .fid-logo { max-width: 14rem; max-height: 5rem; object-fit: contain; object-position: left;
   padding: var(--sp-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--card); }
 .fid-logo[hidden] { display: none; }
+
+/* ---------------------------------------------------------------------
+   20  NORDLYS — den offentlige flaten (eier 2/1-2027)
+   En nattehimmel over Tromsø: lysbånd som driver bak innholdet, en
+   svevende topplinje av glass, store overskrifter, og kort som glass.
+   Paletten bor i tokens.css (`html[data-visning="landing"]`); her står
+   bare formen. Alt er bundet til `data-visning="landing"`, så panelet er
+   urørt. Bevegelsen stopper for den som har bedt om det (tokens.css).
+   --------------------------------------------------------------------- */
+html[data-visning="landing"] { scroll-behavior: smooth; }
+html[data-visning="landing"] body { overflow-x: hidden; }
+html[data-visning="landing"] ::selection {
+  background: var(--nordlys-gronn); color: var(--paper);
+}
+
+/* Himmelen: stjerner, så fire lysbånd. */
+.site-himmel {
+  position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+  background:
+    radial-gradient(1px 1px at 12% 18%, var(--ink) 50%, transparent 51%),
+    radial-gradient(1px 1px at 31% 9%, var(--muted) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 47% 27%, var(--ink) 50%, transparent 51%),
+    radial-gradient(1px 1px at 63% 12%, var(--muted) 50%, transparent 51%),
+    radial-gradient(1px 1px at 78% 31%, var(--ink) 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 91% 15%, var(--muted) 50%, transparent 51%),
+    radial-gradient(1px 1px at 22% 44%, var(--muted) 50%, transparent 51%),
+    radial-gradient(1px 1px at 69% 52%, var(--ink) 50%, transparent 51%),
+    radial-gradient(1px 1px at 5% 63%, var(--muted) 50%, transparent 51%),
+    radial-gradient(1px 1px at 86% 68%, var(--muted) 50%, transparent 51%),
+    radial-gradient(120% 80% at 50% 0%, var(--flate), var(--paper) 62%);
+}
+.site-himmel i {
+  position: absolute; top: -22vh; height: 95vh; width: 62vw;
+  filter: blur(54px); opacity: .5;
+  mix-blend-mode: screen; will-change: transform;
+  /* Masken gir båndet form som et forheng: det toner ut opp og ned, og
+     har lysere og mørkere stråler på tvers. */
+  -webkit-mask-image:
+    linear-gradient(to bottom, transparent, black 28%, black 50%, transparent 88%),
+    radial-gradient(60% 70% at 50% 45%, black 40%, transparent 100%),
+    repeating-linear-gradient(94deg, color-mix(in srgb, black 35%, transparent) 0,
+      black 3vw, color-mix(in srgb, black 45%, transparent) 5.5vw, black 7vw,
+      color-mix(in srgb, black 35%, transparent) 11vw);
+  mask-image:
+    linear-gradient(to bottom, transparent, black 28%, black 50%, transparent 88%),
+    radial-gradient(60% 70% at 50% 45%, black 40%, transparent 100%),
+    repeating-linear-gradient(94deg, color-mix(in srgb, black 35%, transparent) 0,
+      black 3vw, color-mix(in srgb, black 45%, transparent) 5.5vw, black 7vw,
+      color-mix(in srgb, black 35%, transparent) 11vw);
+  -webkit-mask-composite: source-in; mask-composite: intersect;
+}
+.site-himmel i:nth-child(1) {
+  left: -16vw;
+  background: linear-gradient(100deg, transparent 10%, var(--nordlys-gronn) 42%, var(--nordlys-hav) 64%, transparent 88%);
+  transform: rotate(-14deg); animation: nordlys-a 26s ease-in-out infinite alternate;
+}
+.site-himmel i:nth-child(2) {
+  left: 26vw; top: -30vh; opacity: .38;
+  background: linear-gradient(80deg, transparent 12%, var(--nordlys-hav) 38%, var(--nordlys-gronn) 58%, transparent 86%);
+  transform: rotate(9deg); animation: nordlys-b 34s ease-in-out infinite alternate;
+}
+.site-himmel i:nth-child(3) {
+  left: 52vw; top: -26vh; opacity: .36;
+  background: linear-gradient(110deg, transparent 14%, var(--nordlys-fiolett) 44%, var(--nordlys-rosa) 66%, transparent 90%);
+  transform: rotate(-8deg); animation: nordlys-a 41s ease-in-out infinite alternate-reverse;
+}
+.site-himmel i:nth-child(4) {
+  left: 8vw; top: 58vh; height: 70vh; width: 84vw; opacity: .14;
+  background: linear-gradient(90deg, transparent, var(--nordlys-fiolett) 35%, var(--nordlys-gronn) 70%, transparent);
+  animation: nordlys-b 47s ease-in-out infinite alternate-reverse;
+}
+@keyframes nordlys-a {
+  from { transform: translate3d(-4vw, 0, 0) rotate(-14deg) scaleX(1); }
+  to   { transform: translate3d(7vw, 5vh, 0) rotate(-6deg) scaleX(1.18); }
+}
+@keyframes nordlys-b {
+  from { transform: translate3d(5vw, 2vh, 0) rotate(9deg) scaleX(1.1); }
+  to   { transform: translate3d(-7vw, -3vh, 0) rotate(2deg) scaleX(.92); }
+}
+
+/* Seksjonene glir inn (settes av `glirInn`; uten den står alt synlig). */
+html[data-visning="landing"] [data-rull] {
+  transition: opacity 700ms cubic-bezier(.2,.7,.2,1), transform 700ms cubic-bezier(.2,.7,.2,1);
+}
+html[data-visning="landing"] [data-rull="vent"] { opacity: 0; transform: translateY(28px); }
+
+/* Topplinja: en kapsel av glass som svever over himmelen. */
+html[data-visning="landing"] .site-topp {
+  background: none; border: 0; top: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) 0;
+}
+html[data-visning="landing"] .site-topp-rad {
+  background: color-mix(in srgb, var(--card) 66%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.5); backdrop-filter: blur(20px) saturate(1.5);
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  border-radius: var(--radius-pill);
+  padding-left: var(--sp-5); padding-right: var(--sp-2);
+  box-shadow: 0 18px 50px -28px black;
+}
+html[data-visning="landing"] .site-logo {
+  font-family: var(--font-display); font-weight: 700; font-size: 1.3rem; letter-spacing: -.03em;
+}
+html[data-visning="landing"] .site-hovednav a {
+  border-radius: var(--radius-pill); color: var(--muted);
+  transition: color var(--fart) ease, background var(--fart) ease, box-shadow var(--fart) ease;
+}
+html[data-visning="landing"] .site-hovednav a:hover {
+  color: var(--ink); background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+html[data-visning="landing"] .site-hovednav a[aria-current="page"] {
+  color: var(--ink); background: color-mix(in srgb, var(--ink) 11%, transparent);
+}
+html[data-visning="landing"] .site-hovednav a[data-cta],
+html[data-visning="landing"] .site-hovednav a[data-cta][aria-current="page"] {
+  background: linear-gradient(100deg, var(--nordlys-gronn), var(--nordlys-hav));
+  color: var(--paper); font-weight: 700; padding-left: var(--sp-5); padding-right: var(--sp-5);
+}
+html[data-visning="landing"] .site-hovednav a[data-cta]:hover {
+  color: var(--paper);
+  box-shadow: 0 10px 36px -8px color-mix(in srgb, var(--nordlys-gronn) 70%, transparent);
+}
+html[data-visning="landing"] .site-sprak {
+  border-radius: var(--radius-pill); padding: 3px;
+  border-color: color-mix(in srgb, var(--ink) 16%, transparent);
+}
+html[data-visning="landing"] .site-sprak-knapp {
+  background: none; border-radius: var(--radius-pill); min-height: 2.25rem;
+}
+html[data-visning="landing"] .site-sprak-knapp + .site-sprak-knapp { border-left: 0; }
+html[data-visning="landing"] .site-sprak-knapp:hover {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+}
+html[data-visning="landing"] .site-sprak-knapp.valgt {
+  background: color-mix(in srgb, var(--ink) 16%, transparent); color: var(--ink);
+}
+
+/* Avstand og overskrifter. */
+html[data-visning="landing"] .site-shell { gap: clamp(4rem, 9vw, 7.5rem); }
+html[data-visning="landing"] .site-shell :is(h1, h2) { text-wrap: balance; letter-spacing: -.035em; }
+html[data-visning="landing"] .site-shell h2 { line-height: 1.04; }
+html[data-visning="landing"] .site-shell :is(h3, h4) { font-family: var(--font-display); letter-spacing: -.015em; }
+html[data-visning="landing"] .site-eyebrow,
+html[data-visning="landing"] .site-kontrollbevis-label {
+  display: inline-flex; align-items: center; gap: var(--sp-2); justify-self: start;
+  color: var(--muted); letter-spacing: .16em; font-weight: 600;
+}
+html[data-visning="landing"] .site-eyebrow::before,
+html[data-visning="landing"] .site-kontrollbevis-label::before {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none;
+  background: var(--nordlys-gronn);
+  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--nordlys-gronn) 80%, transparent);
+}
+html[data-visning="landing"] .site-lys {
+  background: linear-gradient(95deg, var(--nordlys-gronn) 5%, var(--nordlys-hav) 45%, var(--nordlys-fiolett) 80%, var(--nordlys-rosa));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  display: block;
+}
+
+/* Forsidens topp: ordene midt på, produktet stort under, i et vindu som
+   lener seg bakover mot lyset. */
+html[data-visning="landing"] .site-home-hero,
+html[data-visning="landing"] .site-sideintro {
+  background: none; color: var(--ink); box-shadow: none; clip-path: none; margin-top: 0;
+}
+html[data-visning="landing"] .site-home-hero {
+  grid-template-columns: minmax(0, 1fr); gap: clamp(2.5rem, 6vw, 4.5rem);
+  padding: clamp(2rem, 6vw, 5rem) 0 0; position: relative;
+}
+html[data-visning="landing"] .site-home-copy { justify-items: center; text-align: center; }
+html[data-visning="landing"] .site-home-copy .site-eyebrow {
+  justify-self: center; padding: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-6);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--ink) 5%, transparent);
+}
+html[data-visning="landing"] .site-home-hero h1 {
+  color: var(--ink); font-weight: 700; margin-bottom: var(--sp-6);
+}
+html[data-visning="landing"] .site-home-hero .site-home-ingress {
+  color: var(--muted); max-width: 44rem; line-height: 1.55;
+}
+html[data-visning="landing"] .site-home-handlinger { justify-content: center; margin-top: var(--sp-8); }
+html[data-visning="landing"] .site-shell .knapp {
+  border-radius: var(--radius-pill); font-weight: 700;
+  transition: transform var(--fart) ease, box-shadow var(--fart) ease, background var(--fart) ease;
+}
+html[data-visning="landing"] .site-shell .knapp.primar,
+html[data-visning="landing"] .site-home-hero .site-home-handlinger .primar,
+html[data-visning="landing"] .site-bunn-cta .knapp.primar {
+  background: linear-gradient(100deg, var(--nordlys-gronn), var(--nordlys-hav));
+  border-color: transparent; color: var(--paper);
+  min-height: 3.25rem; padding-left: var(--sp-8); padding-right: var(--sp-8);
+}
+html[data-visning="landing"] .site-shell .knapp.primar:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 44px -10px color-mix(in srgb, var(--nordlys-gronn) 75%, transparent);
+}
+html[data-visning="landing"] .site-home-hero .site-tekstlenke { color: var(--ink); }
+html[data-visning="landing"] .site-home-hero .site-tekstlenke:hover { color: var(--info); }
+html[data-visning="landing"] .site-home-hero :focus-visible,
+html[data-visning="landing"] .site-bunn-cta :focus-visible { outline-color: var(--info); }
+
+html[data-visning="landing"] .site-hero-bilde { position: relative; perspective: 2200px; }
+html[data-visning="landing"] .site-hero-bilde::before {
+  content: ""; position: absolute; inset: 6% 4% 18%; z-index: -1; border-radius: 50%;
+  background: linear-gradient(90deg, var(--nordlys-gronn), var(--nordlys-hav) 50%, var(--nordlys-fiolett));
+  filter: blur(90px); opacity: .42;
+}
+html[data-visning="landing"] .site-hero-ramme,
+html[data-visning="landing"] .site-demo-ramme {
+  background: var(--card);
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 60px 140px -50px black,
+    0 0 0 6px color-mix(in srgb, var(--ink) 5%, transparent);
+}
+html[data-visning="landing"] .site-hero-ramme {
+  transform: rotateX(9deg); transform-origin: 50% 0;
+  transition: transform 900ms cubic-bezier(.2,.7,.2,1);
+}
+html[data-visning="landing"] .site-hero-bilde:hover .site-hero-ramme { transform: rotateX(0deg); }
+html[data-visning="landing"] .site-hero-prikker {
+  background: var(--card); border-bottom-color: color-mix(in srgb, var(--ink) 12%, transparent);
+}
+html[data-visning="landing"] .site-hero-prikker i:nth-child(1) { background: var(--nordlys-rosa); }
+html[data-visning="landing"] .site-hero-prikker i:nth-child(2) { background: var(--guard); }
+html[data-visning="landing"] .site-hero-prikker i:nth-child(3) { background: var(--nordlys-gronn); }
+html[data-visning="landing"] .site-hero-bilde figcaption { color: var(--muted); text-align: center; margin-top: var(--sp-5); }
+/* Fjellene under vinduet: Tromsøs horisont. */
+html[data-visning="landing"] .site-home-hero::after {
+  content: ""; position: absolute; left: 50%; bottom: -1px; z-index: -1;
+  width: 100vw; height: clamp(90px, 15vw, 220px); transform: translateX(-50%);
+  background: url("/ui/bilder/fjell.svg") center bottom / 100% 100% no-repeat;
+  opacity: .9;
+}
+
+/* Kortene: glass med en kant som tennes når pekeren er over. */
+html[data-visning="landing"] :is(.site-kontrollflyt li, .site-prinsipp-grid > .site-prinsipp,
+  .site-feature, .site-mer-gruppe, .site-steg li, .site-sporsmal dl > div, .site-login-card,
+  .site-kontakt, .site-driftstatus, .site-mini-card, .site-module-card) {
+  /* Kortflaten ligger under glasset, så teksten holder kontrasten også
+     når et lysbånd står rett bak kortet. */
+  background: linear-gradient(160deg, color-mix(in srgb, var(--ink) 8%, transparent),
+    color-mix(in srgb, var(--ink) 2.5%, transparent)),
+    color-mix(in srgb, var(--card) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ink) 13%, transparent);
+  border-radius: var(--radius-lg);
+  -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  transition: border-color 300ms ease, transform 400ms cubic-bezier(.2,.7,.2,1), box-shadow 300ms ease;
+}
+html[data-visning="landing"] :is(.site-kontrollflyt li, .site-prinsipp-grid > .site-prinsipp,
+  .site-feature, .site-steg li):hover {
+  border-color: color-mix(in srgb, var(--nordlys-gronn) 55%, transparent);
+  transform: translateY(-4px);
+  box-shadow: 0 30px 80px -40px color-mix(in srgb, var(--nordlys-gronn) 60%, transparent);
+}
+html[data-visning="landing"] .site-mer-gruppe .site-prinsipp-grid > .site-prinsipp,
+html[data-visning="landing"] .site-mer-gruppe .site-prinsipp-grid > .site-prinsipp:hover {
+  background: none; border: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 11%, transparent);
+  border-radius: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  transform: none; box-shadow: none;
+}
+
+/* Pakken: fem fliser, to brede over tre smale, hver med sin nordlysfarge. */
+html[data-visning="landing"] .site-kontrollbevis { color: var(--ink); gap: var(--sp-4); }
+html[data-visning="landing"] .site-kontrollbevis-label { justify-self: center; }
+html[data-visning="landing"] .site-kontrollbevis h2 { margin-bottom: var(--sp-8); }
+html[data-visning="landing"] .site-kontrollflyt li { padding: var(--sp-8) var(--sp-6); gap: var(--sp-3); --flis: var(--nordlys-gronn); }
+html[data-visning="landing"] .site-kontrollflyt li:nth-child(2) { --flis: var(--nordlys-hav); }
+html[data-visning="landing"] .site-kontrollflyt li:nth-child(3) { --flis: var(--nordlys-fiolett); }
+html[data-visning="landing"] .site-kontrollflyt li:nth-child(4) { --flis: var(--nordlys-rosa); }
+html[data-visning="landing"] .site-kontrollflyt li:nth-child(5) { --flis: var(--guard); }
+html[data-visning="landing"] .site-kontrollflyt li:hover {
+  border-color: color-mix(in srgb, var(--flis) 60%, transparent);
+  box-shadow: 0 30px 80px -40px color-mix(in srgb, var(--flis) 65%, transparent);
+}
+html[data-visning="landing"] .site-kontrollflyt-nr,
+html[data-visning="landing"] .site-kontrollflyt li:last-child .site-kontrollflyt-nr {
+  width: 3.25rem; height: 3.25rem; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--flis) 16%, transparent); color: var(--flis);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--flis) 40%, transparent);
+}
+html[data-visning="landing"] .site-kontrollflyt strong { font-family: var(--font-display); font-size: 1.45rem; letter-spacing: -.02em; }
+html[data-visning="landing"] .site-kontrollflyt p { font-size: var(--fs-base); }
+@media (min-width: 861px) {
+  html[data-visning="landing"] .site-kontrollflyt { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-5); }
+  html[data-visning="landing"] .site-kontrollflyt li { grid-column: span 2; }
+  html[data-visning="landing"] .site-kontrollflyt li:nth-child(-n+2) { grid-column: span 3; }
+}
+
+/* Tall, ikoner og merker. */
+html[data-visning="landing"] .site-prinsipp > span,
+html[data-visning="landing"] .site-feature-nr {
+  font-family: var(--font-display); font-size: 1.5rem;
+  background: linear-gradient(95deg, var(--nordlys-gronn), var(--nordlys-hav));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+html[data-visning="landing"] .site-prinsipp-grid > .site-prinsipp { padding: var(--sp-6); }
+html[data-visning="landing"] .site-mer-gruppe { padding: var(--sp-6) var(--sp-8); }
+html[data-visning="landing"] .site-mer-gruppenavn { font-size: 1.6rem; }
+html[data-visning="landing"] .site-mer-ikon,
+html[data-visning="landing"] .site-steg li > span {
+  background: color-mix(in srgb, var(--nordlys-hav) 15%, transparent); color: var(--nordlys-hav);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--nordlys-hav) 38%, transparent);
+}
+html[data-visning="landing"] .site-badge { border-radius: var(--radius-pill); padding: 0 var(--sp-3); }
+
+/* «Slik ser det ut». */
+html[data-visning="landing"] .site-demo-valg { border-radius: var(--radius); padding: var(--sp-3) var(--sp-4); color: var(--muted); }
+html[data-visning="landing"] .site-demo-valg:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); color: var(--ink); }
+html[data-visning="landing"] .site-demo-valg[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--nordlys-gronn) 10%, transparent); color: var(--ink);
+  border-color: color-mix(in srgb, var(--nordlys-gronn) 50%, transparent); box-shadow: none;
+}
+html[data-visning="landing"] .site-vis-bilde {
+  border-color: color-mix(in srgb, var(--ink) 20%, transparent);
+  box-shadow: 0 50px 120px -50px color-mix(in srgb, var(--nordlys-hav) 55%, transparent);
+}
+
+/* Status, avslutning og bunn. */
+html[data-visning="landing"] .site-driftstatus { border-left: 1px solid color-mix(in srgb, var(--ink) 13%, transparent); padding: var(--sp-8); }
+html[data-visning="landing"] .site-driftstatus h2,
+html[data-visning="landing"] .site-kontakt h2,
+html[data-visning="landing"] .site-login-card h2 { font-size: 1.7rem; }
+html[data-visning="landing"] .site-driftstatus-merke::before {
+  content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-right: var(--sp-2); background: var(--nordlys-gronn);
+  box-shadow: 0 0 14px 2px color-mix(in srgb, var(--nordlys-gronn) 80%, transparent);
+  animation: nordlys-puls 2.4s ease-in-out infinite;
+}
+@keyframes nordlys-puls { 50% { opacity: .35; } }
+html[data-visning="landing"] .site-bunn-cta {
+  position: relative; overflow: hidden; isolation: isolate; color: var(--ink);
+  padding: clamp(2rem, 6vw, 4.5rem);
+  border: 1px solid color-mix(in srgb, var(--ink) 16%, transparent);
+  border-radius: clamp(26px, 4vw, 44px);
+  background:
+    radial-gradient(70% 120% at 0% 0%, color-mix(in srgb, var(--nordlys-gronn) 30%, transparent), transparent 60%),
+    radial-gradient(60% 120% at 100% 100%, color-mix(in srgb, var(--nordlys-fiolett) 34%, transparent), transparent 62%),
+    var(--card);
+}
+html[data-visning="landing"] .site-bunn-cta h2 { color: var(--ink); font-size: clamp(2rem, 4.6vw, 3.6rem); max-width: 16ch; }
+html[data-visning="landing"] .site-bunn-cta .site-eyebrow { color: var(--muted); }
+html[data-visning="landing"] .site-kontakt { padding: clamp(1.5rem, 4vw, 3rem); }
+html[data-visning="landing"] .site-shell .felt-inp {
+  background: color-mix(in srgb, var(--paper) 70%, transparent); color: var(--ink);
+  border-radius: var(--radius-sm);
+}
+html[data-visning="landing"] .site-footer {
+  background: none;
+  border-top-color: color-mix(in srgb, var(--ink) 12%, transparent);
+  padding-top: var(--sp-10); padding-bottom: var(--sp-10);
+}
+html[data-visning="landing"] .site-footer-merke strong { font-family: var(--font-display); font-size: 1.3rem; letter-spacing: -.03em; }
+html[data-visning="landing"] .site-footer-nav a { color: var(--muted); text-decoration: none; }
+html[data-visning="landing"] .site-footer-nav a:hover { color: var(--ink); text-decoration: underline; }
+
+/* Undersidene og innloggingen. */
+html[data-visning="landing"] .site-sideintro { padding: clamp(2rem, 6vw, 5rem) 0 0; }
+html[data-visning="landing"] .site-sideintro h1 { color: var(--ink); font-weight: 700; }
+html[data-visning="landing"] .site-sideintro .site-hero-text { color: var(--muted); }
+html[data-visning="landing"] .site-shell:has(.site-login-en) { gap: var(--sp-10); }
+html[data-visning="landing"] .site-shell:has(.site-login-en) .site-eyebrow { justify-self: center; }
+html[data-visning="landing"] .site-login-en .site-login-card {
+  box-shadow: 0 50px 140px -60px color-mix(in srgb, var(--nordlys-gronn) 70%, transparent);
+}
+
+@media (max-width: 860px) {
+  html[data-visning="landing"] .site-topp { padding: var(--sp-2) var(--sp-3) 0; }
+  /* `backdrop-filter` gjør raden til ankeret for alt som er `fixed` inni
+     den — og da ville menyen nederst havnet i toppen. På telefon er raden
+     derfor uten glass. */
+  html[data-visning="landing"] .site-topp-rad {
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+    background: none; border: 0; box-shadow: none; padding-left: var(--sp-2);
+  }
+  html[data-visning="landing"] .site-home-hero { margin-top: 0; padding-top: var(--sp-6); }
+  html[data-visning="landing"] .site-hero-ramme { transform: none; }
+  html[data-visning="landing"] .site-himmel i { width: 120vw; filter: blur(36px); }
+  /* Menyen nederst: samme glass som topplinja. */
+  html[data-visning="landing"] .site-hovednav {
+    background: color-mix(in srgb, var(--card) 82%, transparent);
+    -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+    border-top-color: color-mix(in srgb, var(--ink) 14%, transparent);
+  }
+  html[data-visning="landing"] .site-hovednav a,
+  html[data-visning="landing"] .site-hovednav a[data-cta],
+  html[data-visning="landing"] .site-hovednav a[data-cta][aria-current="page"] {
+    background: none; border-radius: 0; color: var(--muted); padding: var(--sp-1); box-shadow: none;
+  }
+  html[data-visning="landing"] .site-hovednav a[data-cta] { color: var(--info); }
+  html[data-visning="landing"] .site-hovednav a[aria-current="page"],
+  html[data-visning="landing"] .site-hovednav a[data-cta][aria-current="page"] {
+    color: var(--info); box-shadow: inset 0 3px 0 0 var(--info);
+  }
+}
+html[data-visning="landing"] .site-mer-gruppe .site-prinsipp-grid > .site-prinsipp { padding: var(--sp-4) 0; }
+@media (max-width: 860px) {
+  html[data-visning="landing"] .site-hovednav a[aria-current="page"] { background: none; }
+}
+@media (max-width: 560px) {
+  html[data-visning="landing"] :is(.site-section-head h2, .site-kontrollbevis h2,
+    .site-shell > .site-section > h2) { font-size: 1.9rem; }
+  html[data-visning="landing"] .site-bunn-cta h2 { font-size: 2rem; }
+}
