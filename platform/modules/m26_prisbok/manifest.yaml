@@ -41,8 +41,8 @@
 id: m26_prisbok
 navn: Prisbok- og tilbudsagent
 versjon: 0.1.0
-status: aktiv
-driftstilstand: produksjon
+status: under_utvikling
+driftstilstand: ikke_i_drift
 # REELLE, MÅLTE avhengigheter: grensen `m26-v1` bærer invarianten
 # `rabattgrense_hardkodet` — hvor mye en pris kan avvike fra boka før
 # det er et funn, er tenantens tall og ikke modulens.
@@ -58,7 +58,7 @@ staging_sjekkliste:
     # fersk base, og sveiperollens egen DSN (prisboksveipen kjører som
     # den). Kjørt som administrator, ikke root: en stengt fil er lesbar
     # for root, og én test utenfor modulen måler nettopp det.
-    status: ja
+    status: nei
     krav_id: m26-suite-v1
     bevismaalinger:
       - maalt.tester_totalt

@@ -29,8 +29,8 @@
 id: m52_tollkode
 navn: Toll- og HS-kodeagent
 versjon: 0.1.0
-status: aktiv
-driftstilstand: produksjon
+status: under_utvikling
+driftstilstand: ikke_i_drift
 # REELLE, MÅLTE avhengigheter: grensen `m52-v1` bærer invarianten
 # `forslag_uten_grunnlag` — en kode uten hva den hviler på er en
 # gjetning i rettslig form.
@@ -45,7 +45,7 @@ staging_sjekkliste:
   tester_gronne_pa_staging:
     # MÅLT 19/11 PÅ disponit-srv med den generiske suiteprodusenten: fersk
     # base fra utsjekket, hele suiten og modulens egen andel hver for seg.
-    status: ja
+    status: nei
     krav_id: m52-suite-v1
     bevismaalinger:
       - maalt.andel_feilet

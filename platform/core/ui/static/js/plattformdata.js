@@ -89,7 +89,7 @@ export const MODULSTATUS = {
                     // punkter ja 17/9 (fasit, suite, bevisrunde, ytelse og
                     // flippedrillen m14-rollback-v1)     // m14_fakturakontroll: under_utvikling, ikke_i_drift
   25: "i_drift",    // m25_prosjekt: aktiv, produksjon
-  26: "i_drift",    // m26_prisbok: aktiv, produksjon — alle seks punkter ja
+  26: "bygges",    // m26_prisbok: aktiv, produksjon — alle seks punkter ja
                     // 17/9 (fasit, suite, bevisrunde, ytelse, flippedrillen)
   27: "i_drift",    // m27_lager: aktiv, produksjon
   42: "i_drift",    // m42_kontovakt: aktiv, produksjon
@@ -144,7 +144,7 @@ export const MODULSTATUS = {
   //
   // Alle fem flippes av en modulaksept, aldri av en byggemilepæl.
   54: "i_drift",    // m54_ehf: aktiv, produksjon
-  52: "i_drift",    // m52_tollkode: aktiv, produksjon
+  52: "bygges",    // m52_tollkode: aktiv, produksjon
   47: "i_drift",    // m47_myndighetsrapport: aktiv, produksjon
   50: "i_drift",    // m50_postjournal: aktiv, produksjon
   53: "i_drift",    // m53_hms: aktiv, produksjon
