@@ -22,7 +22,8 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentJson, sendAvvik, settOppAvvik,
          registrerTiltak, settHmskrav } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus, nokkeltall, tomListe } from "./felles.js";
+import { flateHode, medStatus, nokkeltall, tomListe, utskriftslogo }
+  from "./felles.js";
 import { leggIgjenRisikoforslag } from "./risiko.js";
 import { harTjeneste } from "../sitekart.js";
 
@@ -374,6 +375,7 @@ export function visAvviksrapport(hoved, d, tilbake, firma) {
           text: t("ui.avvik.rapport.ingen_tiltak") }));
     sett(hoved, el("section", { class: "kort lf-rapport",
       "aria-labelledby": "avv-rapport-t" },
+      utskriftslogo(),
       el("h2", { id: "avv-rapport-t", text: t("ui.avvik.rapport.tittel") }),
       // HVEM dokumentet gjelder: et ark uten firmanavn er ikke et bevis.
       firma && firma.navn ? el("p", { class: "avv-firma", text: [firma.navn,

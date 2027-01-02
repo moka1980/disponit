@@ -42,7 +42,7 @@ import {
 import { meldLive } from "../komponenter.js";
 import { harScope, harTjeneste } from "../sitekart.js";
 import { leggIgjenUtkast } from "./kundetilbud.js";
-import { flateHode, medStatus, nokkeltall } from "./felles.js";
+import { flateHode, medStatus, nokkeltall, tomListe } from "./felles.js";
 // LESEVISNINGEN ER E-POSTMODULENS (#475): samme tekst, samme rensing,
 // samme bryter. En egen variant her var feilen eier meldte 16/9.
 import { lesbarTekst } from "./epost.js";
@@ -264,8 +264,9 @@ function koTabell(koe, ctx, apneDetalj, captionNokkel, medEmne) {
 function koBlokk(koe, ctx, apneDetalj) {
   const blokk = el("div", { class: "ks-koe" });
   if (!koe.length) {
-    blokk.append(el("p", { class: "muted",
-      text: t("ui.kundeservice.koe.ingen") }));
+    // Samme tomme kort som resten av panelet (eier 2/1): ikon og en
+    // setning som sier hva som skjer videre, ikke én grå linje.
+    blokk.append(tomListe(t("ui.kundeservice.koe.ingen"), "kundeservice"));
     return blokk;
   }
   const trenger = koe.filter(trengerMenneske);
@@ -1836,9 +1837,21 @@ export function visKundeservice(hoved, ctx) {
       };
       const detalj = detaljpanel(ctx, last, kvitter, settApen, visKoe, s);
 
+      // OVERSIKTEN SIER HVA SOM ER NESTE STEG (eier 2/1). Fire tall alene
+      // lot resten av siden stå tom: venter noe, står veien til køen her;
+      // venter ingenting, sier kortet det — og at nye kommer av seg selv.
+      const tilKoe = el("button", { type: "button", class: "knapp primar",
+        text: t("ui.kundeservice.oversikt.se_apne") });
+      tilKoe.addEventListener("click", () => {
+        [...hoved.querySelectorAll('[role="tab"]')].find((f) =>
+          f.textContent.trim() === t("ui.kundeservice.koe.tittel"))?.click();
+      });
       const oversikt = el("section", { class: "kpi-kort" },
         el("h2", { text: t("ui.kundeservice.oversikt.tittel") }),
-        sammendrag(s), maaltall(d.maaltall));
+        sammendrag(s), maaltall(d.maaltall),
+        koe.length
+          ? el("p", { class: "ks-videre" }, tilKoe)
+          : tomListe(t("ui.kundeservice.koe.ingen"), "kundeservice"));
 
       koblokk = koBlokk(koe, ctx, detalj.apne);
       const koseksjon = el("section", { class: "kpi-kort" },

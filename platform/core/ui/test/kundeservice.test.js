@@ -380,7 +380,23 @@ test("Kundeservice: tom kø sier det, axe rent", async () => {
   await vent(() => h.textContent.includes(t("ui.kundeservice.koe.ingen")));
   const brudd = await alvorligeBrudd(h);
   assert.equal(brudd.length, 0, beskrivBrudd(brudd));
+  // Den tomme siden er kortet resten av panelet bruker, ikke én grå linje —
+  // og uten noe i køen er det ingen vei til køen å tilby.
+  assert.ok(h.querySelector(".tom-liste"));
+  assert.ok(![...h.querySelectorAll("button")].some((k) =>
+    k.textContent === t("ui.kundeservice.oversikt.se_apne")));
 });
+
+test("Kundeservice: oversikten har veien til køen når noe venter",
+  async () => {
+    SVAR = { "/v1/kundeservice": KOEN };
+    const h = nyHoved();
+    visKundeservice(h, ctx());
+    const knapp = await vent(() => [...h.querySelectorAll("button")]
+      .find((k) => k.textContent === t("ui.kundeservice.oversikt.se_apne")));
+    assert.ok(knapp);
+    assert.equal(h.querySelector(".tom-liste"), null);
+  });
 
 test("Kundeservice: ingen hardkodet tekst i flaten", async () => {
   const nokler = Object.keys(NB).filter(

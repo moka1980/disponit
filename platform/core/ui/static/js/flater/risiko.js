@@ -21,7 +21,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentJson, lagreRisiko, settRisikostatus,
          skrivRisikogjennomgang } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus, nokkeltall } from "./felles.js";
+import { flateHode, medStatus, nokkeltall, utskriftslogo } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 export const dato = (iso) =>
@@ -360,6 +360,7 @@ export function visRisikorapport(hoved, d, tilbake, firmanavn) {
   };
   sett(hoved, el("section", { class: "kort lf-rapport",
     "aria-labelledby": "ri-rapport-t" },
+    utskriftslogo(),
     el("h2", { id: "ri-rapport-t", text: t("ui.risiko.rapport.tittel") }),
     firma ? el("p", { class: "avv-firma", text: firma }) : null,
     el("p", { class: "muted", text: t(aktive.length === 1
