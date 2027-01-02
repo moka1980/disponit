@@ -114,7 +114,7 @@ html[data-visning="landing"] {
   --info:#62F5B4; --info-bg:#0D3330; --info-hover:#A4FFD8;
   /* Nordlysets fire farger: oksygengrønt, havturkis, fiolett, og det
      rosa i underkanten. Brukes bare til lys, kanter og store ord. */
-  --nordlys-gronn:#4DFB9B; --nordlys-hav:#37D8F2;
+  --nordlys-gronn:#3DFF86; --nordlys-hav:#37D8F2;
   --nordlys-fiolett:#9F7DFF; --nordlys-rosa:#FF7CC6;
   --font-serif:var(--font-display);
   --fs-display:clamp(2.6rem, 6.4vw, 5.6rem); --fs-display-smal:2.45rem;

@@ -3121,50 +3121,57 @@ html[data-visning="landing"] ::selection {
     radial-gradient(1px 1px at 69% 52%, var(--ink) 50%, transparent 51%),
     radial-gradient(1px 1px at 5% 63%, var(--muted) 50%, transparent 51%),
     radial-gradient(1px 1px at 86% 68%, var(--muted) 50%, transparent 51%),
-    radial-gradient(120% 80% at 50% 0%, var(--flate), var(--paper) 62%);
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--auto-bg) 55%, var(--paper)), var(--paper) 62%);
 }
 .site-himmel i {
-  position: absolute; top: -22vh; height: 95vh; width: 62vw;
-  filter: blur(54px); opacity: .5;
-  mix-blend-mode: screen; will-change: transform;
-  /* Masken gir båndet form som et forheng: det toner ut opp og ned, og
-     har lysere og mørkere stråler på tvers. */
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent, black 28%, black 50%, transparent 88%),
-    radial-gradient(60% 70% at 50% 45%, black 40%, transparent 100%),
-    repeating-linear-gradient(94deg, color-mix(in srgb, black 35%, transparent) 0,
-      black 3vw, color-mix(in srgb, black 45%, transparent) 5.5vw, black 7vw,
-      color-mix(in srgb, black 35%, transparent) 11vw);
-  mask-image:
-    linear-gradient(to bottom, transparent, black 28%, black 50%, transparent 88%),
-    radial-gradient(60% 70% at 50% 45%, black 40%, transparent 100%),
-    repeating-linear-gradient(94deg, color-mix(in srgb, black 35%, transparent) 0,
-      black 3vw, color-mix(in srgb, black 45%, transparent) 5.5vw, black 7vw,
-      color-mix(in srgb, black 35%, transparent) 11vw);
-  -webkit-mask-composite: source-in; mask-composite: intersect;
+  position: absolute; top: -24vh; height: 100vh; width: 70vw;
+  filter: blur(14px); opacity: .9; will-change: transform;
+  /* Strålene ligger i SELVE bakgrunnen (lyse og svake felt om hverandre),
+     og masken er én enkel ellipse som toner båndet ut til alle kanter.
+     En maske i flere lag med delvis gjennomsiktige stopp tegnes ulikt i
+     Firefox og Chrome (eiers bilder 2/1: skarpe striper i Firefox). */
+  --a: var(--nordlys-gronn); --b: var(--nordlys-gronn);
+  /* Stoppene er HELE farger blandet mot natten, ikke gjennomsiktige:
+     det mørke går i ett med himmelen, og nettleserne regner likt. */
+  background: repeating-linear-gradient(96deg,
+    color-mix(in srgb, var(--a) 16%, var(--paper)) 0,
+    color-mix(in srgb, var(--a) 78%, var(--paper)) 2.6vw,
+    color-mix(in srgb, var(--b) 28%, var(--paper)) 5vw,
+    color-mix(in srgb, var(--a) 62%, var(--paper)) 6.4vw,
+    color-mix(in srgb, var(--b) 40%, var(--paper)) 8.2vw,
+    color-mix(in srgb, var(--a) 16%, var(--paper)) 10.5vw);
+  /* Samme en gang til med fargerommet sagt rett ut: uten det blander
+     Firefox og Chrome stoppene i hvert sitt fargerom. */
+  background: repeating-linear-gradient(96deg in srgb,
+    color-mix(in srgb, var(--a) 16%, var(--paper)) 0,
+    color-mix(in srgb, var(--a) 78%, var(--paper)) 2.6vw,
+    color-mix(in srgb, var(--b) 28%, var(--paper)) 5vw,
+    color-mix(in srgb, var(--a) 62%, var(--paper)) 6.4vw,
+    color-mix(in srgb, var(--b) 40%, var(--paper)) 8.2vw,
+    color-mix(in srgb, var(--a) 16%, var(--paper)) 10.5vw);
+  -webkit-mask-image: radial-gradient(closest-side, black 0, black 22%, transparent 100%);
+  mask-image: radial-gradient(closest-side, black 0, black 22%, transparent 100%);
 }
+/* Grønt bærer himmelen; turkis, fiolett og rosa står i kantene. */
 .site-himmel i:nth-child(1) {
-  left: -16vw;
-  background: linear-gradient(100deg, transparent 10%, var(--nordlys-gronn) 42%, var(--nordlys-hav) 64%, transparent 88%);
-  transform: rotate(-14deg); animation: nordlys-a 26s ease-in-out infinite alternate;
+  left: -18vw; transform: rotate(-12deg);
+  animation: nordlys-a 26s ease-in-out infinite alternate;
 }
 .site-himmel i:nth-child(2) {
-  left: 26vw; top: -30vh; opacity: .38;
-  background: linear-gradient(80deg, transparent 12%, var(--nordlys-hav) 38%, var(--nordlys-gronn) 58%, transparent 86%);
-  transform: rotate(9deg); animation: nordlys-b 34s ease-in-out infinite alternate;
+  left: 22vw; top: -30vh; width: 64vw; opacity: .7; --b: var(--nordlys-hav);
+  transform: rotate(7deg); animation: nordlys-b 34s ease-in-out infinite alternate;
 }
 .site-himmel i:nth-child(3) {
-  left: 52vw; top: -26vh; opacity: .36;
-  background: linear-gradient(110deg, transparent 14%, var(--nordlys-fiolett) 44%, var(--nordlys-rosa) 66%, transparent 90%);
+  left: 58vw; top: -30vh; width: 52vw; opacity: .5;
+  --a: var(--nordlys-fiolett); --b: var(--nordlys-rosa);
   transform: rotate(-8deg); animation: nordlys-a 41s ease-in-out infinite alternate-reverse;
 }
 .site-himmel i:nth-child(4) {
-  left: 8vw; top: 58vh; height: 70vh; width: 84vw; opacity: .14;
-  background: linear-gradient(90deg, transparent, var(--nordlys-fiolett) 35%, var(--nordlys-gronn) 70%, transparent);
+  left: 6vw; top: 52vh; height: 80vh; width: 88vw; opacity: .22; --b: var(--nordlys-hav);
   animation: nordlys-b 47s ease-in-out infinite alternate-reverse;
 }
 @keyframes nordlys-a {
-  from { transform: translate3d(-4vw, 0, 0) rotate(-14deg) scaleX(1); }
+  from { transform: translate3d(-4vw, 0, 0) rotate(-12deg) scaleX(1); }
   to   { transform: translate3d(7vw, 5vh, 0) rotate(-6deg) scaleX(1.18); }
 }
 @keyframes nordlys-b {
@@ -3320,14 +3327,6 @@ html[data-visning="landing"] .site-hero-prikker i:nth-child(1) { background: var
 html[data-visning="landing"] .site-hero-prikker i:nth-child(2) { background: var(--guard); }
 html[data-visning="landing"] .site-hero-prikker i:nth-child(3) { background: var(--nordlys-gronn); }
 html[data-visning="landing"] .site-hero-bilde figcaption { color: var(--muted); text-align: center; margin-top: var(--sp-5); }
-/* Fjellene under vinduet: Tromsøs horisont. */
-html[data-visning="landing"] .site-home-hero::after {
-  content: ""; position: absolute; left: 50%; bottom: -1px; z-index: -1;
-  width: 100vw; height: clamp(90px, 15vw, 220px); transform: translateX(-50%);
-  background: url("/ui/bilder/fjell.svg") center bottom / 100% 100% no-repeat;
-  opacity: .9;
-}
-
 /* Kortene: glass med en kant som tennes når pekeren er over. */
 html[data-visning="landing"] :is(.site-kontrollflyt li, .site-prinsipp-grid > .site-prinsipp,
   .site-feature, .site-mer-gruppe, .site-steg li, .site-sporsmal dl > div, .site-login-card,
@@ -3470,7 +3469,7 @@ html[data-visning="landing"] .site-login-en .site-login-card {
   }
   html[data-visning="landing"] .site-home-hero { margin-top: 0; padding-top: var(--sp-6); }
   html[data-visning="landing"] .site-hero-ramme { transform: none; }
-  html[data-visning="landing"] .site-himmel i { width: 120vw; filter: blur(36px); }
+  html[data-visning="landing"] .site-himmel i { width: 130vw; }
   /* Menyen nederst: samme glass som topplinja. */
   html[data-visning="landing"] .site-hovednav {
     background: color-mix(in srgb, var(--card) 82%, transparent);
