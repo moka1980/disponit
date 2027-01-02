@@ -327,3 +327,49 @@ def test_tiltak_over_fristen_varsler_administratoren_en_gang(klient, app):
     finally:
         rp.close()
     assert [v[2] for v in _risikovarsler(tenant)] == [dag(-1), dag(-2)]
+
+
+@pg
+def test_dagen_er_oslos_ogsaa_i_basen():
+    """293: dørene som dømmer «i dag» og «passert», regner dagen i Oslo.
+
+    Basen går i UTC; med `current_date` ble et tiltak ført som utført i dag
+    avvist som fram i tid den første timen etter midnatt norsk tid.
+
+    MUTASJON SOM DREPER DENNE: legg en av dørene tilbake med `current_date`
+    i en senere migrasjon.
+    """
+    from db.pg import koble
+    m = koble(MIGRATOR_DSN)
+    try:
+        rader = m.execute(
+            "SELECT p.proname, p.prosrc FROM pg_proc p"
+            "  JOIN pg_namespace n ON n.oid = p.pronamespace"
+            " WHERE n.nspname = 'public' AND p.proname = ANY(%s)",
+            (["kundetilbud_lagre", "kundetilbud_send", "risiko_liste",
+              "risiko_sett_status", "risiko_gjennomganger",
+              "risiko_gjennomgang_ny"],)).fetchall()
+    finally:
+        m.close()
+    assert len(rader) == 6
+    for navn, kropp in rader:
+        assert "current_date" not in kropp.lower(), navn
+        assert "Europe/Oslo" in kropp, navn
+
+
+@pg
+def test_utfort_i_dag_i_oslo_gaar_gjennom(klient, app):
+    """Uten dato settes dagen i OSLO — og basen godtar den, også når
+    UTC-dagen fortsatt er gårsdagen."""
+    tenant, c, h = _kunde()
+    r = _lagre(klient, c, h, tiltak="Sikre stigen", ansvarlig="Kari",
+               frist=I_DAG.isoformat())
+    assert r.status_code == 200, r.text
+    rid = klient.get("/v1/risiko", cookies=c).json()["risikoer"][0][
+        "risiko_id"]
+    r = klient.post(f"/v1/risiko/{rid}/status", json={"status": "utfort"},
+                    cookies=c, headers=_ny(h))
+    assert r.status_code == 200, r.text
+    rad = klient.get("/v1/risiko", cookies=c).json()["risikoer"][0]
+    assert rad["status"] == "utfort"
+    assert rad["utfort_dato"] == I_DAG.isoformat()

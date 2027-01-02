@@ -155,7 +155,7 @@ def status_endepunkt(tjeneste, request):
         status = _valg(kropp, "status", rid, STATUSER)
         dato = _dato_valgfri(kropp, "dato", rid)
         if status == "utfort" and dato is None:
-            dato = datetime.date.today().isoformat()
+            dato = datetime.datetime.now(OSLO).date().isoformat()
         fant = conn.execute(
             "SELECT risiko_sett_status(%s,%s,%s,%s,%s)",
             (tenant, rid_, status, dato if status == "utfort" else None,
