@@ -738,7 +738,7 @@ function svarseksjon() {
 // skjermbilde, og seks kort med det som faktisk er gjort. Hvert punkt har
 // en kilde i repoet — rollene i `ROLLE_TIL_SCOPES`, skillet i RLS og
 // nabofirma-portene, innloggingen i `/ui/oppsett.json`.
-const SIKKERHETSBILDER = [["roller", 960], ["innlogging", 376], ["spor", 960]];
+const SIKKERHETSBILDER = [["roller", 960], ["innlogging", 529], ["spor", 960]];
 const SIKKERHETSKORT = ["skille", "roller", "innlogging", "sending", "drift",
   "data"];
 
