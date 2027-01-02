@@ -25,7 +25,7 @@ import { ApiFeil, UautorisertFeil, hentLovfrister, lagreLovfrister,
          hentKvittering, settUkesbrev, lastOppKvitteringsdel,
          fullforKvittering, nyIdempotensnokkel, hentMineFirmaer } from "../api.js";
 import { meldLive, firmabytteSkjema } from "../komponenter.js";
-import { flateHode } from "./felles.js";
+import { flateHode, utskriftslogo } from "./felles.js";
 
 //: Organisasjonsformene et lite firma oftest har, som Enhetsregisterets
 //: koder i SMÅ bokstaver: klientpakken er offentlig, og porten
@@ -544,6 +544,7 @@ export function visFristrapport(kropp, ctx, tilbake, aar) {
           text: ` ${t("ui.lovfrister.vedlegg.finnes")}` })] : [])));
     sett(kropp, el("section", { class: "kort lf-rapport",
       "aria-labelledby": "lf-rapport-t" },
+      utskriftslogo(),
       el("h2", { id: "lf-rapport-t", tabindex: "-1",
         text: t("ui.lovfrister.rapport.tittel").replace("{aar}", String(r.aar)) }),
       el("p", { class: "muted", text: [hvem,

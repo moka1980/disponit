@@ -19,7 +19,8 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentBeredskap, lagreBeredskap,
          slettBeredskap, beredskapSettOver } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus, toTrinn, tomListe } from "./felles.js";
+import { flateHode, medStatus, toTrinn, tomListe, utskriftslogo }
+  from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -255,6 +256,7 @@ export function visBeredskapsark(hoved, d, tilbake) {
   dok?.body?.classList.add("lf-skriver");
   sett(hoved, el("section", { class: "kort lf-rapport",
     "aria-labelledby": "be-ark-t" },
+    utskriftslogo(),
     el("h2", { id: "be-ark-t", text: t("ui.beredskap.ark.tittel") }),
     d.firma ? el("p", { class: "avv-firma", text: d.firma }) : null,
     el("p", { class: "muted", text: settOverTekst(d.sammendrag || {}) }),
