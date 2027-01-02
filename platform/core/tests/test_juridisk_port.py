@@ -197,3 +197,34 @@ def test_feltene_fylles_inn_og_mangler_sies():
         "navn": "Disponit", "kontakt_epost": "k@d.no"}) == "Disponit – k@d.no"
     assert fyll_inn("{{adresse}}", {}) == "[ikke fylt inn]"
     assert fyll_inn("{{orgnummer}}", None) == "(under registrering)"
+
+
+def test_personvernutkastet_294_er_et_utkast_og_roerer_ikke_eierens_tekst():
+    """294 bytter BARE det urørte startutkastet, og publiserer ingenting.
+
+    MUTASJONER SOM DREPER DENNE: ta vilkårene ut av WHERE (eierens egen
+    tekst, eller en publisert versjon, ville blitt skrevet over), sett
+    `publisert_ts`, eller legg e-postadressen tilbake på den offentlige
+    siden.
+    """
+    import pathlib
+    sql = (pathlib.Path(__file__).resolve().parents[1]
+           / "db/migrations/294_personvern_utkast.sql").read_text("utf-8")
+    kode = "\n".join(l for l in sql.splitlines() if not l.startswith("--"))
+    assert kode.count("UPDATE juridisk_dokument") == 1
+    assert "INSERT" not in kode and "DELETE" not in kode
+    hale = kode.rsplit("$dok$", 1)[1]
+    for vilkaar in ("dok = 'personvern'", "publisert_ts IS NULL",
+                    "endret_av = 'migrasjon 235'", "md5(tekst) = "):
+        assert vilkaar in hale, vilkaar
+    assert "publisert_ts =" not in kode and "publisert_av" not in kode
+    tekst = kode.split("$dok$")[1]
+    assert "{{kontakt_epost}}" not in tekst
+    assert "@" not in tekst
+    for ord_ in ("kontaktskjemaet", "KI-hjelp", "90 dager", "{{navn}}",
+                 "Datatilsynet"):
+        assert ord_ in tekst, ord_
+    from api.juridisk import MAKS_TEKST, fyll_inn
+    assert len(tekst) < MAKS_TEKST
+    assert "[ikke fylt inn]" not in fyll_inn(tekst, {
+        "navn": "N", "orgnummer": "1", "adresse": "A"})
