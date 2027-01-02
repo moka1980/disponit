@@ -680,10 +680,13 @@ def test_en_ny_nomenklatur_gir_et_nytt_forslag(miljo):
                  ["nomenklaturtekst"], ["x"], ["yyyy"], [None],
                  "u-test"))
         c.rollback()
-        n2 = _nomenklatur(c, tenant, versjon="HS 2027",
-                          fra="2027-01-01")
+        # «Neste års» sett, regnet fra i dag: det sto som HS 2027 fra
+        # 2027-01-01, og fra den dagen GJALDT settet — testen falt.
+        neste = datetime.date.today().year + 1
+        n2 = _nomenklatur(c, tenant, versjon=f"HS {neste}",
+                          fra=f"{neste}-01-01")
         c.rollback()
-    # HS 2027 gjelder ikke i dag, så forslaget mot den nektes — og
+    # Neste års sett gjelder ikke i dag, så forslaget mot den nektes — og
     # DET er riktig: man klassifiserer mot regelverket som gjelder.
     with _rt() as c:
         v2 = _varenummer(c, tenant, n2, kode="7318.16")

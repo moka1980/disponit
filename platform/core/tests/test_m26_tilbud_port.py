@@ -21,6 +21,7 @@ MUTASJONER SOM DREPER DENNE: la døra ta kallerens enhetspris uten å
 sammenligne med boka (2), regn `priser_fra_boka` alltid sann (5), legg
 adressen i lista (1).
 """
+import datetime
 import secrets
 import uuid
 
@@ -69,10 +70,17 @@ def _rigg(*, rabatt=150):
         c.close()
 
 
+# ET TILBUD SOM ALT ER UTLØPT KAN IKKE LAGES. Datoen sto som «2026-12-31»
+# og felte hele fila fra 1/1-2027 — testen prøvde da noe annet enn den sa.
+# Den regnes derfor fra i dag.
+_GYLDIG_TIL = (datetime.date.today()
+               + datetime.timedelta(days=365)).isoformat()
+
+
 def _kropp(linjer, **over):
     return {"kunde_navn": "Tromsø Borettslag", "kunde_epost":
             "styret-" + secrets.token_hex(3) + "@nordvik.example",
-            "gyldig_til": "2026-12-31", "innledning": "Takk for befaringen.",
+            "gyldig_til": _GYLDIG_TIL, "innledning": "Takk for befaringen.",
             "linjer": linjer, **over}
 
 
