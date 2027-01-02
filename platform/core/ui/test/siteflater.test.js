@@ -1575,3 +1575,24 @@ test("Landing: registreringen følger eierens bryter, og er stengt ellers",
     }
   });
 
+
+test("Landing: nordlyset er pynt — skjult for skjermleser, og overskriften er hel", async () => {
+  // EIER 2/1-2027: den offentlige flaten er en nattehimmel med nordlys.
+  // Himmelen er ren pynt, og den lysende setningen er et `<span>` INNE i
+  // overskriften: en skjermleser skal fortsatt lese én hel `<h1>`.
+  window.history.replaceState(null, "", "/");
+  await visInnlogging();
+  const app = document.getElementById("app");
+  const himmel = app.querySelector(".site-himmel");
+  assert.ok(himmel, "himmelen mangler");
+  assert.equal(himmel.getAttribute("aria-hidden"), "true");
+  assert.equal(himmel.textContent, "");
+  const h1 = app.querySelector("h1");
+  assert.equal(h1.textContent, t("site.home.tittel"));
+  const lys = h1.querySelector(".site-lys");
+  assert.ok(lys, "den lysende setningen mangler");
+  assert.ok(t("site.home.tittel").endsWith(lys.textContent));
+  // Uten IntersectionObserver (som her) skjules ingenting: innholdet skal
+  // aldri vente på en animasjon som ikke kan kjøre.
+  assert.equal(app.querySelector('[data-rull="vent"]'), null);
+});

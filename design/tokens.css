@@ -9,7 +9,14 @@
    IDENTITETEN (omlegging 6/9): Disponit er kontroll før handling for
    norske virksomheter. Flaten er lys og varm-nøytral (papir, ikke grå
    skjerm), én blå handlingsfarge, grønn/rav/rød KUN som semantikk.
-   Ingen mørke layoutflater, ingen gradienter, ingen glød.
+   Ingen gradienter og ingen glød bak tall og tabeller.
+
+   NORDLYS (eier 2/1-2027): den offentlige flaten er natt, panelet er
+   dag med nordlysgrønn handlingsfarge. Begge byttes i blokkene nederst;
+   verdiene under er grunnpaletten (utskrift, `juridisk.html`,
+   `tidsvalg.html`). Nattparene er målt mot kortflaten: ink 16,8 ·
+   muted 9,9 · info 13,3 · auto/auto-bg 10,1 · guard/guard-bg 9,3 ·
+   danger/danger-bg 7,7 · line-sterk 4,6 (kant, krav 3:1).
    ============================================================ */
 :root {
   /* Flater og tekst */
@@ -28,6 +35,7 @@
      overskriftene på den offentlige flaten. */
   --font-sans:"Source Sans 3","Segoe UI",system-ui,-apple-system,sans-serif;
   --font-serif:"Source Serif 4",Georgia,"Times New Roman",serif;
+  --font-display:"Space Grotesk","Source Sans 3","Segoe UI",system-ui,sans-serif;
   --font-mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Menlo,monospace;
   --fs-base:1rem; --lh-base:1.5;
   --fs-xs:.8125rem; --fs-sm:.9rem; --fs-lg:1.125rem;
@@ -86,4 +94,51 @@
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+}
+
+/* ------------------------------------------------------------
+   NORDLYS (eier 2/1-2027).
+   Den offentlige flaten er NATT: samme tokennavn, nye verdier, så
+   komponentene ikke vet at det er mørkt. `--card` er fortsatt «flaten
+   et kort står på» og «teksten på en handlingsknapp» — mørk her, så
+   knappen blir mørk tekst på nordlysgrønt.
+   Panelet er DAG (eier samme kveld, etter å ha sett det mørkt:
+   «Mørkt»): lyst som før, med nordlyset som handlingsfarge og et
+   svakt lys i toppen. Bare på skjerm: utskrifter er uendret.
+   ------------------------------------------------------------ */
+@media screen {
+  html[data-visning="landing"] {
+    color-scheme: dark;
+    --paper:#040914; --card:#0B1524; --ink:#F1F6F4; --muted:#B3C0CF;
+    --line:#1C2A3E; --line-sterk:#6F8199; --flate:#13213A;
+    --auto:#74F2B6; --auto-bg:#0E3226;
+    --guard:#FFCB7D; --guard-bg:#3A2A0D;
+    --danger:#FFA0A0; --danger-bg:#421B20;
+    --info:#62F5B4; --info-bg:#0D3330; --info-hover:#A4FFD8;
+    /* Nordlysets fire farger: oksygengrønt, havturkis, fiolett, og det
+       rosa i underkanten. Brukes bare til lys, kanter og store ord. */
+    --nordlys-gronn:#3DFF86; --nordlys-hav:#37D8F2;
+    --nordlys-fiolett:#9F7DFF; --nordlys-rosa:#FF7CC6;
+    --skygge:0 30px 90px -40px #000;
+    --teppe:rgba(2,5,12,.7);
+  }
+  /* Panelet: dagslys. Handlingsfargen er nordlysets grønne, mørk nok
+     til hvit tekst (info/card 6,5 · info-2/card 6,7 · info/info-bg 5,6). */
+  html[data-visning="app"] {
+    --paper:#F1F5F3; --flate:#E4ECE8;
+    --info:#0A6B4B; --info-bg:#DCF2E8; --info-hover:#075238;
+    --info-2:#0A6480;
+    --nordlys-gronn:#19C37D; --nordlys-hav:#1AA5CF;
+    --nordlys-fiolett:#8A6BF2; --nordlys-rosa:#E85AA5;
+  }
+}
+/* Den offentlige flatens egen form: store overskrifter, rundere kort. */
+html[data-visning="landing"] {
+  --font-serif:var(--font-display);
+  --fs-display:clamp(2.6rem, 6.4vw, 5.6rem); --fs-display-smal:2.45rem;
+  --ls-display:-.045em; --lh-display:.98;
+  --fs-tittel:clamp(1.8rem, 3.5vw, 2.9rem); --fs-ingress:1.25rem;
+  --maks-display:17ch; --maks-tittel:20ch;
+  --radius:16px; --radius-lg:26px; --radius-sm:10px;
+  --fart:220ms;
 }

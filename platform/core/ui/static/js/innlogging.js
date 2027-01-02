@@ -549,12 +549,50 @@ export function kontaktSeksjon() {
     skjema);
 }
 
+// NORDLYSET (eier 2/1-2027). Den siste setningen i hovedoverskriften lyser
+// i nordlysets farger; resten står hvit. Teksten er den samme — delingen
+// er bare et `<span>`, så skjermleseren leser én overskrift.
+function tittelMedLys(tekst) {
+  const kutt = tekst.indexOf(". ");
+  if (kutt < 0) return el("h1", { text: tekst });
+  return el("h1", {}, tekst.slice(0, kutt + 2),
+    el("span", { class: "site-lys", text: tekst.slice(kutt + 2) }));
+}
+
+// Himmelen bak hele den offentlige flaten: fire lysbånd som driver sakte.
+// Ren pynt — skjult for skjermlesere, og står stille for den som har bedt
+// om mindre bevegelse (regelen i tokens.css).
+function himmel() {
+  return el("div", { class: "site-himmel", "aria-hidden": "true" },
+    el("i"), el("i"), el("i"), el("i"));
+}
+
+// Seksjonene glir inn når de kommer til syne. Uten `IntersectionObserver`,
+// eller når brukeren har bedt om mindre bevegelse, står alt synlig fra
+// start: ingenting skjules før vi vet at det kan vises igjen.
+function glirInn(hoved) {
+  const stille = window.matchMedia
+    && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (stille || typeof window.IntersectionObserver !== "function") return;
+  const vakt = new window.IntersectionObserver((treff) => {
+    for (const ett of treff) {
+      if (!ett.isIntersecting) continue;
+      ett.target.setAttribute("data-rull", "inne");
+      vakt.unobserve(ett.target);
+    }
+  }, { rootMargin: "0px 0px -8% 0px" });
+  [...hoved.children].slice(1).forEach((barn) => {
+    barn.setAttribute("data-rull", "vent");
+    vakt.observe(barn);
+  });
+}
+
 function hjemSide() {
   return [
     el("section", { class: "site-home-hero" },
       el("div", { class: "site-home-copy" },
         el("p", { class: "site-eyebrow", text: t("site.home.kicker") }),
-        el("h1", { text: t("site.home.tittel") }),
+        tittelMedLys(t("site.home.tittel")),
         el("p", { class: "site-home-ingress", text: t("site.home.ingress") }),
         el("div", { class: "site-home-handlinger" },
           // DEN PRIMÆRE HANDLINGEN ER Å PRØVE, ikke å lese mer. Den gamle
@@ -700,7 +738,7 @@ function svarseksjon() {
 // skjermbilde, og seks kort med det som faktisk er gjort. Hvert punkt har
 // en kilde i repoet — rollene i `ROLLE_TIL_SCOPES`, skillet i RLS og
 // nabofirma-portene, innloggingen i `/ui/oppsett.json`.
-const SIKKERHETSBILDER = [["roller", 960], ["innlogging", 376], ["spor", 960]];
+const SIKKERHETSBILDER = [["roller", 960], ["innlogging", 529], ["spor", 960]];
 const SIKKERHETSKORT = ["skille", "roller", "innlogging", "sending", "drift",
   "data"];
 
@@ -905,7 +943,8 @@ export async function visInnlogging(opsjoner = {}) {
   const hoved = el("main", { id: "hovedinnhold", class: "skall-hoved site-shell",
     tabindex: "-1" }, ...sideinnhold);
 
-  sett(app, offentligTopp(side), hoved, offentligBunn());
+  sett(app, himmel(), offentligTopp(side), hoved, offentligBunn());
+  glirInn(hoved);
   // «Kontakt» fra en annen side laster forsiden på nytt; skjemaet finnes
   // først nå, så hoppet må gjøres her.
   if (window.location.hash === "#kontakt") {

@@ -21,6 +21,10 @@
   font-family: "Source Serif 4"; font-style: normal; font-weight: 400 700;
   font-display: swap; src: url("/ui/fonts/source-serif-4.woff2") format("woff2");
 }
+@font-face {
+  font-family: "Space Grotesk"; font-style: normal; font-weight: 300 700;
+  font-display: swap; src: url("/ui/fonts/space-grotesk.woff2") format("woff2");
+}
 
 *, *::before, *::after { box-sizing: border-box; }
 html { font-size: 100%; }              /* respekterer brukerens zoom/200 % */
