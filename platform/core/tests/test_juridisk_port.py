@@ -209,7 +209,8 @@ def test_personvernutkastet_294_er_et_utkast_og_roerer_ikke_eierens_tekst():
     """
     import pathlib
     sql = (pathlib.Path(__file__).resolve().parents[1]
-           / "db/migrations/294_personvern_utkast.sql").read_text("utf-8")
+           / "db/migrations/294_personvern_utkast.sql").read_text(
+               encoding="utf-8")
     kode = "\n".join(l for l in sql.splitlines() if not l.startswith("--"))
     assert kode.count("UPDATE juridisk_dokument") == 1
     assert "INSERT" not in kode and "DELETE" not in kode
