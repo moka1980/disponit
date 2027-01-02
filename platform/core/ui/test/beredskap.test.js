@@ -124,6 +124,17 @@ test("lista: hvem dere ringer, nummeret som lenke, og det første dere"
   assert.ok(ark.textContent.includes("Beredskapsliste"));
   assert.ok(ark.textContent.includes("Nordlys Elektro · +47 400 00 000"));
   assert.deepEqual(knappetekster(ark), ["Skriv ut", "Tilbake"]);
+  // FIRMAETS LOGO øverst på arket: skjult til den er lastet, pynt for
+  // skjermleseren (navnet står som tekst), og BORTE når firmaet ikke har en.
+  const logo = ark.querySelector("img.utskrift-logo");
+  assert.equal(ark.firstElementChild, logo);
+  assert.equal(logo.getAttribute("src"), "/v1/firma/logo");
+  assert.equal(logo.getAttribute("alt"), "");
+  assert.ok(logo.hidden);
+  logo.dispatchEvent(new window.Event("load"));
+  assert.ok(!logo.hidden);
+  logo.dispatchEvent(new window.Event("error"));
+  assert.equal(ark.querySelector("img.utskrift-logo"), null);
   [...ark.querySelectorAll("button")]
     .find((x) => x.textContent === "Tilbake").click();
   assert.ok(!document.body.classList.contains("lf-skriver"));
@@ -231,4 +242,13 @@ test("en ansatt leser lista, men kan ikke endre den", async () => {
   assert.ok(kort(h, "Strømmen går").querySelector("a"));
   assert.ok([...h.querySelectorAll(
     "form input, form button, form textarea")].every((x) => x.disabled));
+});
+
+test("logoen står på alle fem utskriftene", async () => {
+  const { readFileSync } = await import("node:fs");
+  for (const f of ["beredskap", "avvik", "risiko", "lovfrister", "brevmaler"]) {
+    const kilde = readFileSync(new URL(
+      `../static/js/flater/${f}.js`, import.meta.url), "utf8");
+    assert.match(kilde, /lf-rapport[\s\S]{0,120}utskriftslogo\(\)/, f);
+  }
 });

@@ -194,6 +194,18 @@ export function toTrinn(knapp, fn, jaNokkel = "ui.felles.ja_slett") {
   knapp.addEventListener("blur", () => { if (spurt) tilbake(); });
 }
 
+// FIRMAETS LOGO ØVERST PÅ UTSKRIFTENE (292, eier 2/1). Samme bilde som i
+// menyen. Det står skjult til det er lastet, og tas helt bort når firmaet
+// ikke har noen logo (404) — arket skal ikke ha et hull der den skulle stått.
+// `alt` er tom: firmanavnet står som tekst rett under.
+export function utskriftslogo() {
+  const bilde = el("img", { class: "utskrift-logo", alt: "", hidden: "" });
+  bilde.addEventListener("load", () => { bilde.hidden = false; });
+  bilde.addEventListener("error", () => bilde.remove());
+  bilde.setAttribute("src", "/v1/firma/logo");
+  return bilde;
+}
+
 // EN TOM SIDE SOM HJELPER (eier 28/12). En ny kunde møter mange tomme
 // lister; én grå tekstlinje sier ikke hva hun skal gjøre. Kortet har sidens
 // ikon, setningen som forklarer, og ÉN knapp som åpner «Ny …» — den samme

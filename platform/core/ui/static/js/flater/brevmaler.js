@@ -18,7 +18,7 @@ import { t } from "../i18n.js";
 import { ApiFeil, UautorisertFeil, hentBrevmaler, lagreBrevmal,
          arkiverBrevmal } from "../api.js";
 import { meldLive } from "../komponenter.js";
-import { flateHode, medStatus } from "./felles.js";
+import { flateHode, medStatus, utskriftslogo } from "./felles.js";
 
 const kan = (ctx, scope) => (ctx.scopes || []).includes(scope);
 const dato = (iso) =>
@@ -131,6 +131,7 @@ export function visBrevark(hoved, tittel, tekst, tilbake) {
   dok?.body?.classList.add("lf-skriver");
   sett(hoved, el("section", { class: "kort lf-rapport",
     "aria-labelledby": "bm-ark-t" },
+    utskriftslogo(),
     el("h2", { id: "bm-ark-t", class: "ikke-print", text: tittel }),
     el("div", { class: "knapperad ikke-print" }, skriv, til),
     el("pre", { class: "bm-ark", text: tekst })));
