@@ -930,7 +930,7 @@ def test_registeret_skiller_godkjent_fra_utrullet(m01):
                          "m16_nokkeltall", "m17_kundeservice",
                          "m18_onboarding", "m19_adresse", "m20_innhold",
                          "m21_avtalefrist", "m22_lisens", "m23_fordring",
-                         "m24_leverandor", "m25_prosjekt",
+                         "m24_leverandor", "m25_prosjekt", "m26_prisbok",
                          "m27_lager", "m28_transport", "m29_hendelse",
                          "m30_personvern", "m31_modellstyring", "m32_skatt",
                          "m33_prognose", "m34_compliance", "m35_kontinuitet",
@@ -940,7 +940,7 @@ def test_registeret_skiller_godkjent_fra_utrullet(m01):
                          "m44_kampanje", "m45_esg", "m46_anbud",
                          "m47_myndighetsrapport", "m48_motpart",
                          "m49_sanksjon", "m50_postjournal", "m51_tilskudd",
-                         "m53_hms", "m54_ehf",
+                         "m52_tollkode", "m53_hms", "m54_ehf",
                          "m55_merkevare", "m57_ats", "wcag_audit"], st
     assert st.i_drift == ["m01_policy", "m02_revisjonslogg",
                           "m03_datakvalitet", "m04_dataforvalter",
@@ -951,7 +951,7 @@ def test_registeret_skiller_godkjent_fra_utrullet(m01):
                           "m16_nokkeltall", "m17_kundeservice",
                           "m18_onboarding", "m19_adresse", "m20_innhold",
                           "m21_avtalefrist", "m22_lisens", "m23_fordring",
-                          "m24_leverandor", "m25_prosjekt",
+                          "m24_leverandor", "m25_prosjekt", "m26_prisbok",
                           "m27_lager", "m28_transport", "m29_hendelse",
                           "m30_personvern", "m31_modellstyring", "m32_skatt",
                           "m33_prognose", "m34_compliance", "m35_kontinuitet",
@@ -961,7 +961,7 @@ def test_registeret_skiller_godkjent_fra_utrullet(m01):
                           "m44_kampanje", "m45_esg", "m46_anbud",
                           "m47_myndighetsrapport", "m48_motpart",
                           "m49_sanksjon", "m50_postjournal", "m51_tilskudd",
-                          "m53_hms", "m54_ehf",
+                          "m52_tollkode", "m53_hms", "m54_ehf",
                           "m55_merkevare", "m57_ats", "wcag_audit"], (
         f"registeret er uenig med det som faktisk kjører: {st.i_drift}")
     assert st.feil == [], st.feil

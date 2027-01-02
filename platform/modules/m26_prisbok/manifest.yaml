@@ -41,8 +41,8 @@
 id: m26_prisbok
 navn: Prisbok- og tilbudsagent
 versjon: 0.1.0
-status: under_utvikling
-driftstilstand: ikke_i_drift
+status: aktiv
+driftstilstand: produksjon
 # REELLE, MÅLTE avhengigheter: grensen `m26-v1` bærer invarianten
 # `rabattgrense_hardkodet` — hvor mye en pris kan avvike fra boka før
 # det er et funn, er tenantens tall og ikke modulens.
@@ -58,7 +58,7 @@ staging_sjekkliste:
     # fersk base, og sveiperollens egen DSN (prisboksveipen kjører som
     # den). Kjørt som administrator, ikke root: en stengt fil er lesbar
     # for root, og én test utenfor modulen måler nettopp det.
-    status: nei
+    status: ja
     krav_id: m26-suite-v1
     bevismaalinger:
       - maalt.tester_totalt
@@ -69,10 +69,10 @@ staging_sjekkliste:
       - maalt.m26_feilet
       - maalt.m26_hoppet
       - maalt.m26_exitkode
-    artefakt: deploy/staging/artefakter/m26-suite-v1-20260916T225556Z.json
-    artefakt_sha256: 443afe010294cc2784639c4e9126d4362132eb1db241b4408608f0c6612c75fd
+    artefakt: deploy/staging/artefakter/m26-suite-v1-20270102T182231Z.json
+    artefakt_sha256: cc2586920ab36a407c73832e042a11230d6bb743e23277cb8ce7b3c4d319ef56
     notat: >-
-      Kjørt 17/9 på disponit-srv som administrator fra et FULLT utsjekk av 09bcc222 mot en FERSK testbase med alle rolle-DSN-ene: 5448 tester, 0 feilet, 0 hoppet; M-26-andelen 75 av 75, exitkode 0.
+      Målt på nytt 2/1-2027 på disponit-srv som administrator fra et FULLT utsjekk av c77d52e6 mot en FERSK testbase med alle rolle-DSN-ene: 5842 tester, 0 feilet, 0 hoppet; M-26-andelen 75 av 75, exitkode 0. Ny måling fordi `test_m26_tilbud_port.py` ba om et tilbud gyldig til 2026-12-31 og falt ved årsskiftet; datoen regnes nå fra i dag.
   syntetisk_datasett_likt_lokalt:
     # SETTET FINNES: `deploy/staging/m26_fasit.py` — 12 produkter over to
     # tenanter, én MED terskel og én UTEN. Kantene: neste prisversjon om

@@ -1,0 +1,24 @@
+{
+  "bestatt": true,
+  "krav_id": "m52-suite-v1",
+  "maalt": {
+    "andel_exitkode": 0,
+    "andel_feilet": 0,
+    "andel_hoppet": 0,
+    "andel_tester": 31,
+    "suite_exitkode": 0,
+    "tester_feilet": 0,
+    "tester_hoppet": 0,
+    "tester_totalt": 5842
+  },
+  "oppsett": {
+    "andel_filer": [
+      "platform/core/tests/test_m52_tollkode.py"
+    ],
+    "bevisrot_sha256": "223ab85d29a5e2ad1097d6670dacdff4865ba5e26a9478b04c9305c330339a17",
+    "commit": "c77d52e6f1610c4c667735747f95f12a14818ea4",
+    "modul": "m52_tollkode",
+    "vert": "cloud-server-10605510"
+  },
+  "ts": "2027-01-02T18:04:51.861401+00:00"
+}
